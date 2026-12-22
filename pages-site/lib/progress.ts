@@ -15,6 +15,10 @@ export type TestRec = {
   perSubject: Record<string, { score: number; max: number; correct: number; incorrect: number; unattempted: number }>;
   /** per question: true correct, false wrong, null unattempted */
   answers: Record<string, boolean | null>;
+  /** seconds spent on each question (mocks and newer custom tests) */
+  qTime?: Record<string, number>;
+  /** e.g. "mock-2024" for year-wise papers */
+  kind?: string;
 };
 export type Progress = {
   v: 2;

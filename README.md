@@ -168,7 +168,14 @@ src/lib                auth, config, progress/mastery, SRS, plan generator, scor
 
 ## 9. Deployment
 
-**On GitHub: the static edition.** GitHub Pages serves static files only, so it cannot run the full app's server and database. Instead, `.github/workflows/pages.yml` builds a **static edition** (`pages-site/`) on every push to `main` and publishes it to **https://ruchirachowdary-1836.github.io/JEE-EDGE-100/**. It reuses the same components and `content/` files and includes the syllabus, master notes, Concept Studio, Formula Lab, Question Gym (answers checked in the browser, progress saved in `localStorage`), Chemistry Lab and flashcards. Accounts, the exam simulator, the 60-day plan, analytics, the mistake notebook and the admin CMS exist only in the full app. Build it locally with `npm run pages:build` (output in `pages-site/out`).
+**On GitHub: the static edition.** GitHub Pages serves static files only, so it cannot run the full app's server and database. Instead, `.github/workflows/pages.yml` builds a **static edition** (`pages-site/`) on every push to `main` and publishes it to **https://ruchirachowdary-1836.github.io/JEE-EDGE-100/**. It reuses the same components and `content/` files and includes the syllabus, master notes, Concept Studio, Formula Lab, Question Gym (answers checked in the browser, progress saved in `localStorage`), Chemistry Lab and flashcards. It opens on a **landing page**; there is **no sign-in** — students type their name once and continue (name and progress stay in the browser's `localStorage`).
+
+The static edition also has:
+
+- **Year-wise mock papers 2022–2026** (`/pyq`): one full paper per year in that year's JEE Main pattern (90 questions with "attempt any 5 of 10" numericals for 2022–2024; 75 compulsory questions for 2025–2026), 3-hour timer, subject tabs, NTA-style palette, +4/−1 marking. The questions are the platform's own original questions, not NTA's; the bank is small enough that later papers reuse some questions from earlier ones.
+- **AIR 100 toolkit:** Command Centre (`/home`), Daily Challenge (`/daily`), Speed Drill (`/speed`), Target Tracker (`/target`), Chapter Priority Matrix (`/priority`), Mistake Notebook (`/mistakes`), Revision Scheduler (`/revise`), Focus Timer with study heatmap (`/focus`), Daily Goals (`/goals`), and a Mock Analyzer on every test result (time per question, time sinks, attempt rate, tips).
+
+Accounts, the server-side exam simulator, the 60-day plan and the admin CMS exist only in the full app. Build it locally with `npm run pages:build` (output in `pages-site/out`).
 
 The repo also runs **GitHub Actions CI** (`.github/workflows/ci.yml`) on every push: it starts PostgreSQL, applies migrations, seeds the content, typechecks and builds the full app.
 
