@@ -56,18 +56,18 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const header = (
     <header className="no-print sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
-        <Link href={student?.name ? "/home" : "/"} className="flex items-center gap-2">
+        <Link href={student?.name ? "/home" : "/"} className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-electric-500 to-violet-500 text-white"><Target size={18} /></span>
           <span className="font-display text-lg font-bold">JEE EDGE <span className="bg-gradient-to-r from-electric-400 to-violet-400 bg-clip-text text-transparent">100</span></span>
         </Link>
-        <nav className="ml-4 hidden flex-1 items-center gap-1 xl:flex">
+        <nav className="ml-4 hidden min-w-0 flex-1 items-center gap-1 2xl:flex">
           {ALL.filter((n) => TOP.includes(n.href)).map((n) => (
             <Link key={n.href} href={n.href} className={cn("flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition", isActive(n.href) ? "bg-electric-500/10 text-electric-600 dark:text-electric-300" : "muted hover:bg-[var(--surface-2)] hover:text-[var(--text)]")}>
               <n.icon size={15} /> {n.label}
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
           {student?.name && <span className="hidden text-sm font-semibold sm:inline">Hi, {student.name.split(" ")[0]}</span>}
           <ThemeToggle />
           <button className="btn-ghost !px-2.5" onClick={() => setOpen(!open)} aria-label="All sections" aria-expanded={open}>{open ? <X size={18} /> : <Menu size={18} />}<span className="hidden text-sm md:inline">All sections</span></button>

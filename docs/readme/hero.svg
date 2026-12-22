@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300" role="img" aria-label="JEE EDGE 100 — Train for AIR 100. Free, no sign-in.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#060a1c"/>
+      <stop offset="1" stop-color="#151a3d"/>
+    </linearGradient>
+    <linearGradient id="txt" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"><animate attributeName="stop-color" values="#38bdf8;#a78bfa;#f472b6;#38bdf8" dur="6s" repeatCount="indefinite"/></stop>
+      <stop offset="1" stop-color="#a78bfa"><animate attributeName="stop-color" values="#a78bfa;#f472b6;#38bdf8;#a78bfa" dur="6s" repeatCount="indefinite"/></stop>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2b8cff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#2b8cff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="type"><rect x="0" y="0" width="0" height="300"><animate attributeName="width" values="0;900;900" keyTimes="0;0.45;1" dur="5s" repeatCount="indefinite"/></rect></clipPath>
+  </defs>
+  <style>
+    .sans { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .float { animation: float 6s ease-in-out infinite; }
+    .f2 { animation-delay: -2s; } .f3 { animation-delay: -4s; }
+    @keyframes float { 0%,100% { transform: translateY(0); opacity: .35 } 50% { transform: translateY(-14px); opacity: .9 } }
+    .ring { transform-origin: 790px 150px; animation: spin 14s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg) } }
+    .pulse { transform-origin: 790px 150px; animation: pulse 2.4s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { transform: scale(1) } 50% { transform: scale(1.08) } }
+    .chip { animation: fadein 1s ease-out both; }
+    .c2 { animation-delay: .4s } .c3 { animation-delay: .8s } .c4 { animation-delay: 1.2s }
+    @keyframes fadein { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+  </style>
+  <rect width="900" height="300" rx="22" fill="url(#bg)"/>
+  <circle cx="790" cy="150" r="140" fill="url(#glow)"/>
+  <!-- floating maths symbols -->
+  <g class="sans" fill="#8aa4ff" font-size="22">
+    <text x="470" y="60" class="float">∫</text>
+    <text x="560" y="250" class="float f2">Σ</text>
+    <text x="640" y="48" class="float f3">∂</text>
+    <text x="510" y="190" class="float f3">π</text>
+    <text x="610" y="140" class="float">λ</text>
+  </g>
+  <!-- target logo -->
+  <g class="pulse">
+    <circle cx="790" cy="150" r="70" fill="none" stroke="#2b8cff" stroke-width="6" opacity=".9"/>
+    <circle cx="790" cy="150" r="44" fill="none" stroke="#a78bfa" stroke-width="6"/>
+    <circle cx="790" cy="150" r="18" fill="#f472b6"/>
+  </g>
+  <g class="ring"><circle cx="790" cy="150" r="96" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 14"/></g>
+  <!-- title -->
+  <text x="48" y="112" class="sans" font-size="64" font-weight="800" fill="#ffffff">JEE EDGE <tspan fill="url(#txt)">100</tspan></text>
+  <g clip-path="url(#type)">
+    <text x="50" y="160" class="sans" font-size="26" font-weight="600" fill="#cbd5f5">Train for AIR 100 — free, no sign-in.</text>
+  </g>
+  <g class="sans" font-size="14" font-weight="600">
+    <g class="chip"><rect x="48" y="200" width="150" height="34" rx="17" fill="#2b8cff22" stroke="#2b8cff"/><text x="123" y="222" text-anchor="middle" fill="#7cc0ff">JEE Main 2027</text></g>
+    <g class="chip c2"><rect x="208" y="200" width="170" height="34" rx="17" fill="#a78bfa22" stroke="#a78bfa"/><text x="293" y="222" text-anchor="middle" fill="#c4b5fd">JEE Advanced 2027</text></g>
+    <g class="chip c3"><rect x="388" y="200" width="150" height="34" rx="17" fill="#34d39922" stroke="#34d399"/><text x="463" y="222" text-anchor="middle" fill="#6ee7b7">5 full mocks</text></g>
+    <g class="chip c4"><rect x="548" y="200" width="140" height="34" rx="17" fill="#f472b622" stroke="#f472b6"/><text x="618" y="222" text-anchor="middle" fill="#f9a8d4">10 AIR tools</text></g>
+  </g>
+</svg>
