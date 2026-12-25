@@ -187,7 +187,7 @@ Accounts, the server-side exam simulator, the 60-day plan and the admin CMS exis
 
 The repo also runs **GitHub Actions CI** (`.github/workflows/ci.yml`) on every push: it starts PostgreSQL, applies migrations, seeds the content, typechecks and builds the full app.
 
-**One-click hosting from the GitHub repo (Render).** `render.yaml` is a Render Blueprint. In Render choose *New → Blueprint*, connect this repository, and enter `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` (and `SEED_STUDENT_PASSWORD`) when prompted. It creates a free web service and a free PostgreSQL database. Render's free database expires after 30 days unless upgraded.
+**One-click hosting from the GitHub repo (Render).** `render.yaml` is a Render Blueprint. In Render choose *New → Blueprint*, connect this repository, and enter `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` (and `SEED_STUDENT_PASSWORD`) when prompted. It creates a free web service and a free PostgreSQL database. Render's free database expires after 30 days unless upgraded. To change the admin login later, edit the two `SEED_ADMIN_*` values and deploy again: the seed applies a changed value to the existing account and signs it out everywhere. A password changed on the Settings page is kept until those values change.
 
 **Student accounts and marks on the public site.** GitHub Pages has no database, so accounts and marks live in the full app:
 

@@ -20,6 +20,23 @@ const db = new PrismaClient();
 const slugify = (s: string) =>
   s.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
+/**
+ * Applies a changed SEED_ADMIN_EMAIL or SEED_ADMIN_PASSWORD to an account that already exists. A hash of the last applied
+ * pair is kept, so a password changed later on the Settings page is not undone by the next deploy.
+ */
+async function syncAdmin(email: string, password: string, created: boolean) {
+  const key = "seedAdmin";
+  const last = (await db.appConfig.findUnique({ where: { key } }))?.value as { email: string; hash: string } | undefined;
+  if (last?.email === email && (await bcrypt.compare(password, last.hash))) return;
+  const hash = await bcrypt.hash(password, 12);
+  if (!created) {
+    const user = await db.user.update({ where: { email }, data: { role: "ADMIN", passwordHash: hash } });
+    await db.session.deleteMany({ where: { userId: user.id } });
+    console.log("  admin login updated from SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD");
+  }
+  await db.appConfig.upsert({ where: { key }, create: { key, value: { email, hash } }, update: { value: { email, hash } } });
+}
+
 async function main() {
   console.log("Seeding syllabus…");
   const subjectId: Record<string, string> = {};
@@ -228,10 +245,11 @@ async function main() {
   console.log("Seeding accounts…");
   // Default demo passwords are published in the README, so they are only allowed outside production.
   const isProd = process.env.NODE_ENV === "production";
-  const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@jee-edge.local";
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? (isProd ? undefined : "Admin@JeeEdge2027");
-  const studentEmail = process.env.SEED_STUDENT_EMAIL ?? "student@jee-edge.local";
-  const studentPassword = process.env.SEED_STUDENT_PASSWORD ?? (isProd ? undefined : "Student@JeeEdge2027");
+  const envEmail = (v: string | undefined, fallback: string) => v?.trim().toLowerCase() || fallback; // sign-in looks emails up in lower case
+  const adminEmail = envEmail(process.env.SEED_ADMIN_EMAIL, "admin@jee-edge.local");
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD?.trim() || (isProd ? undefined : "Admin@JeeEdge2027");
+  const studentEmail = envEmail(process.env.SEED_STUDENT_EMAIL, "student@jee-edge.local");
+  const studentPassword = process.env.SEED_STUDENT_PASSWORD?.trim() || (isProd ? undefined : "Student@JeeEdge2027");
   for (const [email, password, name, role] of [
     [adminEmail, adminPassword, "Content Admin", "ADMIN"],
     [studentEmail, studentPassword, "Demo Student", "STUDENT"],
@@ -246,8 +264,9 @@ async function main() {
       await db.user.create({
         data: { email, name, role, passwordHash: await bcrypt.hash(password, 12), profile: { create: { examDate: new Date("2027-01-20T09:00:00+05:30") } } },
       });
-      console.log(`  created ${role.toLowerCase()} ${email}`);
+      console.log(`  created ${role.toLowerCase()} account`);
     }
+    if (role === "ADMIN") await syncAdmin(email, password, !existing);
   }
 
   const counts = await Promise.all([db.chapter.count(), db.topic.count(), db.note.count(), db.formula.count(), db.question.count(), db.animation.count()]);
