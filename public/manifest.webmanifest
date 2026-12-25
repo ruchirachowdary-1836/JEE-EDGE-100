@@ -1,0 +1,1 @@
+{ "name": "JEE EDGE 100", "short_name": "JEE EDGE", "start_url": "/dashboard", "scope": "/", "display": "standalone", "background_color": "#060a1c", "theme_color": "#060a1c", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }

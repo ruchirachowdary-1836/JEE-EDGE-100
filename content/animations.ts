@@ -1,9 +1,10 @@
 import type { AnimationSeed } from "./types";
+import { EXAMPLES, MORE_ANIMATIONS } from "./animations-more";
 
 // Lesson text for each interactive simulation. The simulation code lives in
 // src/components/studio/sims/* and is looked up by `key`.
 
-export const ANIMATIONS: AnimationSeed[] = [
+const FIRST: AnimationSeed[] = [
   {
     key: "projectile", title: "Projectile motion", subject: "physics", chapter: "kinematics", topic: "projectile-motion",
     intro: "Launch a ball and watch its velocity split into a constant horizontal part and a vertical part that changes steadily under gravity.",
@@ -188,3 +189,5 @@ export const ANIMATIONS: AnimationSeed[] = [
     jee: "Eccentricity, focal-distance properties, tangents and latus rectum.",
   },
 ];
+
+export const ANIMATIONS: AnimationSeed[] = [...FIRST, ...MORE_ANIMATIONS].map((a) => (EXAMPLES[a.key] ? { ...a, jee: `${a.jee}\n\n**Example.** ${EXAMPLES[a.key]}` } : a));

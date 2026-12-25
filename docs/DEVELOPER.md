@@ -2,7 +2,7 @@
 
 > Looking for how to *use* the site? See the [main README](../README.md).
 
-A structured JEE Main 2027 preparation platform for the final ~60 days. Students work through concepts, formulas, practice, mock tests and revision. Everything runs on **human-authored content and fixed, predictable logic**. There are **no AI features**: no chatbots, LLM calls, generated answers or generated questions.
+A structured JEE Main 2027 preparation platform for the final ~60 days. Students work through concepts, formulas, practice, mock tests and revision. Marks, mastery, plans and rankings come from **fixed, predictable logic**. AI (Claude) is optional, off until `ANTHROPIC_API_KEY` is set, and never decides marks. See the [feature checklist](FEATURES.md) and [how the content was checked](CONTENT-REVIEW.md).
 
 > Every concept must be understood. Every formula must be justified. Every mistake must be corrected. Every important question must teach something.
 
@@ -10,25 +10,25 @@ A structured JEE Main 2027 preparation platform for the final ~60 days. Students
 
 ## 1. Content status (read this first)
 
-The app holds a starter content library. It is real content, not placeholder text, but it is **not yet expert-verified**:
+The app holds a starter content library. It is real content, not placeholder text. *Checked* below means read with AI help and tested by script; **no outside teacher has signed it off** ([details](CONTENT-REVIEW.md)):
 
 | Content | Included | Status |
 |---|---|---|
 | Syllabus: 3 subjects, 54 chapters, 114 topics with subtopics | Mapped line by line to the official JEE Main 2027 syllabus (verified 18 Nov 2026); material beyond it is labelled | Published |
-| Master notes (17 sections + formula sheet) | **All 114 topics** | Published · *awaiting expert review* |
-| Formula sheets | Every topic, each formula with its validity condition; combined page `/formulas/sheet`; `npm run check:content` audits 184 standard JEE formulas | Published · *awaiting expert review* |
-| Formula Lab entries (all 21 fields + derivation steps) | 15 formulas | Published · *awaiting expert review* |
-| Formula comparisons | 7 (velocity vs speed, order vs molecularity, …) | Published · *awaiting expert review* |
-| Question Gym questions (levels 1–5; full solutions, every option explained) | 630 original practice questions: **every one of the 114 topics** has a five-level set. Levels 1–4 use the JEE Main formats (single-correct MCQ, numerical). Level 5 adds the JEE Advanced formats: 50 multiple-correct questions (with one, two, three or four correct options) and 9 matching-list questions. All 273 numerical answers are recomputed independently by `npm run test:answers` | Published · *awaiting expert review* |
+| Master notes (17 sections + formula sheet) | **All 114 topics** | Published · Checked |
+| Formula sheets | Every topic, each formula with its validity condition; combined page `/formulas/sheet`; `npm run check:content` audits 184 standard JEE formulas | Published · Checked |
+| Formula Lab entries (all 21 fields + derivation steps) | 15 formulas | Published · Checked |
+| Formula comparisons | 7 (velocity vs speed, order vs molecularity, …) | Published · Checked |
+| Question Gym questions (levels 1–5; full solutions, every option explained) | 634 original practice questions: **every one of the 114 topics** has a five-level set. Levels 1–4 use the JEE Main formats (single-correct MCQ, numerical). Level 5 adds the JEE Advanced formats: 50 multiple-correct questions (with one, two, three or four correct options) and 9 matching-list questions. All 273 numerical answers are recomputed independently by `npm run test:answers` | Published · Checked |
 | Mock tests | Full Mock Test 1 (75 questions, JEE pattern) and Starter Mock 1 (30) | Published |
 | Exam Playbook | Separate JEE Main 2027 and JEE Advanced 2027 strategies (`/strategy`); official rules and recommendations labelled separately | Published |
-| Interactive simulations (Concept Studio) | 14 | Published · *awaiting expert review* |
-| Named reactions · inorganic exceptions · concept flashcards | 18 · 16 · 24 | Published · *awaiting expert review* |
+| Interactive simulations (Concept Studio) | 28 | Published · Checked |
+| Named reactions · inorganic exceptions · concept flashcards | 18 · 16 · 24 | Published · Checked |
 | Periodic table data (118 elements) + configuration exceptions | Reference data | — |
 | **Previous-year question papers (PDF)** | **34** | JEE Main 2022 (June, July) and 2023 (April); no answer keys |
 | **Previous-year questions with solutions (2022–2026)** | **None** | **Empty on purpose** |
 
-**About the starter content.** It was written while the app was being built. Have a subject expert check it before students rely on it. Every item shows an *"Awaiting expert review"* badge until an admin sets its review status to **Verified** in the CMS.
+**About the starter content.** It was written while the app was being built. A review by a subject teacher is still worth doing. New, imported or edited items show *Not checked yet* until an admin marks them.
 
 **About the PYQ papers.** `content/pyq-papers/{year}/` holds the PDFs and `papers.json` lists them (date, session, shift, pages, size). `/pyq` shows the list by year, and `/api/pyq-papers/{id}` serves a paper to signed-in users only. To add a paper, put the PDF in its year folder and add its entry to `papers.json`; the end-to-end test checks that every listed file opens. The questions are NTA's; only the sheet layout is ours. In the 15 April 2023 Shift 1 paper, 37 questions were translated from Hindi and are marked. The 28 June 2022 Shift 2 paper is missing because the supplied file was a copy of 27 June Shift 2. These PDFs are not part of the GitHub Pages site.
 
@@ -43,7 +43,7 @@ To load the last five years: download the official question papers and final ans
 - **JEE Main 2027.** Every chapter, topic and subtopic was compared with the official *Syllabus for JEE (Main) - 2027* PDF (linked as "Syllabus" on jeemain.nta.nic.in, uploaded 24 Oct 2026; verified 18 Nov 2026). Subtopics follow the 2027 wording. Material the platform still teaches but the 2027 text does not list (for example planes in 3D, scalar triple product, tangents and normals, mean value theorems, trigonometric equations, radioactivity, potentiometer, Carnot engine, Doppler effect, Faraday's laws of electrolysis, oxoacid structures) is stored in `beyondMain` and labelled *Beyond JEE Main 2027* on topic pages and in formula sheets. Source and date: `SYLLABUS_SOURCE` in `content/syllabus.ts`.
 - **JEE Advanced 2027.** Organised by IIT Delhi. The exam is on Sunday 23 May 2027 (announced 13 Nov 2026). Its syllabus page still said "Coming soon" on 19 Nov 2026, so no Advanced mapping is claimed yet (`ADVANCED_SYLLABUS.status = "pending"`). The Main and Advanced syllabi are not assumed to be the same.
 - **Default exam pattern.** Confirmed against the **JEE Main 2027 Information Bulletin** (NTA): 75 questions (20 MCQ + 5 numerical per subject, all compulsory), 300 marks, 3 hours (4 hours for PwD/PwBD candidates eligible for a scribe), +4 / −1 / 0 in both sections. Section B answers are integers; a decimal answer is rounded to the nearest integer. Sessions: 20–24 and 28 Jan 2027, and 2–7 Apr 2027; ranking uses the better of the two NTA scores. Pattern, marking scheme, exam dates and syllabus version are editable in *Admin → Exam configuration* without code changes.
-- **Question formats.** Mocks and timed tests use only the JEE Main formats, and mock numericals all have integer answers. Gym Level 5 also uses the JEE Advanced formats. Multiple-correct follows the recent-paper rule: +4 for exactly the correct set; otherwise +1 for each correct option chosen if no wrong option is chosen; −2 if any wrong option is chosen. Matching uses +3 / −1. Each JEE Advanced paper prints its own scheme, so treat this one as practice.
+- **Question formats.** Mocks and timed tests use only the JEE Main formats, and mock numericals all have integer answers. Gym Level 5 also uses the JEE Advanced formats. Multiple-correct follows the recent-paper rule: +4 for exactly the correct set; otherwise +1 for each correct option chosen if no wrong option is chosen; −1 if any wrong option is chosen. Matching uses +4 / −1. These are the JEE Advanced 2026 Paper 1 marks; each JEE Advanced paper prints its own scheme, so treat this one as practice.
 
 ## 3. Tech stack
 
@@ -114,6 +114,7 @@ You can also register a new student account from the sign-in page.
 | `npx tsx scripts/list-coverage.ts` | Which chapters and topics have Gym questions, by level (`--all` lists every chapter) |
 | `npm run test:mocks` | Checks the five 2027 mocks: 20 + 5 per subject, LaTeX, topics, duplicates, spread of the key, and 305 of the 375 answers recomputed from the text students see. The other 70 are conceptual and are listed in the file |
 | `npm run test:unit` | Marking scheme, SRS intervals, mistake ladder, plan budgets/phases, Gym unlocks, mastery, rate limiter |
+| `npm run test:platform` | Against a running server: exam start races, late saves, server timing, camera consent and warnings, rankings, JEE Advanced marking, learning path, AI without a key, arena, offline answers, community and moderation, versions, no secrets in browser code |
 | `npm run test:e2e` | Against a running server: auth, rate limit, CSRF/Origin, IDOR between two students, admin-only APIs, multiple-correct partial marking and matching scoring, full 75-question mock scoring, mid-mock solution lock, re-seed safety, mistakes, flashcards, plan + recovery, analytics, page renders. Creates and deletes throwaway users |
 | `npm run test:crawl` | Against a running server: follows every internal link as student and admin and reports any 4xx/5xx |
 
@@ -123,13 +124,18 @@ You can also register a new student account from the sign-in page.
 |---|---|---|
 | Dashboard | `/dashboard` | Exam countdown (configurable), syllabus completion per subject, daily target, streak, accuracy, mock score trend, weak and strong chapters from recorded performance, today's plan, items due, recently studied |
 | Syllabus & Master Notes | `/syllabus`, `/chapter/[slug]`, `/topic/[slug]` | 17-section notes with live embedded simulations, search inside notes, text highlighting, bookmarks, autosaved personal notes, completion and revision tracking, printable revision sheet (`/topic/[slug]/sheet`) |
-| Concept Studio | `/studio` | 14 simulations with play/pause, restart, 0.25×–2× speed, timeline scrubbing, step mode and parameter sliders, plus the 8-part lesson around each |
+| Concept Studio and labs | `/studio`, `/labs/[subject]` | 28 simulations with play/pause, restart, 0.25×–2× speed, timeline scrubbing, step mode and parameter sliders, plus the 8-part lesson around each |
 | Formula Lab | `/formulas` | Search and filter, all 21 fields per formula, derivation steps, comparisons, flashcard revision |
 | PYQ Library | `/pyq` | Filters for year, subject, chapter, difficulty, unsolved, incorrect, bookmarked and attempted; year- and shift-wise papers; timed PYQ tests |
 | Question Gym | `/gym` | 5 levels per topic, unlocked by configurable accuracy and completion rules (enforced on the server), full solutions after submission, time tracking |
 | Mistake Notebook | `/mistakes` | Auto-captured wrong answers, 6 error categories, personal observations, re-attempts on a 1/3/7/15-day schedule, repeated-mistake and weak-topic views |
 | Exam Simulator | `/exams` | CBT interface (palette, save & next, mark for review, clear, subject tabs, server-synced timer, auto-submit), negative marking, chapter or custom tests, detailed analysis with mistake classification |
-| 60-Day Plan | `/plan` | 4 phases (days 1–15, 16–30, 31–45, 46–60), daily budget capped to your hours, weekly buffer days, missed-task recovery, mock days, completion tracking |
+| Learning Path | `/path` | Lesson, adaptive practice, check, next topic |
+| Doubts, quiz, search, Smart Notes | `/doubts`, `/quiz`, `/bank`, `/smart-notes` | All work without AI; written explanations need a key |
+| Rankings | `/rankings` | First attempts, marked on the server; flagged attempts wait for an admin |
+| Arena, challenges, community | `/arena`, `/challenges`, `/community` | Answers stay on the server; posts are moderated |
+| Offline | `/downloads`, `/offline` | `public/sw.js` keeps the reader page; chapters and waiting answers are in IndexedDB |
+| Study Planner | `/plan` | 4 phases (days 1–15, 16–30, 31–45, 46–60), daily budget capped to your hours, weekly buffer days, missed-task recovery, mock days, completion tracking |
 | Chemistry Lab | `/chemistry` | Interactive periodic table (trend colouring), configuration explorer with verified exceptions, VSEPR visualiser, organic reaction map with shortest-route finder, conversion practice, named reactions, inorganic exceptions |
 | Revision Centre | `/revision` | Spaced-repetition flashcards (formula, concept, reaction), incorrect and difficult questions, bookmarks, summary sheets, graphs and diagrams, 1-, 3- and 7-day tracks |
 | Analytics | `/analytics` | Studied, practised, revised and mastered tracked separately; subject accuracy, solving time, daily volume, weekly improvement, mock trend, formula and PYQ completion, chapter mastery table |
@@ -137,11 +143,13 @@ You can also register a new student account from the sign-in page.
 | Exam marks | `/admin/results` | Every submitted exam: marks, search and filters, full report, PDF marksheet, CSV export |
 | Admin CMS | `/admin` | Chapters and topics, notes editor with preview, formula editor (21 fields), question editor, bulk JSON import, animated-lesson editor, mock assembler, publish/review workflow, exam configuration |
 
-**Layout and motion.** The student menu (`AppShell.tsx`) is Home plus four sections: Learn, Practise, Revise and Plan. Phones get the same five as a bar along the bottom. Long pages are split with `Panels.tsx` (tabs whose choice is kept in the address). `Interactions.tsx` adds the button ripple, the light on cards and the loading bar; the styles are under "Motion" in `globals.css`. All motion is switched off for people who ask their device for reduced motion.
+**Layout and motion.** The student menu (`AppShell.tsx`) is Home plus five sections: Learn, Practise, Test, Improve and Focus. Phones get the same six as a bar along the bottom. Long pages are split with `Panels.tsx` (tabs whose choice is kept in the address). `Interactions.tsx` adds the button ripple, the light on cards and the loading bar; the styles are under "Motion" in `globals.css`. All motion is switched off for people who ask their device for reduced motion.
 
 ## 6. How the rules work
 
-- **Mastery.** A topic is *mastered* only when all of these hold: its notes are completed, Gym level 4 is cleared, at least *N* attempts are made at ≥ *X*% accuracy, and it has been revised at least once. All thresholds are configurable. Opening the notes never counts as mastery.
+- **Mastery.** Six levels from Not Started to Mastered, worked out in `src/lib/mastery.ts` from the last 20 different questions. Mastered needs a score of 85 over 10 questions, 3 of them at level 4 or 5, and a revision on a later day. Reading notes or spending time never raises it.
+- **Camera-checked tests.** Rules are in *Exam configuration*. Defaults: 3 warnings, then an admin looks; no pictures saved. If pictures are switched on, they need the student's separate consent and are deleted after 7 days. Nothing is decided automatically.
+- **AI.** `src/lib/ai.ts` is the only place that calls Claude. Default model `claude-opus-5-6` (`AI_MODEL` changes it), 20 requests a student a day, repeated questions answered from a saved copy. Only the question text or photo is sent, never the name, email or marks.
 - **Gym unlock.** Level L+1 opens when level L is ≥ `minCompletion`% attempted at ≥ `minAccuracy`% accuracy. All attempts count, including retries. An unlocked level stays unlocked. A level with no published questions does not block progress. Locks are checked on the server.
 - **Spaced repetition.** SM-2 style. The four grades (Again, Hard, Good, Easy) adjust the ease factor. First and second intervals and the maximum interval are configurable.
 - **Mock scoring.** Uses the configured marking scheme. "Answered & marked for review" is evaluated; "marked" without an answer is not. Submission is atomic, so an auto-submit racing a manual submit cannot score twice.
@@ -183,7 +191,7 @@ src/lib                auth, config, progress/mastery, SRS, plan generator, scor
 The static edition also has:
 
 - **Year-wise mock papers 2022–2026** (`/pyq`): one full paper per year in that year's JEE Main pattern (90 questions with "attempt any 5 of 10" numericals for 2022–2024; 75 compulsory questions for 2025–2026), 3-hour timer, subject tabs, NTA-style palette, +4/−1 marking. The questions are the platform's own original questions, not NTA's; the bank is small enough that later papers reuse some questions from earlier ones.
-- **Five JEE Main 2027 mocks** (`content/mocks-2027/`): 375 original questions kept out of the Gym, drills and custom tests. They are not seeded into the full app's exam simulator.
+- **Five JEE Main 2027 mocks** (`content/mocks-2027/`): 375 original questions kept out of the Gym, drills and custom tests. The full app has them as ranked mocks, and keeps their questions closed everywhere else until the paper is taken.
 - **PDF marksheets** (`src/lib/report.ts` for the analysis, `src/lib/marksheet-pdf.ts` for the layout), shared by both editions. Signature and stamp are in `src/lib/brand-assets.ts`; `scripts/brand/` has the sources.
 - **JEE 2027 news** (`/news`): edit `content/news-2027.ts` and set `NEWS_CHECKED` to the date you checked it. It does not update by itself.
 - **AIR 100 toolkit:** Command Centre (`/home`), Daily Challenge (`/daily`), Speed Drill (`/speed`), Target Tracker (`/target`), Chapter Priority Matrix (`/priority`), Mistake Notebook (`/mistakes`), Revision Scheduler (`/revise`), Focus Timer with study heatmap (`/focus`), Daily Goals (`/goals`), and a Mock Analyzer on every test result (time per question, time sinks, attempt rate, tips).
@@ -208,6 +216,7 @@ Any other Node host with a managed PostgreSQL also works (Railway, Fly.io, a VPS
 1. Create a PostgreSQL database and set these environment variables:
    - `DATABASE_URL`: the database connection string.
    - `SESSION_DAYS`: optional; defaults to 30.
+   - `ANTHROPIC_API_KEY`: optional; switches on the AI features. `AI_MODEL`: optional.
    - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`: **choose a strong password**. Optionally also `SEED_STUDENT_EMAIL` and `SEED_STUDENT_PASSWORD`, or delete the demo student after seeding.
 2. Build: `npm ci && npm run build`. `postinstall` runs `prisma generate`.
 3. On each release, run `npm run db:deploy`. Run `npm run db:seed` **once** for the initial content.
@@ -218,7 +227,11 @@ Vercel also works for the Next.js app with an external PostgreSQL. Use a pooled 
 
 ## 10. Known limitations and next steps
 
-- The expert verification pass on all starter content is still to do (see §1).
+- No outside teacher has reviewed the content (see §1).
+- The AI features have only been tested without a key.
+- A website cannot lock a computer. For a supervised room use Safe Exam Browser or a kiosk account.
+- Formula Arena draws on 15 formulas, so rounds repeat until more are added.
+- The rate limiter keeps its counts in memory, so run one server or move it to the database first.
 - The PYQ library has question papers for 2022 and 2023 only, without answer keys; question-by-question practice needs licensed questions imported.
 - Every topic has one five-level Gym set (5 questions). More questions per level would make the unlock rules more meaningful; `npx tsx scripts/list-coverage.ts --all` shows counts per level.
 - The JEE Advanced 2027 syllabus mapping waits for the official publication (IIT Delhi's page said "Coming soon" on 19 Nov 2026).

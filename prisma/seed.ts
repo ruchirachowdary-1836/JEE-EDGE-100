@@ -13,8 +13,13 @@ import { COMPARISONS } from "../content/comparisons";
 import { ANIMATIONS } from "../content/animations";
 import { NAMED_REACTIONS, INORGANIC_EXCEPTIONS, CONCEPT_CARDS } from "../content/chemistry";
 import { ALL_QUESTIONS } from "../content/questions";
+import { MOCKS_2027 } from "../content/mocks-2027";
+import { toSeed } from "../content/mocks-2027/format";
+import { DEFAULT_SETTINGS } from "../src/lib/config";
+import { pickSeeded } from "../src/lib/pick";
 import type { QuestionSeed } from "../content/types";
 import { syncOptions } from "../src/lib/options";
+import { checkedStatus, finishSigning, library } from "./library";
 
 const db = new PrismaClient();
 
@@ -52,6 +57,7 @@ async function seedSamples() {
 }
 
 async function main() {
+  const { save, deleted } = await library(db);
   console.log("Seeding syllabus…");
   const subjectId: Record<string, string> = {};
   const chapterId: Record<string, string> = {};
@@ -67,22 +73,15 @@ async function main() {
     });
     subjectId[s.slug] = subject.id;
     for (const [ci, c] of s.chapters.entries()) {
-      const chapter = await db.chapter.upsert({
-        where: { slug: c.slug },
-        create: { slug: c.slug, name: c.name, unit: c.unit, order: ci, planWeight: c.planWeight, summary: c.summary, subjectId: subject.id },
-        update: { name: c.name, unit: c.unit, order: ci, planWeight: c.planWeight, summary: c.summary, subjectId: subject.id },
-      });
+      const { topics: _topics, ...chapterText } = c;
+      const chapter = await save("chapter", c.slug, { slug: c.slug }, chapterText, { name: c.name, unit: c.unit, order: ci, planWeight: c.planWeight, summary: c.summary, subjectId: subject.id });
       chapterId[c.slug] = chapter.id;
       chapterSubject[c.slug] = s.slug;
       for (const [ti, t] of c.topics.entries()) {
         let slug = t.slug ?? slugify(t.name);
         if (usedTopicSlugs.has(slug)) slug = `${slug}-${c.slug}`;
         usedTopicSlugs.add(slug);
-        const topic = await db.topic.upsert({
-          where: { slug },
-          create: { slug, name: t.name, order: ti, subtopics: t.subtopics, beyondMain: t.beyondMain ?? [], chapterId: chapter.id },
-          update: { name: t.name, order: ti, subtopics: t.subtopics, beyondMain: t.beyondMain ?? [], chapterId: chapter.id },
-        });
+        const topic = await save("topic", slug, { slug }, t, { name: t.name, order: ti, subtopics: t.subtopics, beyondMain: t.beyondMain ?? [], chapterId: chapter.id });
         topicId[slug] = topic.id;
       }
     }
@@ -92,11 +91,7 @@ async function main() {
   for (const n of [...PHYSICS_NOTES, ...CHEMISTRY_NOTES, ...MATHEMATICS_NOTES]) {
     const tid = topicId[n.topic];
     if (!tid) throw new Error(`Unknown topic in notes: ${n.topic}`);
-    await db.note.upsert({
-      where: { topicId: tid },
-      create: { topicId: tid, sections: n.sections, publishStatus: "PUBLISHED" },
-      update: { sections: n.sections, publishStatus: "PUBLISHED" },
-    });
+    await save("note", n.topic, { topicId: tid }, n, { sections: n.sections, publishStatus: "PUBLISHED" });
   }
 
   console.log("Seeding formulas…");
@@ -113,7 +108,8 @@ async function main() {
       jeeExample: f.jeeExample, trickyApplication: f.trickyApplication, commonMistakes: f.commonMistakes,
       shortcuts: f.shortcuts, limitations: f.limitations, publishStatus: "PUBLISHED" as const,
     };
-    const formula = await db.formula.upsert({ where: { slug: f.slug }, create: { slug: f.slug, ...data }, update: data });
+    const formula = await save("formula", f.slug, { slug: f.slug }, f, data);
+    if (formula.kept) continue;
     await db.formulaDerivationStep.deleteMany({ where: { formulaId: formula.id } });
     await db.formulaDerivationStep.createMany({
       data: f.derivation.map((d, i) => ({ formulaId: formula.id, order: i, statement: d.statement, justification: d.justification })),
@@ -123,7 +119,7 @@ async function main() {
   console.log("Seeding comparisons…");
   for (const c of COMPARISONS) {
     const data = { title: c.title, chapterId: c.chapter ? chapterId[c.chapter] : null, leftTitle: c.leftTitle, rightTitle: c.rightTitle, rows: c.rows, summary: c.summary, publishStatus: "PUBLISHED" as const };
-    await db.formulaComparison.upsert({ where: { slug: c.slug }, create: { slug: c.slug, ...data }, update: data });
+    await save("formulaComparison", c.slug, { slug: c.slug }, c, data);
   }
 
   console.log("Seeding animated lessons…");
@@ -133,7 +129,7 @@ async function main() {
       topicId: a.topic ? topicId[a.topic] : null, intro: a.intro, steps: a.steps, mathExplanation: a.math,
       realLife: a.realLife, jeeApplication: a.jee, publishStatus: "PUBLISHED" as const,
     };
-    await db.animation.upsert({ where: { key: a.key }, create: { key: a.key, ...data }, update: data });
+    await save("animation", a.key, { key: a.key }, a, data);
   }
 
   console.log("Seeding practice questions…");
@@ -167,8 +163,9 @@ async function main() {
       formulaUsed: q.formula, whyFormula: q.whyFormula, altMethod: q.alt ?? null, commonMistakes: q.mistakes,
       approxTimeSec: q.time, publishStatus: "PUBLISHED" as const,
     };
-    await db.question.upsert({ where: { id }, create: { id, ...data }, update: data });
-    await syncOptions(db, id, (q.options ?? []).map((o) => ({ text: o.text, isCorrect: !!o.correct, explanation: o.why })));
+    if (deleted.has(`question:${id}`)) continue; // an administrator removed it
+    const saved = await save("question", id, { id }, q, data);
+    if (!saved.kept) await syncOptions(db, id, (q.options ?? []).map((o) => ({ text: o.text, isCorrect: !!o.correct, explanation: o.why })));
     seededIds.push({ id, subject: chapterSubject[chSlug], type: q.type, answer: q.answer, level: q.level });
   }
   // related questions: others in the same topic
@@ -184,17 +181,17 @@ async function main() {
   console.log("Seeding chemistry tools and flashcards…");
   for (const r of NAMED_REACTIONS) {
     const data = { name: r.name, chapterId: chapterId[r.chapter], reactant: r.reactant, reagents: r.reagents, product: r.product, equation: r.equation, mechanism: r.mechanism, notes: r.notes, publishStatus: "PUBLISHED" as const };
-    await db.namedReaction.upsert({ where: { slug: r.slug }, create: { slug: r.slug, ...data }, update: data });
+    await save("namedReaction", r.slug, { slug: r.slug }, r, data);
   }
-  await db.inorganicException.deleteMany({});
-  await db.inorganicException.createMany({
-    data: INORGANIC_EXCEPTIONS.map((e) => ({ chapterId: chapterId[e.chapter], title: e.title, statement: e.statement, reason: e.reason, publishStatus: "PUBLISHED" as const })),
-  });
-  const existingCards = await db.conceptCard.count();
-  if (existingCards === 0) {
-    await db.conceptCard.createMany({
-      data: CONCEPT_CARDS.map((c) => ({ chapterId: chapterId[c.chapter], front: c.front, back: c.back, publishStatus: "PUBLISHED" as const })),
-    });
+  await db.inorganicException.deleteMany({ where: { title: { notIn: INORGANIC_EXCEPTIONS.map((e) => e.title) } } });
+  for (const e of INORGANIC_EXCEPTIONS) {
+    await save("inorganicException", slugify(e.title), { title: e.title }, e, { chapterId: chapterId[e.chapter], statement: e.statement, reason: e.reason, publishStatus: "PUBLISHED" });
+  }
+  // Cards are only added to an empty library, so ones an administrator changed or deleted stay that way.
+  const firstCards = (await db.conceptCard.count()) === 0;
+  for (const c of CONCEPT_CARDS) {
+    if (firstCards || (await db.conceptCard.count({ where: { front: c.front, back: c.back } }))) await save("conceptCard", slugify(c.front), { front: c.front, back: c.back }, c, { chapterId: chapterId[c.chapter], publishStatus: "PUBLISHED" });
+    else checkedStatus(`conceptCard:${slugify(c.front)}`, c);
   }
 
   console.log("Seeding starter mock test…");
@@ -203,12 +200,8 @@ async function main() {
     sections: ["physics", "chemistry", "mathematics"].map((subject) => ({ subject, mcq: 8, numerical: 2 })),
     marks: { correct: 4, incorrectMcq: -1, incorrectNumerical: -1, unattempted: 0 },
   };
-  await db.mockExam.upsert({
-    where: { id: mockId },
-    create: { id: mockId, title: "Starter Mock 1 (30 questions)", kind: "CUSTOM", durationMin: 72, pattern, publishStatus: "PUBLISHED",
-      description: "A shortened mock in the JEE Main format (MCQ + numerical, +4/−1) built from the current question bank. Full 75-question mocks become available as the bank grows." },
-    update: { pattern, durationMin: 72, publishStatus: "PUBLISHED" },
-  });
+  await save("mockExam", mockId, { id: mockId }, pattern, { pattern, durationMin: 72, publishStatus: "PUBLISHED" }, { title: "Starter Mock 1 (30 questions)", kind: "CUSTOM",
+      description: "A shortened mock in the JEE Main format (MCQ + numerical, +4/−1) built from the current question bank. Full 75-question mocks become available as the bank grows." });
   // Never rebuild a mock that students have attempted — their result pages depend on its question list.
   const attempted = await db.mockAttempt.count({ where: { mockExamId: mockId } });
   if (!attempted) await db.mockExamQuestion.deleteMany({ where: { mockExamId: mockId } });
@@ -232,12 +225,8 @@ async function main() {
     sections: ["physics", "chemistry", "mathematics"].map((subject) => ({ subject, mcq: 20, numerical: 5 })),
     marks: { correct: 4, incorrectMcq: -1, incorrectNumerical: -1, unattempted: 0 },
   };
-  await db.mockExam.upsert({
-    where: { id: fullId },
-    create: { id: fullId, title: "Full Mock Test 1 (JEE Main pattern, 75 questions)", kind: "FULL", durationMin: 180, pattern: fullPattern, publishStatus: "PUBLISHED",
-      description: "75 questions — 20 MCQ + 5 numerical per subject, 180 minutes, +4/−1 — assembled from the original practice bank." },
-    update: { pattern: fullPattern, durationMin: 180, publishStatus: "PUBLISHED" },
-  });
+  await save("mockExam", fullId, { id: fullId }, fullPattern, { pattern: fullPattern, durationMin: 180, publishStatus: "PUBLISHED" }, { title: "Full Mock Test 1 (JEE Main pattern, 75 questions)", kind: "FULL",
+      description: "75 questions — 20 MCQ + 5 numerical per subject, 180 minutes, +4/−1 — assembled from the original practice bank." });
   const fullAttempted = await db.mockAttempt.count({ where: { mockExamId: fullId } });
   if (!fullAttempted) {
     await db.mockExamQuestion.deleteMany({ where: { mockExamId: fullId } });
@@ -254,6 +243,46 @@ async function main() {
         await db.mockExamQuestion.create({ data: { mockExamId: fullId, questionId: q.id, order: o++, section: section.subject } });
       }
     }
+  }
+
+  console.log("Seeding the five 2027 papers…");
+  const marks = DEFAULT_SETTINGS.examPattern.marks;
+  for (const m of MOCKS_2027) {
+    const id = `seed-mock-${m.slug}`;
+    const about = "75 original questions, medium to hard, written to the published 2027 syllabus and pattern. Not an official NTA paper. These questions are kept out of practice until you have taken the test.";
+    await save("mockExam", id, { id }, m.slug, { description: about }, { title: `JEE Main 2027 practice paper ${m.slug.slice(-1)}`, kind: "FULL", series: "FULL", durationMin: 180, pattern: { sections: fullPattern.sections, marks }, ranked: true, publishStatus: "PUBLISHED" });
+    const items: { questionId: string; section: string }[] = [];
+    for (const section of ["physics", "chemistry", "mathematics"] as const) {
+      for (const [i, raw] of m[section].entries()) {
+        const q = toSeed(raw), qid = `${id}-${section[0]}${i + 1}`, chSlug = topicChapter[q.topic];
+        if (!chSlug) throw new Error(`Unknown topic in ${qid}: ${q.topic}`);
+        const data = {
+          source: "PRACTICE" as const, reserved: true, type: q.type, subjectId: subjectId[chapterSubject[chSlug]], chapterId: chapterId[chSlug], topicId: topicId[q.topic], level: null, difficulty: q.difficulty as Difficulty,
+          statement: q.statement, numericalAnswer: q.answer ?? null, numericalTolerance: q.tolerance ?? 0.01, solution: q.solution, conceptTested: "", formulaUsed: "", whyFormula: "", commonMistakes: "", approxTimeSec: q.time, publishStatus: "PUBLISHED" as const,
+        };
+        const saved = await save("question", qid, { id: qid }, raw, data);
+        // the correct option is written first in the source, so the order is mixed once, the same way every time
+        if (!saved.kept) await syncOptions(db, qid, pickSeeded(q.options ?? [], 4, qid).map((o) => ({ text: o.text, isCorrect: !!o.correct, explanation: "" })));
+        items.push({ questionId: qid, section });
+      }
+    }
+    if (!(await db.mockAttempt.count({ where: { mockExamId: id } }))) {
+      await db.mockExamQuestion.deleteMany({ where: { mockExamId: id } });
+      await db.mockExamQuestion.createMany({ data: items.map((it, order) => ({ mockExamId: id, order, ...it })) });
+    }
+  }
+
+  console.log("Seeding the JEE Advanced practice paper…");
+  const adv = DEFAULT_SETTINGS.advancedPattern, advId = "seed-advanced-1";
+  await save("mockExam", advId, { id: advId }, adv, {}, { title: "JEE Advanced practice paper 1", kind: "FULL", series: "FULL", paper: "ADVANCED", durationMin: adv.durationMin, ranked: true, publishStatus: "PUBLISHED", pattern: { sections: [], marks, types: adv.types }, description: "48 original questions in the four formats of the 2026 Paper 1, with its marks. Some of them also appear in Question Gym levels 4 and 5." });
+  if (!(await db.mockAttempt.count({ where: { mockExamId: advId } }))) {
+    const items = ["physics", "chemistry", "mathematics"].flatMap((section) => (["MCQ", "MULTIPLE", "NUMERICAL", "MATCH"] as const).flatMap((type) => {
+      const list = seededIds.filter((q) => q.subject === section && q.type === type && q.level >= 4), n = adv.perSubject[type];
+      if (list.length < n) throw new Error(`Advanced paper needs ${n} ${type} in ${section}, have ${list.length}`);
+      return pickSeeded(list, n, `${advId}:${section}:${type}`).map((q) => ({ questionId: q.id, section }));
+    }));
+    await db.mockExamQuestion.deleteMany({ where: { mockExamId: advId } });
+    await db.mockExamQuestion.createMany({ data: items.map((it, order) => ({ mockExamId: advId, order, ...it })) });
   }
 
   console.log("Seeding accounts…");
@@ -285,6 +314,8 @@ async function main() {
 
   await seedSamples();
 
+  const signing = finishSigning();
+  console.log(`  ${signing.checked} of ${signing.total} library items are signed off as checked`);
   const counts = await Promise.all([db.chapter.count(), db.topic.count(), db.note.count(), db.formula.count(), db.question.count(), db.animation.count()]);
   console.log(`Done: ${counts[0]} chapters, ${counts[1]} topics, ${counts[2]} notes, ${counts[3]} formulas, ${counts[4]} questions, ${counts[5]} animated lessons.`);
 }

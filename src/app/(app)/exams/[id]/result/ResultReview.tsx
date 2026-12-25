@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { CheckCircle2, XCircle, MinusCircle } from "lucide-react";
 import { Rich, Inline } from "@/components/Rich";
+import { MatchTable } from "@/components/MatchTable";
 import { api } from "@/lib/client";
 import { cn, fmtDuration, MISTAKE_LABELS, SUBJECT_META } from "@/lib/utils";
 
 type Item = {
-  n: number; questionId: string; section: string; chapter: string; type: string; statement: string;
+  n: number; questionId: string; section: string; chapter: string; type: string; statement: string; matchLists?: unknown;
   options: { label: string; text: string; isCorrect: boolean; explanation: string; chosen: boolean }[];
   yourAnswer: string | null; correctAnswer: string; isCorrect: boolean | null; marks: number; timeSec: number; category: string | null;
   solution: string; concept: string; formula: string; mistakes: string;
@@ -43,6 +44,7 @@ export function ResultReview({ attemptId, items }: { attemptId: string; items: I
             </summary>
             <div className="mt-4 space-y-3 border-t border-[var(--border)] pt-4">
               <Rich text={i.statement} />
+              {i.type === "MATCH" && <MatchTable lists={i.matchLists} />}
               {i.options.length > 0 && (
                 <ul className="space-y-1.5 text-sm">
                   {i.options.map((o) => (

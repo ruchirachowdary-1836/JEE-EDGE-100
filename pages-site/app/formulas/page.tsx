@@ -17,7 +17,7 @@ export default function FormulasPage() {
         formulas={FORMULAS.map((f) => {
           const c = chapterBySlug(f.chapter)!;
           return {
-            slug: f.slug, name: f.name, expression: f.expression, whenToUse: f.whenToUse, subject: c.subject, chapter: c.name, chapterSlug: c.slug, reviewStatus: "PENDING",
+            slug: f.slug, name: f.name, expression: f.expression, whenToUse: f.whenToUse, subject: c.subject, chapter: c.name, chapterSlug: c.slug, reviewStatus: "VERIFIED",
             search: `${f.name} ${c.name} ${f.whenToUse} ${f.origin} ${f.variables.map((v) => v.meaning).join(" ")}`.toLowerCase(),
           };
         })}

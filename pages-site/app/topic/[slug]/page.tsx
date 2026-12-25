@@ -21,7 +21,7 @@ export default function TopicPage({ params }: { params: { slug: string } }) {
   return (
     <div>
       <PageHeader eyebrow={t.chapterName} title={t.name}
-        subtitle={<span className="flex flex-wrap items-center gap-2"><SubjectChip slug={t.subject} />{sections && <ReviewBadge status="PENDING" />}</span>}
+        subtitle={<span className="flex flex-wrap items-center gap-2"><SubjectChip slug={t.subject} />{sections && <ReviewBadge status="VERIFIED" />}</span>}
         actions={<><StudiedToggle topic={t.slug} />{qn > 0 && <Link href={`/gym/${t.slug}`} className="btn-primary"><Dumbbell size={16} /> Practise ({qn})</Link>}<Link href={`/chapter/${t.chapterSlug}`} className="btn-ghost">Chapter</Link></>} />
       <SyllabusScope subtopics={t.subtopics} beyondMain={t.beyondMain} />
       {sections ? <StaticNotes sections={sections} /> : (

@@ -157,7 +157,7 @@ Nodes: radial $n - l - 1$, angular $l$, total $n - 1$.`,
 3. More electronegative substituents reduce bond angles (bonding pairs pulled away).`,
     derivations: r`**Steric number formula.** $\text{SN} = \frac12(V + M - c + a)$, where $V$ = valence electrons of central atom, $M$ = monovalent atoms, $c$ = positive charge, $a$ = negative charge. Example SF₄: $\frac12(6 + 4) = 5$: 4 bp + 1 lp ⇒ see-saw.`,
     formulas: r`- $\text{SN} = \tfrac12(V + M - c + a)$; lone pairs $= \text{SN} - $ bonded atoms.
-- SN 2: linear (CO₂, BeCl₂, XeF₂ with 3 lp).
+- SN 2: linear (CO₂, BeCl₂).
 - SN 3: trigonal planar (BF₃), bent (SO₂, ~119°).
 - SN 4: tetrahedral (CH₄ 109.5°), pyramidal (NH₃ 107°), bent (H₂O 104.5°).
 - SN 5: trigonal bipyramidal (PCl₅), see-saw (SF₄), T-shaped (ClF₃), linear (XeF₂, I₃⁻).

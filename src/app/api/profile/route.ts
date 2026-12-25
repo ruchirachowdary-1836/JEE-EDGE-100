@@ -13,6 +13,8 @@ const profileSchema = z.object({
   examDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
   dailyHours: z.number().min(1).max(14),
   dailyQuestionTarget: z.number().int().min(5).max(400),
+  reviewDays: z.array(z.number().int().min(1).max(90)).min(2, "Use at least two review gaps").max(8).refine((d) => d.every((x, i) => i === 0 || x > d[i - 1]), "Each review gap must be longer than the one before").or(z.array(z.never()).length(0)).optional(),
+  onBoards: z.boolean().optional(),
 });
 
 export const PATCH = handler(async (req) => {
@@ -26,8 +28,8 @@ export const PATCH = handler(async (req) => {
   await db.user.update({ where: { id: user.id }, data: { name, phone, className, school, city, state } });
   await db.studentProfile.upsert({
     where: { userId: user.id },
-    create: { userId: user.id, examDate, dailyHours: input.dailyHours, dailyQuestionTarget: input.dailyQuestionTarget },
-    update: { examDate, dailyHours: input.dailyHours, dailyQuestionTarget: input.dailyQuestionTarget },
+    create: { userId: user.id, examDate, dailyHours: input.dailyHours, dailyQuestionTarget: input.dailyQuestionTarget, reviewDays: input.reviewDays, onBoards: input.onBoards },
+    update: { examDate, dailyHours: input.dailyHours, dailyQuestionTarget: input.dailyQuestionTarget, reviewDays: input.reviewDays, onBoards: input.onBoards },
   });
   return { ok: true };
 });

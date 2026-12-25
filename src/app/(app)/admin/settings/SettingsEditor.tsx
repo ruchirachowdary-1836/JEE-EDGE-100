@@ -7,6 +7,9 @@ import type { AppSettings } from "@/lib/config";
 
 const DESCRIPTIONS: Record<keyof AppSettings, string> = {
   examPattern: "Questions per subject, duration and marking scheme used by the simulator and the full-mock assembler.",
+  advancedPattern: "Questions of each type per subject and marks for each type in a JEE Advanced style paper. Check it against the current official paper.",
+  proctor: "Camera-checked tests: warnings before an attempt is flagged, face check on or off, seconds between saved pictures (0 saves none) and days before pictures are deleted.",
+  ai: "AI help: on or off, and how many requests each student may make in a day. It also needs an API key on the server.",
   examDates: "Preset exam dates students can choose for their countdown.",
   syllabus: "Which official syllabus the chapter list follows (shown on the Syllabus page).",
   gym: "Question Gym unlock rule: minimum accuracy (%) and minimum share of the level attempted (%).",

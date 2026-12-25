@@ -3,46 +3,7 @@
  * Creates throwaway users e2e-*@test.local and deletes them at the end. */
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
-
-const BASE = process.env.E2E_BASE ?? "http://localhost:3100";
-const db = new PrismaClient();
-const results: { name: string; ok: boolean; detail?: string }[] = [];
-
-async function check(name: string, fn: () => Promise<void | string>) {
-  try {
-    const d = await fn();
-    results.push({ name, ok: true, detail: d || undefined });
-    console.log(`PASS  ${name}${d ? ` — ${d}` : ""}`);
-  } catch (e) {
-    results.push({ name, ok: false, detail: (e as Error).message });
-    console.log(`FAIL  ${name} — ${(e as Error).message}`);
-  }
-}
-function expect(cond: unknown, msg: string): asserts cond {
-  if (!cond) throw new Error(msg);
-}
-
-class Client {
-  cookie = "";
-  constructor(public label: string) {}
-  async req(method: string, path: string, json?: unknown, headers: Record<string, string> = {}) {
-    const res = await fetch(BASE + path, {
-      method, redirect: "manual",
-      headers: { ...(json !== undefined ? { "content-type": "application/json" } : {}), ...(this.cookie ? { cookie: this.cookie } : {}), ...headers },
-      body: json !== undefined ? JSON.stringify(json) : undefined,
-    });
-    const set = res.headers.getSetCookie?.() ?? [];
-    for (const c of set) if (c.startsWith("jee_session=")) this.cookie = c.split(";")[0];
-    const text = await res.text();
-    let body: any = text;
-    try { body = JSON.parse(text); } catch { /* html */ }
-    return { status: res.status, body, location: res.headers.get("location") };
-  }
-}
-
-const DAY = 86400_000;
-const approxDays = (d: Date | string | null | undefined) => (d ? Math.round((new Date(d).getTime() - Date.now()) / DAY) : NaN);
+import { approxDays, BASE, check, Client, DAY, db, expect, results } from "./client";
 
 async function main() {
   // wait for the server
@@ -150,7 +111,7 @@ async function main() {
     expect(r.status === 400, `got ${r.status}`);
   });
 
-  await check("JEE Advanced formats: multiple-correct gives +4 / partial / −2; matching gives +3 / −1", async () => {
+  await check("JEE Advanced formats: multiple-correct gives +4 / partial / −1; matching gives +4 / −1", async () => {
     const multi = await db.question.findFirstOrThrow({
       where: { type: "MULTIPLE", publishStatus: "PUBLISHED" }, include: { options: true },
       orderBy: { id: "asc" },
@@ -164,16 +125,16 @@ async function main() {
     const part = await send(correct.slice(0, 1));
     expect(part.status === 200 && part.body.isCorrect === false && part.body.marks === 1, `partial ${JSON.stringify(part.body)}`);
     const bad = await send([correct[0], wrong[0]]);
-    expect(bad.status === 200 && bad.body.isCorrect === false && bad.body.marks === -2, `wrong ${JSON.stringify(bad.body)}`);
+    expect(bad.status === 200 && bad.body.isCorrect === false && bad.body.marks === -1, `wrong ${JSON.stringify(bad.body)}`);
     const stored = await db.attempt.findFirstOrThrow({ where: { questionId: multi.id }, orderBy: { createdAt: "desc" } });
-    expect(stored.selectedOptionIds.length === 2 && stored.marks === -2, `stored ${JSON.stringify(stored)}`);
+    expect(stored.selectedOptionIds.length === 2 && stored.marks === -1, `stored ${JSON.stringify(stored)}`);
 
     const match = await db.question.findFirstOrThrow({ where: { type: "MATCH", publishStatus: "PUBLISHED" }, include: { options: true }, orderBy: { id: "asc" } });
     expect(match.matchLists !== null, "match lists stored");
     const ok = await B.req("POST", "/api/attempts", { questionId: match.id, context: "PYQ", timeTakenSec: 30, selectedOptionId: match.options.find((o) => o.isCorrect)!.id });
     const no = await B.req("POST", "/api/attempts", { questionId: match.id, context: "PYQ", timeTakenSec: 30, selectedOptionId: match.options.find((o) => !o.isCorrect)!.id });
-    expect(ok.body.marks === 3 && no.body.marks === -1, `match ${ok.body.marks}/${no.body.marks}`);
-    return `${multi.id}: +4, +1, −2; ${match.id}: +3, −1`;
+    expect(ok.body.marks === 4 && no.body.marks === -1, `match ${ok.body.marks}/${no.body.marks}`);
+    return `${multi.id}: +4, +1, −1; ${match.id}: +4, −1`;
   });
 
   // ---- Mistake notebook schedule

@@ -2,34 +2,45 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { apiUser, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
-import { getSettings } from "@/lib/config";
+import { reviewDaysFor } from "@/lib/review-days";
 import { isNumericalCorrect } from "@/lib/scoring";
 import { logEvent, syncMastery, topicStats } from "@/lib/progress";
 import { blockDuringMock, type Reveal } from "@/lib/questions";
 import { XP } from "@/lib/xp";
+import { inChallenge } from "@/lib/challenges";
+import { PREREQUISITES } from "@content/prerequisites";
 import { ADVANCED_SCHEME, matchMarks, multipleMarks } from "@/lib/advanced";
 
 const schema = z.object({
   questionId: z.string().min(1),
-  context: z.enum(["GYM", "PYQ", "REVISION"]),
+  context: z.enum(["GYM", "PYQ", "REVISION", "CHALLENGE"]),
+  /** a learning-path question: it has no level lock, and a wrong answer still goes to the notebook */
+  path: z.boolean().optional(),
   selectedOptionId: z.string().nullable().optional(),
   /** MULTIPLE questions: every option ticked */
   selectedOptionIds: z.array(z.string()).max(10).optional(),
   numericalResponse: z.number().finite().nullable().optional(),
   timeTakenSec: z.number().int().min(0).max(36000),
+  /** answers given offline: whose they are, a one-time id, and when they were given */
+  offline: z.object({ owner: z.string(), id: z.string().uuid(), at: z.number().int().positive() }).optional(),
 });
 
 export const POST = handler(async (req) => {
   const user = await apiUser();
   const input = await body(req, schema);
+  if (input.offline) {
+    if (input.offline.owner !== user.id) throw new HttpError(409, "These answers belong to another account.");
+    if (await db.attempt.findUnique({ where: { userId_clientId: { userId: user.id, clientId: input.offline.id } }, select: { id: true } })) return { already: true };
+  }
   const q = await db.question.findUnique({
     where: { id: input.questionId },
-    include: { options: { orderBy: { order: "asc" } }, topic: { select: { id: true, slug: true, name: true } } },
+    include: { options: { orderBy: { order: "asc" } }, topic: { select: { id: true, slug: true, name: true } }, chapter: { select: { slug: true } } },
   });
   if (!q || q.publishStatus !== "PUBLISHED") throw new HttpError(404, "Question not found.");
 
   // Practising a question here reveals its solution, so block it while the same question sits in a live mock.
   await blockDuringMock(user.id, q.id);
+  if (input.context === "CHALLENGE" && !(await inChallenge(q.id))) throw new HttpError(400, "This question is not in the current challenge.");
 
   // Enforce Gym level locks on the server, not just in the UI.
   if (input.context === "GYM" && q.topicId && q.level && q.level > 1) {
@@ -72,18 +83,21 @@ export const POST = handler(async (req) => {
   const solvedBefore = before.some((b) => b.isCorrect);
   const xpGained = solvedBefore ? 0 : isCorrect ? XP.question - (before.length ? XP.tried : 0) : before.length ? 0 : XP.tried;
 
-  await db.attempt.create({
+  const stored = await db.attempt.createMany({
+    skipDuplicates: true, // the same offline answer sent twice at once is stored once
     data: {
       userId: user.id, questionId: q.id, context: input.context, isCorrect, timeTakenSec: input.timeTakenSec,
       selectedOptionId: q.type === "MULTIPLE" ? null : input.selectedOptionId ?? null, selectedOptionIds: q.type === "MULTIPLE" ? input.selectedOptionIds ?? [] : [],
       numericalResponse: input.numericalResponse ?? null, marks,
+      // a device clock can be wrong: accept times from the last 30 days, never the future
+      ...(input.offline ? { clientId: input.offline.id, createdAt: new Date(Math.min(Date.now(), Math.max(Date.now() - 30 * 86400_000, input.offline.at))) } : {}),
     },
   });
+  if (!stored.count) return { already: true };
 
   // REVISION re-attempts are scheduled from the mistake notebook, which records their outcome itself.
-  if (!isCorrect && input.context !== "REVISION") {
-    const settings = await getSettings();
-    const next = new Date(Date.now() + (settings.srs.mistakeReviewDays[0] ?? 1) * 86400_000);
+  if (!isCorrect && (input.context !== "REVISION" || input.path)) {
+    const next = new Date(Date.now() + ((await reviewDaysFor(user.id))[0] ?? 1) * 86400_000);
     await db.mistakeEntry.upsert({
       where: { userId_questionId: { userId: user.id, questionId: q.id } },
       create: { userId: user.id, questionId: q.id, selectedAnswer: selectedText, correctAnswer: correctAnswerText, nextReviewAt: next },
@@ -93,11 +107,13 @@ export const POST = handler(async (req) => {
 
   if (q.topic) {
     await syncMastery(user.id, q.topic.id);
-    await logEvent(user.id, input.context === "PYQ" ? "PYQ" : "GYM", q.topic.name, input.context === "PYQ" ? `/q/${q.id}` : `/gym/${q.topic.slug}`);
+    await logEvent(user.id, input.context === "PYQ" ? "PYQ" : "GYM", q.topic.name, input.context === "PYQ" ? `/q/${q.id}` : input.context === "CHALLENGE" ? "/challenges" : `/gym/${q.topic.slug}`);
   }
 
+  const pre = PREREQUISITES[q.chapter.slug] ?? [];
+  const prerequisites = pre.length ? (await db.chapter.findMany({ where: { slug: { in: pre } }, select: { slug: true, name: true } })).sort((a, b) => pre.indexOf(a.slug) - pre.indexOf(b.slug)) : [];
   const related = q.relatedIds.length
-    ? await db.question.findMany({ where: { id: { in: q.relatedIds }, publishStatus: "PUBLISHED" }, select: { id: true, statement: true, topic: { select: { slug: true } } } })
+    ? await db.question.findMany({ where: { id: { in: q.relatedIds }, publishStatus: "PUBLISHED", reserved: false }, select: { id: true, statement: true, topic: { select: { slug: true } } } })
     : [];
 
   const levelUnlocked = q.topicId ? (await topicStats(user.id, [q.topicId])).get(q.topicId)?.levelUnlocked ?? 1 : null;
@@ -105,7 +121,7 @@ export const POST = handler(async (req) => {
   const reveal: Reveal & { levelUnlocked: number | null; xpGained: number } = {
     isCorrect, xpGained, marks, markScheme: q.type === "MULTIPLE" ? ADVANCED_SCHEME.multiple.note : q.type === "MATCH" ? ADVANCED_SCHEME.match.note : null, correctOptionId: correct?.id ?? null, correctAnswerText, numericalAnswer: q.numericalAnswer,
     solution: q.solution, conceptTested: q.conceptTested, formulaUsed: q.formulaUsed, whyFormula: q.whyFormula,
-    altMethod: q.altMethod, commonMistakes: q.commonMistakes, approxTimeSec: q.approxTimeSec,
+    altMethod: q.altMethod, commonMistakes: q.commonMistakes, prerequisites, approxTimeSec: q.approxTimeSec,
     options: q.options.map((o) => ({ id: o.id, label: o.label, isCorrect: o.isCorrect, explanation: o.explanation })),
     related: related.map((r) => ({ id: r.id, statement: r.statement, topicSlug: r.topic?.slug ?? null })),
     levelUnlocked,

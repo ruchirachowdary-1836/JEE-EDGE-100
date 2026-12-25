@@ -107,7 +107,7 @@ Total $= 504 + 448 = 952$.`,
     options: [
       { text: "11", correct: true, why: "$n + 1$ terms." },
       { text: "10", why: "Forgets the $r = 0$ term." },
-      { text: "20", why: "No such rule." },
+      { text: "20", why: "This doubles the power; the count is one more than the power." },
       { text: "12", why: "One too many." },
     ],
     solution: r`$(x + y)^n$ has $n + 1$ terms ($r = 0, 1, \dots, n$): 11.`,

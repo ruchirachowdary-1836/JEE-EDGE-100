@@ -2,13 +2,22 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Clock, ChevronLeft, ChevronRight, Loader2, AlertTriangle, User } from "lucide-react";
+import { Clock, ChevronLeft, ChevronRight, CloudOff, Loader2, AlertTriangle, Maximize, User } from "lucide-react";
 import { Rich, Inline } from "@/components/Rich";
+import { MatchTable } from "@/components/MatchTable";
+import { Proctor } from "@/components/exam/Proctor";
+import { Saver } from "@/components/exam/saver";
+import { canFullscreen, closeCamera, enterFullscreen, leaveFullscreen } from "@/components/exam/camera";
 import { api } from "@/lib/client";
 import { cn, SUBJECT_META } from "@/lib/utils";
 
+import type { QType, TypeMarks } from "@/lib/scoring";
+
 type State = "NOT_VISITED" | "NOT_ANSWERED" | "ANSWERED" | "MARKED" | "ANSWERED_MARKED";
-type Q = { id: string; section: string; type: "MCQ" | "NUMERICAL"; statement: string; options: { id: string; label: string; text: string }[]; selectedOptionId: string | null; numericalResponse: number | null; state: State };
+type Q = { id: string; section: string; type: QType; statement: string; matchLists?: unknown; options: { id: string; label: string; text: string }[]; selectedOptionId: string | null; selectedOptionIds: string[]; numericalResponse: number | null; state: State };
+type Draft = { opt: string | null; many: string[]; num: string };
+const TYPE_TEXT: Record<QType, string> = { MCQ: "One correct option", MULTIPLE: "One or more correct options", MATCH: "Match the lists: one correct option", NUMERICAL: "Type a number" };
+const asDraft = (q?: Q): Draft => ({ opt: q?.selectedOptionId ?? null, many: q?.selectedOptionIds ?? [], num: q?.numericalResponse?.toString() ?? "" });
 
 const STATE_STYLE: Record<State, string> = {
   NOT_VISITED: "bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300",
@@ -19,15 +28,20 @@ const STATE_STYLE: Record<State, string> = {
 };
 const STATE_LABEL: Record<State, string> = { NOT_VISITED: "Not visited", NOT_ANSWERED: "Not answered", ANSWERED: "Answered", MARKED: "Marked for review", ANSWERED_MARKED: "Answered & marked (evaluated)" };
 
-export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, questions: initial }: {
+export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, types, proctor, questions: initial }: {
   attemptId: string; title: string; candidate: string; endsAt: string; serverNow: string;
-  marks: { correct: number; incorrectMcq: number; incorrectNumerical: number }; questions: Q[];
+  marks: { correct: number; incorrectMcq: number; incorrectNumerical: number }; types?: TypeMarks; questions: Q[];
+  proctor: { faceCheck: boolean; snapshotSec: number; warnings: number; reopened: boolean } | null;
 }) {
   const router = useRouter();
   const [qs, setQs] = useState<Q[]>(initial);
   const [idx, setIdx] = useState(0);
-  const [draftOpt, setDraftOpt] = useState<string | null>(initial[0]?.selectedOptionId ?? null);
-  const [draftNum, setDraftNum] = useState<string>(initial[0]?.numericalResponse?.toString() ?? "");
+  const [draft, setDraftState] = useState<Draft>(asDraft(initial[0]));
+  const [waiting, setWaiting] = useState(0);
+  const [full, setFull] = useState(true);
+  const [leaveTry, setLeaveTry] = useState(false);
+  const saver = useRef<Saver | null>(null);
+  const draftKey = `jee-draft:${attemptId}`;
   const [confirm, setConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -38,20 +52,61 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, que
 
   const sections = useMemo(() => [...new Set(qs.map((q) => q.section))], [qs]);
   const cur = qs[idx];
+  // an answer that was picked but not saved yet survives a closed browser, on this device
+  const setDraft = (d: Draft) => {
+    setDraftState(d);
+    try { sessionStorage.removeItem(draftKey); localStorage.setItem(draftKey, JSON.stringify({ id: cur.id, d })); } catch { /* storage blocked */ }
+  };
+
+  useEffect(() => {
+    const s = new Saver(attemptId, (n, refused) => { setWaiting(n); if (refused) setError(`Not saved: ${refused}`); });
+    saver.current = s;
+    // answers this device had not sent before the page closed
+    const late = s.pending();
+    if (late.length) {
+      setQs((list) => list.map((q) => { const w = late.find((x) => x.questionId === q.id); return w ? { ...q, state: w.state as State, selectedOptionId: w.selectedOptionId, selectedOptionIds: w.selectedOptionIds, numericalResponse: w.numericalResponse } : q; }));
+      setWaiting(late.length);
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem(draftKey) ?? "null") as { id: string; d: Draft } | null;
+      const at = saved ? initial.findIndex((q) => q.id === saved.id) : -1;
+      if (saved && at >= 0) { setIdx(at); setDraftState(saved.d); }
+    } catch { /* nothing saved */ }
+    const again = () => void s.flush();
+    const id = setInterval(again, 4000);
+    window.addEventListener("online", again);
+    return () => { clearInterval(id); window.removeEventListener("online", again); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attemptId]);
+
+  // the browser's back button does not leave a running test
+  useEffect(() => {
+    history.pushState({ exam: true }, "");
+    const back = () => { if (!submittedRef.current) { history.pushState({ exam: true }, ""); setLeaveTry(true); } };
+    const fs = () => setFull(!!document.fullscreenElement);
+    fs();
+    window.addEventListener("popstate", back);
+    document.addEventListener("fullscreenchange", fs);
+    return () => { window.removeEventListener("popstate", back); document.removeEventListener("fullscreenchange", fs); };
+  }, []);
 
   const submit = useCallback(async () => {
     if (submittedRef.current) return;
     submittedRef.current = true;
     setSubmitting(true);
     try {
+      if (saver.current && !(await saver.current.drain())) throw new Error("Some answers have not reached the server. Check your internet connection and submit again. They are safe on this device.");
       await api(`/api/exams/${attemptId}/submit`, { method: "POST" });
+      try { localStorage.removeItem(draftKey); } catch { /* storage blocked */ }
+      closeCamera();
+      leaveFullscreen();
       router.replace(`/exams/${attemptId}/result`);
     } catch (e) {
       submittedRef.current = false;
       setSubmitting(false);
       setError((e as Error).message);
     }
-  }, [attemptId, router]);
+  }, [attemptId, router, draftKey]);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -68,50 +123,48 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, que
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
 
-  const persist = async (q: Q, state: State, opt: string | null, num: number | null) => {
+  const persist = (q: Q, state: State, opt: string | null, num: number | null, many: string[] = []) => {
     const delta = Math.round((Date.now() - enteredAt.current) / 1000);
     enteredAt.current = Date.now();
-    setQs((list) => list.map((x) => (x.id === q.id ? { ...x, state, selectedOptionId: opt, numericalResponse: num } : x)));
-    try {
-      await api(`/api/exams/${attemptId}/response`, { method: "PUT", body: { questionId: q.id, selectedOptionId: opt, numericalResponse: num, state, timeDeltaSec: delta } });
-      setError("");
-    } catch (e) { setError(`Not saved: ${(e as Error).message}`); }
+    setQs((list) => list.map((x) => (x.id === q.id ? { ...x, state, selectedOptionId: opt, selectedOptionIds: many, numericalResponse: num } : x)));
+    setError("");
+    void saver.current?.add({ questionId: q.id, selectedOptionId: opt, selectedOptionIds: many, numericalResponse: num, state, timeDeltaSec: Math.max(0, Math.min(14_000, delta)) });
   };
 
   const goto = (next: number, list = qs) => {
     const n = Math.max(0, Math.min(list.length - 1, next));
     setIdx(n);
-    setDraftOpt(list[n].selectedOptionId);
-    setDraftNum(list[n].numericalResponse?.toString() ?? "");
+    setDraftState(asDraft(list[n]));
+    try { localStorage.removeItem(draftKey); } catch { /* storage blocked */ }
   };
 
-  const draftValue = (): { opt: string | null; num: number | null; has: boolean } => {
-    if (cur.type === "MCQ") return { opt: draftOpt, num: null, has: !!draftOpt };
-    const v = draftNum.trim();
-    if (v === "" || Number.isNaN(Number(v))) return { opt: null, num: null, has: false };
-    return { opt: null, num: Number(v), has: true };
+  const draftValue = (): { opt: string | null; many: string[]; num: number | null; has: boolean } => {
+    if (cur.type === "MULTIPLE") return { opt: null, many: draft.many, num: null, has: draft.many.length > 0 };
+    if (cur.type !== "NUMERICAL") return { opt: draft.opt, many: [], num: null, has: !!draft.opt };
+    const v = draft.num.trim();
+    if (v === "" || Number.isNaN(Number(v))) return { opt: null, many: [], num: null, has: false };
+    return { opt: null, many: [], num: Number(v), has: true };
   };
 
-  const leave = async (next: number) => {
+  const leave = (next: number) => {
     // navigating away keeps only the saved answer; an unvisited question becomes "not answered"
     const state = cur.state === "NOT_VISITED" ? "NOT_ANSWERED" : cur.state;
-    await persist(cur, state, cur.selectedOptionId, cur.numericalResponse);
+    persist(cur, state, cur.selectedOptionId, cur.numericalResponse, cur.selectedOptionIds);
     goto(next, qs.map((x) => (x.id === cur.id ? { ...x, state } : x)));
   };
 
-  const saveNext = async (mark: boolean) => {
+  const saveNext = (mark: boolean) => {
     const d = draftValue();
-    if (cur.type === "NUMERICAL" && draftNum.trim() !== "" && Number.isNaN(Number(draftNum))) { setError("Numerical answers must be numbers."); return; }
+    if (cur.type === "NUMERICAL" && draft.num.trim() !== "" && Number.isNaN(Number(draft.num))) { setError("Numerical answers must be numbers."); return; }
     const state: State = d.has ? (mark ? "ANSWERED_MARKED" : "ANSWERED") : mark ? "MARKED" : "NOT_ANSWERED";
-    await persist(cur, state, d.opt, d.num);
-    const updated = qs.map((x) => (x.id === cur.id ? { ...x, state, selectedOptionId: d.opt, numericalResponse: d.num } : x));
+    persist(cur, state, d.opt, d.num, d.many);
+    const updated = qs.map((x) => (x.id === cur.id ? { ...x, state, selectedOptionId: d.opt, selectedOptionIds: d.many, numericalResponse: d.num } : x));
     goto(idx + 1 < qs.length ? idx + 1 : idx, updated);
   };
 
-  const clear = async () => {
-    setDraftOpt(null);
-    setDraftNum("");
-    await persist(cur, "NOT_ANSWERED", null, null);
+  const clear = () => {
+    setDraft({ opt: null, many: [], num: "" });
+    persist(cur, "NOT_ANSWERED", null, null);
   };
 
   const counts = useMemo(() => {
@@ -130,7 +183,11 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, que
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3">
         <div>
           <div className="font-display font-bold">{title}</div>
-          <div className="muted flex items-center gap-1 text-xs"><User size={12} /> {candidate} · +{marks.correct} correct, {marks.incorrectMcq} wrong MCQ, {marks.incorrectNumerical} wrong numerical</div>
+          <div className="muted flex items-center gap-1 text-xs"><User size={12} /> {candidate} · {types ? `This question: +${types[cur.type].correct}, wrong ${types[cur.type].wrong}` : `+${marks.correct} correct, ${marks.incorrectMcq} wrong MCQ, ${marks.incorrectNumerical} wrong numerical`}</div>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          {waiting > 0 && <span className="chip bg-amber-500/15 text-amber-700 dark:text-amber-300" role="status"><CloudOff size={13} /> {waiting} {waiting === 1 ? "answer" : "answers"} waiting to be sent</span>}
+          {!full && !proctor && canFullscreen() && <button className="btn-ghost !py-1.5 text-xs" onClick={() => void enterFullscreen().catch(() => {})}><Maximize size={14} /> Full screen</button>}
         </div>
         <div className={cn("flex items-center gap-2 rounded-xl px-4 py-2 font-mono text-lg font-bold tabular-nums", low ? "bg-rose-500/15 text-rose-500" : "bg-electric-500/10 text-electric-600 dark:text-electric-300")} aria-live="polite">
           <Clock size={18} /> {hh > 0 ? `${hh}:${String(mm % 60).padStart(2, "0")}` : String(mm).padStart(2, "0")}:{String(ss).padStart(2, "0")}
@@ -152,25 +209,26 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, que
         <main className="card flex flex-col">
           <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3 text-sm">
             <span className="font-bold">Question {idx + 1} of {qs.length}</span>
-            <span className="muted">{cur.type === "MCQ" ? "Single correct option" : "Numerical value — type your answer"}</span>
+            <span className="muted">{TYPE_TEXT[cur.type]}</span>
           </div>
           <div className="flex-1 overflow-y-auto p-5">
             <Rich text={cur.statement} className="text-[15px]" />
-            {cur.type === "MCQ" ? (
+            {cur.type === "MATCH" && <MatchTable lists={cur.matchLists} />}
+            {cur.type !== "NUMERICAL" ? (
               <div className="mt-5 grid gap-2">
-                {cur.options.map((o) => (
-                  <label key={o.id} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 text-sm transition", draftOpt === o.id ? "border-electric-500 bg-electric-500/10" : "border-[var(--border)] hover:border-electric-400")}>
-                    <input type="radio" name={`q-${cur.id}`} className="mt-1 accent-electric-500" checked={draftOpt === o.id} onChange={() => setDraftOpt(o.id)} />
+                {cur.options.map((o) => { const many = cur.type === "MULTIPLE", on = many ? draft.many.includes(o.id) : draft.opt === o.id; return (
+                  <label key={o.id} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 text-sm transition", on ? "border-electric-500 bg-electric-500/10" : "border-[var(--border)] hover:border-electric-400")}>
+                    <input type={many ? "checkbox" : "radio"} name={`q-${cur.id}`} className="mt-1 accent-electric-500" checked={on} onChange={() => setDraft({ ...draft, ...(many ? { many: on ? draft.many.filter((x) => x !== o.id) : [...draft.many, o.id] } : { opt: o.id }) })} />
                     <span className="font-bold">{o.label}.</span><span className="flex-1"><Inline text={o.text} /></span>
                   </label>
-                ))}
+                ); })}
               </div>
             ) : (
               <div className="mt-5 max-w-xs">
-                <input className="input font-mono text-lg" inputMode="decimal" value={draftNum} onChange={(e) => setDraftNum(e.target.value.replace(/[^0-9.\-]/g, ""))} placeholder="Enter value" aria-label="Numerical answer" />
+                <input className="input font-mono text-lg" inputMode="decimal" value={draft.num} onChange={(e) => setDraft({ ...draft, num: e.target.value.replace(/[^0-9.\-]/g, "") })} placeholder="Enter value" aria-label="Numerical answer" />
                 <div className="mt-2 grid grid-cols-4 gap-1">
                   {["7", "8", "9", "⌫", "4", "5", "6", "-", "1", "2", "3", ".", "0", "C"].map((k) => (
-                    <button key={k} className="btn-ghost !px-0 !py-2" onClick={() => setDraftNum((v) => (k === "⌫" ? v.slice(0, -1) : k === "C" ? "" : k === "-" ? (v.startsWith("-") ? v.slice(1) : `-${v}`) : k === "." && v.includes(".") ? v : v + k))}>{k}</button>
+                    <button key={k} className="btn-ghost !px-0 !py-2" onClick={() => setDraft({ ...draft, num: ((v: string) => (k === "⌫" ? v.slice(0, -1) : k === "C" ? "" : k === "-" ? (v.startsWith("-") ? v.slice(1) : `-${v}`) : k === "." && v.includes(".") ? v : v + k))(draft.num) })}>{k}</button>
                   ))}
                 </div>
               </div>
@@ -188,7 +246,8 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, que
           </div>
         </main>
 
-        <aside className="card card-pad h-fit lg:sticky lg:top-4">
+        <aside className="card card-pad h-fit lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+          {proctor && <Proctor attemptId={attemptId} {...proctor} />}
           <div className="mb-3 grid grid-cols-2 gap-2 text-[11px]">
             {(Object.keys(STATE_LABEL) as State[]).map((s) => (
               <div key={s} className="flex items-center gap-2"><span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-md text-[10px] font-bold", STATE_STYLE[s])}>{counts[s]}</span>{STATE_LABEL[s]}</div>
@@ -210,9 +269,22 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, que
         </aside>
       </div>
 
+      {leaveTry && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="alertdialog" aria-labelledby="leave-title">
+          <div className="card card-pad w-full max-w-md">
+            <h2 id="leave-title" className="h2 mb-2">Your test is still running</h2>
+            <p className="muted mb-4 text-sm">The timer does not stop if you leave. Saved answers stay saved, and you can come back from Exam Simulator until the time runs out.</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button className="btn-ghost" onClick={() => { submittedRef.current = true; closeCamera(); leaveFullscreen(); location.assign("/exams"); }}>Leave for now</button>
+              <button className="btn-ghost" onClick={() => { setLeaveTry(false); setConfirm(true); }}>Submit the test</button>
+              <button className="btn-primary" autoFocus onClick={() => setLeaveTry(false)}>Keep going</button>
+            </div>
+          </div>
+        </div>
+      )}
       {confirm && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4">
-          <div className="card card-pad w-full max-w-md">
+          <div role="dialog" aria-modal="true" aria-label="Submit the test?" className="card card-pad w-full max-w-md">
             <h2 className="h2 mb-2">Submit the test?</h2>
             <p className="muted mb-3 text-sm">You cannot change answers after submitting. Questions only “marked for review” without an answer are not evaluated; “answered &amp; marked” ones are.</p>
             <div className="mb-4 grid grid-cols-2 gap-2 text-sm">
@@ -229,7 +301,7 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, que
         </div>
       )}
       {submitting && !confirm && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60"><div className="card card-pad flex items-center gap-2"><Loader2 className="animate-spin" /> Time is up — submitting…</div></div>
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60"><div className="card card-pad flex items-center gap-2"><Loader2 className="animate-spin" /> Sending your answers…</div></div>
       )}
     </div>
   );

@@ -95,7 +95,7 @@ export const PHYSICS_QUESTIONS_3: QuestionSeed[] = [
   },
   {
     topic: "friction", level: 5, difficulty: "HARD", type: "NUMERICAL", time: 240, answer: 1,
-    statement: r`In the arrangement of the previous question (A: $2\ \text{kg}$ on B: $4\ \text{kg}$, $\mu = 0.4$ between them, frictionless floor), A is placed at the front edge of B, which is $1.5\ \text{m}$ long. The system starts at rest and a force of $36\ \text{N}$ is applied to B. After how many seconds does A fall off B's rear edge? (Treat A as a point.)`,
+    statement: r`Block A ($2\ \text{kg}$) rests on block B ($4\ \text{kg}$), which lies on a frictionless floor. The coefficient of friction between A and B is $0.4$. A is placed at the front edge of B, which is $1.5\ \text{m}$ long. The system starts at rest and a force of $36\ \text{N}$ is applied to B. After how many seconds does A fall off B's rear edge? (Treat A as a point.)`,
     solution: r`Since $36\ \text{N} > 24\ \text{N}$, A slips on B and kinetic friction $\mu m_Ag = 8\ \text{N}$ acts.
 
 - A: $a_A = 8/2 = 4\ \text{m s}^{-2}$ forward.

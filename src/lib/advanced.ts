@@ -1,12 +1,12 @@
 /**
  * JEE Advanced-style question formats.
  *
- * The IITs print the marking scheme on each paper and it has varied by year. The defaults below are the
- * schemes used in several recent papers (2019–2025) and are labelled as such wherever they are shown.
+ * The IITs print the marking scheme on each paper and it changes from year to year. These are the marks printed on
+ * JEE (Advanced) 2026 Paper 1 (jeeadv.ac.in), and they are labelled as such wherever they are shown.
  */
 export const ADVANCED_SCHEME = {
-  multiple: { full: 4, wrong: -2, note: "Recent-paper scheme: +4 for exactly the correct set; otherwise, if no wrong option is chosen, +1 for each correct option chosen; −2 if any wrong option is chosen; 0 if unanswered." },
-  match: { correct: 3, wrong: -1, note: "Recent-paper scheme for matching lists: +3 correct, −1 incorrect, 0 unanswered." },
+  multiple: { full: 4, wrong: -1, note: "JEE Advanced 2026 Paper 1 scheme: +4 for exactly the correct set; otherwise, if no wrong option is chosen, +1 for each correct option chosen; −1 if any wrong option is chosen; 0 if unanswered." },
+  match: { correct: 4, wrong: -1, note: "JEE Advanced 2026 Paper 1 scheme for matching lists: +4 correct, −1 incorrect, 0 unanswered." },
 } as const;
 
 /**

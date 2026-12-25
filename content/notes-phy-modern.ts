@@ -33,7 +33,7 @@ Motional emf: a rod of length $l$ moving at $v$ perpendicular to $B$: $\varepsil
     diagrams: r`Magnet approaching a coil: the facing end of the coil becomes the same pole (repels) — Lenz's law.`,
     graphs: r`LR current rises like $1 - e^{-t/\tau}$ (63% after one time constant) and decays exponentially when the source is removed.`,
     specialCases: r`- Loop moving through a uniform field entirely inside it: no change of flux, no emf (though each side has motional emf, they cancel).
-- Ring dropped through a magnet falls with acceleration less than $g$.`,
+- A magnet falling through a closed conducting ring has an acceleration less than $g$ while it approaches and leaves the ring.`,
     exceptions: r`Kirchhoff's loop rule needs modification (include $-L\,dI/dt$) when changing flux links the circuit.`,
     assumptions: r`Uniform fields unless stated; ideal inductors (no resistance).`,
     applications: r`Generators, transformers, induction cooktops, metal detectors, electromagnetic braking.`,
@@ -217,7 +217,7 @@ Polarisation: Malus $I = I_0\cos^2\theta$; Brewster $\tan\theta_B = n$.`,
     diagrams: r`Double-slit geometry: slits $S_1, S_2$ a distance $d$ apart, screen at $D$; path difference $S_2P - S_1P \approx d\sin\theta$.`,
     graphs: r`YDSE intensity: equally bright fringes ($\cos^2$); single slit: bright central maximum with fainter, narrower side maxima.`,
     specialCases: r`- White light YDSE: central fringe white, coloured fringes on either side.
-- Moving the whole apparatus into water reduces fringe width by $\mu$.`,
+- Moving the whole apparatus into water divides the fringe width by $\mu$ (the index of water).`,
     exceptions: r`$\beta = \lambda D/d$ assumes small angles ($D \gg d$).`,
     assumptions: r`Monochromatic coherent sources; far-field (Fraunhofer) diffraction.`,
     applications: r`Thin-film colours, anti-reflection coatings, polaroid sunglasses, resolving power of instruments.`,

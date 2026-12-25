@@ -26,7 +26,7 @@ export default async function ImportPage() {
   await requireUser("ADMIN");
   return (
     <div>
-      <PageHeader title="Bulk import questions" subtitle="Paste JSON or upload a .json file. Every row is validated before anything is saved: MCQs need exactly one correct option, numericals need an answer, PYQs need year, session, shift and a source attribution. Imported questions start as draft / pending review." />
+      <PageHeader title="Bulk import questions" subtitle="Upload an Excel or CSV sheet, or a JSON file. Every question is checked first, and nothing is saved if one fails. Imported questions start as drafts waiting for review." />
       <div className="mb-4 rounded-xl border-l-4 border-amber-500 bg-amber-500/5 p-4 text-sm">
         Only import previous-year questions from sources you are licensed or authorised to use, and attribute them accurately. Do not import reconstructed or “memory-based” questions as PYQs.
       </div>

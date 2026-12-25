@@ -31,7 +31,7 @@ export default async function TopicPage({ params }: { params: { slug: string } }
     db.bookmark.findUnique({ where: { userId_itemType_itemId: { userId: user.id, itemType: "TOPIC", itemId: topic.id } } }),
     db.topicProgress.findUnique({ where: { userId_topicId: { userId: user.id, topicId: topic.id } } }),
     topicStats(user.id, [topic.id]),
-    db.question.count({ where: { topicId: topic.id, publishStatus: "PUBLISHED", source: "PRACTICE" } }),
+    db.question.count({ where: { topicId: topic.id, publishStatus: "PUBLISHED", reserved: false, source: "PRACTICE" } }),
   ]);
   const materials = await db.studyMaterial.findMany({ where: { publishStatus: "PUBLISHED", OR: [{ topicId: topic.id }, { topicId: null, chapterId: topic.chapterId }] }, select: MATERIAL, orderBy: { createdAt: "desc" } });
   const hasCards = note?.publishStatus === "PUBLISHED";

@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui";
 import { daysBetween, startOfIstDay, fmtDate } from "@/lib/utils";
 import { PlanView, PlanSetup } from "./PlanClient";
 
-export const metadata = { title: "60-Day Plan" };
+export const metadata = { title: "Study Planner" };
 
 export default async function PlanPage() {
   const user = await requireUser();
@@ -27,8 +27,8 @@ export default async function PlanPage() {
   );
   return (
     <div>
-      <PageHeader title="60-Day Plan"
-        subtitle={<>Exam date {fmtDate(exam.date)} — {daysLeft} days away. Four phases, a realistic daily budget, a buffer day every week and one-click recovery for missed tasks.</>} />
+      <PageHeader title="Study Planner"
+        subtitle={`Your exam is on ${fmtDate(exam.date)}, ${daysLeft} days away.`} />
       {plan ? (
         <PlanView
           phases={PHASES}

@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { DEFAULT_SRS_RULES } from "./srs";
+import type { QType, TypeMarks } from "./scoring";
 
 export type ExamPattern = {
   name: string;
@@ -26,8 +27,29 @@ export type SrsRules = {
 
 export type MasteryRules = { minAttempts: number; minAccuracy: number; minLevelCleared: number; minRevisions: number };
 
+/** One JEE Advanced paper: how many questions of each type per subject, and the marks for each type. */
+export type AdvancedPattern = { name: string; durationMin: number; perSubject: Record<QType, number>; types: TypeMarks; source: string };
+
+export type ProctorRules = {
+  /** warnings after which the attempt is flagged for an admin to look at */
+  warnLimit: number;
+  /** FLAG: mark for review. RECORD: only keep the log. Nothing here ever disqualifies a student. */
+  onLimit: "FLAG" | "RECORD";
+  /** look for a face in the camera picture, on the student's own device */
+  faceCheck: boolean;
+  /** seconds between saved pictures; 0 saves none */
+  snapshotSec: number;
+  /** saved pictures are deleted after this many days */
+  snapshotDays: number;
+};
+
+export type AiRules = { enabled: boolean; dailyLimit: number };
+
 export type AppSettings = {
   examPattern: ExamPattern;
+  advancedPattern: AdvancedPattern;
+  proctor: ProctorRules;
+  ai: AiRules;
   examDates: { label: string; date: string }[];
   syllabus: { version: string; note: string };
   gym: GymRules;
@@ -48,6 +70,20 @@ export const DEFAULT_SETTINGS: AppSettings = {
     source:
       "Confirmed in the official JEE Main 2027 Information Bulletin (NTA, uploaded 24 Oct 2026; checked 19 Nov 2026): 75 compulsory questions, 20 MCQ + 5 numerical per subject, 300 marks, 3 hours (4 hours for PwD/PwBD candidates eligible for a scribe), +4/−1/0 in both sections. Section B answers are entered as integers, rounded off to the nearest integer.",
   },
+  advancedPattern: {
+    name: "JEE Advanced (one paper)",
+    durationMin: 180,
+    perSubject: { MCQ: 4, MULTIPLE: 4, NUMERICAL: 4, MATCH: 4 },
+    types: {
+      MCQ: { correct: 3, wrong: -1 },
+      MULTIPLE: { correct: 4, wrong: -1, partial: true },
+      NUMERICAL: { correct: 4, wrong: 0 },
+      MATCH: { correct: 4, wrong: -1 },
+    },
+    source: "Read from the official JEE (Advanced) 2026 Paper 1 (jeeadv.ac.in, checked 25 Dec 2026). The pattern changes from year to year; update this when the new paper or instructions are published.",
+  },
+  proctor: { warnLimit: 3, onLimit: "FLAG", faceCheck: true, snapshotSec: 0, snapshotDays: 7 },
+  ai: { enabled: true, dailyLimit: 20 },
   examDates: [
     { label: "JEE Main 2027 — Session 1 (20–24 and 28 Jan 2027, official)", date: "2027-01-20" },
     { label: "JEE Main 2027 — Session 2 (2–7 Apr 2027, official)", date: "2027-04-02" },

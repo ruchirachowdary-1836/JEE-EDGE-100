@@ -1,0 +1,19 @@
+import { requireUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { Card, Empty, PageHeader } from "@/components/ui";
+import { fmtDate } from "@/lib/utils";
+import { AnnounceForm, RemoveAnnouncement } from "./AnnounceForm";
+
+export const metadata = { title: "Admin · Announcements" };
+
+export default async function AnnouncementsPage() {
+  await requireUser("ADMIN");
+  const rows = await db.announcement.findMany({ orderBy: { createdAt: "desc" }, take: 50 });
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Announcements" subtitle="Shown at the top of every student's home page until they expire or are dismissed." />
+      <AnnounceForm />
+      {rows.length === 0 ? <Empty title="No announcements yet" /> : rows.map((a) => <Card key={a.id}><p className="font-semibold">{a.title}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm">{a.body}</p><p className="muted mt-2 text-xs">{fmtDate(a.createdAt)} · {!a.expiresAt ? "no end date" : a.expiresAt < new Date() ? "ended" : `shown until ${fmtDate(a.expiresAt)}`}</p><RemoveAnnouncement id={a.id} /></Card>)}
+    </div>
+  );
+}

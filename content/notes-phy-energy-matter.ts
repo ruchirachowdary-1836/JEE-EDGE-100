@@ -22,7 +22,7 @@ export const PHY_ENERGY_MATTER_NOTES: NoteSeed[] = [
     diagrams: r`Mark the angle between force and displacement for each force; work is zero at $90^\circ$.`,
     graphs: r`Area under $F$–$x$ gives work; regions below the axis count negative.`,
     specialCases: r`- Centripetal force does no work in uniform circular motion.
-- Static friction does no work on a body that does not slip (e.g. rolling without slipping).`,
+- Static friction does no work on a body rolling without slipping on a fixed surface, because the contact point is momentarily at rest. It can do work on a block carried by an accelerating truck.`,
     exceptions: r`$W = Fs\cos\theta$ fails for variable force or curved paths with changing angle — integrate.`,
     assumptions: r`Rigid point particle; work of internal forces ignored for a single particle.`,
     applications: r`Braking distance, energy delivered by engines, loop-the-loop speeds.`,

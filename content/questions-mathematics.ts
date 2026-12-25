@@ -157,7 +157,7 @@ export const MATHEMATICS_QUESTIONS: QuestionSeed[] = [
       { text: "$\\pi/4$", correct: true, why: "King's property and adding gives $2I = \\pi/2$." },
       { text: "$\\pi/2$", why: "Forgot to halve after adding." },
       { text: "Depends on $n$", why: "The symmetry argument works for every $n$." },
-      { text: "1", why: "Guessing from the $n = 0$ form." },
+      { text: "1", why: "Replaces the integrand by 1 and ignores the length of the interval." },
     ],
     solution: "Replace $x$ by $\\pi/2 - x$: $I = \\int_0^{\\pi/2}\\dfrac{\\cos^n x}{\\cos^n x + \\sin^n x}dx$. Adding the two forms, $2I = \\int_0^{\\pi/2}1\\,dx = \\pi/2$, so $I = \\pi/4$.",
     concept: "King's property", formula: "$\\int_a^b f(x)dx = \\int_a^b f(a+b-x)dx$", whyFormula: "Swaps sin and cos so the sum of integrands is 1.", mistakes: "Trying to integrate directly.",
@@ -186,7 +186,7 @@ export const MATHEMATICS_QUESTIONS: QuestionSeed[] = [
     options: [
       { text: "$\\pi$", correct: true, why: "King's property reduces it to $\\tfrac\\pi2\\int_0^\\pi\\frac{dx}{1+\\sin x} = \\tfrac\\pi2\\cdot2$." },
       { text: "$\\pi/2$", why: "Forgets that $\\int_0^\\pi\\frac{dx}{1+\\sin x} = 2$." },
-      { text: "$\\pi^2$", why: "Doubles instead of halving." },
+      { text: "$\\pi^2$", why: "Takes the remaining integral as $\\pi$ instead of 2, and forgets to halve." },
       { text: "$2\\pi$", why: "Forgets to divide $2I$ by 2." },
     ],
     solution: "With $x \\to \\pi - x$ (and $\\sin(\\pi - x) = \\sin x$): $I = \\int_0^\\pi\\dfrac{\\pi - x}{1+\\sin x}dx$. Adding: $2I = \\pi\\int_0^\\pi\\dfrac{dx}{1+\\sin x}$. Since $\\dfrac{1}{1+\\sin x} = \\dfrac{1 - \\sin x}{\\cos^2 x} = \\sec^2x - \\sec x\\tan x$, an antiderivative is $\\tan x - \\sec x$. From 0 to $\\pi$: $(0 - (-1)) - (0 - 1) = 2$. So $2I = 2\\pi$, $I = \\pi$.",

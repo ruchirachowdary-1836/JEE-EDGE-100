@@ -235,7 +235,7 @@ So P→1, Q→2, R→3, S→4.`,
   },
   {
     topic: "newtons-laws-and-free-body-diagrams", level: 3, difficulty: "MEDIUM", type: "MCQ", time: 45,
-    statement: "In the Atwood machine of the previous question (3 kg and 2 kg), the tension in the string is:",
+    statement: "Masses of 3 kg and 2 kg hang from the two ends of a light string over a smooth, light pulley. They are released ($g = 10$ m/s²). The tension in the string is:",
     options: [
       { text: r`$24\ \text{N}$`, correct: true, why: r`$T = \dfrac{2m_1m_2g}{m_1 + m_2} = \dfrac{120}{5}$.` },
       { text: r`$30\ \text{N}$`, why: "That is the weight of the heavier mass." },

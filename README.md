@@ -17,11 +17,12 @@ Notes, practice questions, past papers, mock tests, flashcards and a study plan,
 | | |
 |---|---|
 | **Notes** | 114 topics in 54 chapters of Physics, Chemistry and Mathematics, matched to the official JEE Main 2027 syllabus |
-| **Practice** | 630 original questions in five levels, each with a full solution |
+| **Practice** | 634 original questions in five levels, each with a full solution |
 | **Past papers** | 34 JEE Main question papers from 2022 and 2023, as clean PDFs |
-| **Mock tests** | A full 75-question, 3-hour mock, a 30-question starter mock, and a builder for your own tests |
+| **Mock tests** | Full JEE Main papers, a JEE Advanced pattern, a starter mock and a builder for your own tests |
 | **Flashcards** | 968 cards that come back just before you would forget them |
-| **Interactive lessons** | 14 simulations you can pause, slow down and step through |
+| **Interactive lessons** | 28 simulations you can change, pause and step through |
+| **Offline study** | Save a chapter on your phone and study it without internet |
 
 It is free. There are no adverts and nothing to buy.
 
@@ -34,7 +35,7 @@ It is free. There are no adverts and nothing to buy.
 1. Open **[the website](https://jee-edge-100-sl1u.onrender.com)** and press **Start Learning**.
 2. Create an account with your name, email, phone number and a password.
 3. In **Settings**, add your class, school or coaching, city and state. These are printed on your marksheet.
-4. In **60-Day Plan**, enter the hours you can study each day. You get a list of tasks for every day until your exam.
+4. In **Study Planner**, enter the hours you can study each day. You get a list of tasks for every day until your exam.
 5. Start from **Home**. It shows what to do today and where you stopped last time.
 
 Your progress is saved to your account, so you can sign in on another phone or computer and carry on.
@@ -45,16 +46,18 @@ Your progress is saved to your account, so you can sign in on another phone or c
 
 ## What's inside
 
-The menu has four sections, plus Home.
+The menu has five sections, plus Home: **Learn, Practise, Test, Improve** and **Focus**. The full list, with how each part was tested, is in the [feature checklist](docs/FEATURES.md).
 
 ### Learn
 
 | Page | What it does |
 |---|---|
-| **Syllabus & Notes** | Notes for every topic, from the basics to exam traps. Search, highlight, bookmark and add your own notes. Each topic has a revision sheet you can print. |
+| **Master Notes** | Notes for every topic, from the basics to exam traps. Search, highlight, bookmark and add your own notes. Each topic has a revision sheet you can print. |
 | **Concept Studio** | Interactive lessons such as projectile motion, waves, atomic orbitals and ray diagrams. |
 | **Formula Lab** | When a formula works, when it does not, and how it is derived. There is also one combined formula sheet. |
-| **Chemistry Lab** | Periodic table, electron configurations, molecule shapes, reaction map and named reactions. |
+| **Physics, Chemistry and Mathematics Labs** | Experiments you can change, a function plotter, the periodic table, molecule shapes and a reaction map. |
+| **Doubt Solver** | Finds the notes and questions that match your doubt. When AI is switched on for the site, it also explains and reads a photo of a question. |
+| **Offline Study** | Saves chapters on your device. Answers you give offline reach your account later. |
 | **Study Materials** | Files and links added by the JEE EDGE team. |
 
 <p align="center"><img src="docs/readme/screens/notes.png" alt="Projectile Motion notes with a contents list, search box and personal notes" width="90%"></p>
@@ -64,6 +67,8 @@ The menu has four sections, plus Home.
 **Question Gym.** Every topic has five levels. Do well on one level to open the next. You see the full solution after you answer.
 
 <p align="center"><img src="docs/readme/screens/gym.png" alt="Question Gym topics, each with five levels" width="90%"></p>
+
+**Quiz Generator, Question Search and Formula Arena.** Make a quick quiz, find any question, or race the clock on formulas.
 
 **PYQ Library.** Choose a year, then open or download a paper.
 
@@ -79,6 +84,8 @@ The menu has four sections, plus Home.
 
 <p align="center"><img src="docs/readme/screens/pyq-library.png" alt="PYQ Library with 2023 papers to open or download" width="90%"></p>
 
+### Test
+
 **Exam Simulator.** Mock tests with a timer, subject tabs, question palette and "mark for review", in the JEE Main 2027 pattern:
 
 | Questions | Per subject | Marks | Time | Marking |
@@ -89,26 +96,33 @@ Your answers are saved as you go, and the clock keeps running if you close the p
 
 <p align="center"><img src="docs/readme/screens/mock-paper.png" alt="A mock test in progress with timer and question palette" width="90%"></p>
 
+You can also choose a **camera-checked** test. You agree first, the page always shows when the camera is on, no video or sound is recorded, and it never changes your marks. A website cannot lock your computer.
+
+**Rankings** compare first attempts among students on this site. They are not an All India Rank or an NTA percentile. **Rank Analytics** shows where you lose marks.
+
+### Improve
+
+**Learning Path** picks the next topic and adjusts the questions to your answers.
+
 **Mistake Notebook.** Questions you get wrong are saved here. Note why you missed each one, then try it again after 1, 3, 7 and 15 days.
 
 <p align="center"><img src="docs/readme/screens/mistakes.png" alt="Mistake Notebook with counts and weak topics" width="90%"></p>
 
-### Revise
-
-**Flashcards** has a deck for every chapter. **Revision Centre** collects the cards due today, your bookmarks, difficult questions and summary sheets.
+**Smart Notes** turns your notes into cards. **Flashcards** has a deck for every chapter. **Revision Centre** collects the cards due today, your bookmarks, difficult questions and summary sheets.
 
 <p align="center"><img src="docs/readme/screens/flashcards.png" alt="Flashcard decks by chapter" width="90%"></p>
 
-### Plan
+### Focus
 
 | Page | What it does |
 |---|---|
-| **60-Day Plan** | Daily tasks up to your exam date, with one-click recovery for tasks you missed. If less than 60 days are left, the plan is shorter. |
-| **Focus Timer** | Focus sessions and breaks, with lengths you can change. It keeps counting if you close the page. |
-| **Analytics** | Accuracy by subject, questions solved, mock scores and chapter progress. |
+| **Study Planner** | Daily tasks up to your exam date, with one-click recovery for tasks you missed. If less than 60 days are left, the plan is shorter. |
+| **Focus Room** | Focus sessions and breaks, with lengths you can change. It keeps counting if you close the page. |
+| **Challenges** | A weekly set of questions. Points come from right answers. |
+| **Community** | Ask doubts and join study groups. Posts can be reported and are moderated. |
 | **Exam Playbook** | Separate strategies for JEE Main and JEE Advanced. |
 
-<p align="center"><img src="docs/readme/screens/plan.png" alt="60-Day Plan with four phases and a calendar" width="90%"></p>
+<p align="center"><img src="docs/readme/screens/plan.png" alt="Study plan with four phases and a calendar" width="90%"></p>
 
 <p align="center"><img src="docs/readme/screens/focus-timer.png" alt="Focus Timer with session lengths" width="90%"></p>
 
@@ -147,7 +161,7 @@ No. They are original questions written for this site. The real past questions a
 <details>
 <summary><b>Has an expert checked the content?</b></summary>
 
-Not all of it yet. Items still waiting for a subject expert show an <i>Awaiting expert review</i> badge. If something looks wrong, tell us through the Contact page.
+No outside teacher has yet. Every item was read through with AI help, and the numerical answers were worked out again by a separate program. See <a href="docs/CONTENT-REVIEW.md">how the content was checked</a>. If something looks wrong, tell us through the Contact page.
 </details>
 
 <details>
@@ -191,6 +205,7 @@ npm run dev               # http://localhost:3100
 | Types | `npm run typecheck` |
 | Unit tests | `npm run test:unit` |
 | End-to-end tests (app must be running) | `npm run test:e2e` |
+| Exam, community, offline and admin checks (app must be running) | `npm run test:platform` |
 | Broken links (app must be running) | `npm run test:crawl` |
 | Notes, formulas and answers | `npm run check:content` |
 | Build the lite edition | `npm run pages:build` |

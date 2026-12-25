@@ -6,15 +6,17 @@ import { CalendarClock, CheckCircle2, RotateCcw, Save } from "lucide-react";
 import { Rich, Inline } from "@/components/Rich";
 import { QuestionCard, type CardQuestion } from "@/components/QuestionCard";
 import { api } from "@/lib/client";
+import type { Diagnosis } from "@/lib/diagnose";
+import { Detective } from "./Detective";
 import { cn, fmtDate, MISTAKE_LABELS } from "@/lib/utils";
 
 type Entry = {
   id: string; questionId: string; statement: string; chapter: string; topic: string | null; selectedAnswer: string; correctAnswer: string;
   category: string | null; observation: string; occurrences: number; resolved: boolean; due: boolean; nextReviewAt: string; reviewCount: number;
-  solution: string; concept: string; mistakes: string; question: CardQuestion;
+  solution: string; concept: string; mistakes: string; causes: Diagnosis[]; question: CardQuestion;
 };
 
-function EntryCard({ e }: { e: Entry }) {
+function EntryCard({ e, ai }: { e: Entry; ai: boolean }) {
   const router = useRouter();
   const [category, setCategory] = useState(e.category ?? "");
   const [obs, setObs] = useState(e.observation);
@@ -46,6 +48,7 @@ function EntryCard({ e }: { e: Entry }) {
             <div className="rounded-lg bg-rose-500/10 p-2"><span className="text-xs font-bold uppercase text-rose-600">Your answer</span><div><Inline text={e.selectedAnswer} /></div></div>
             <div className="rounded-lg bg-emerald-500/10 p-2"><span className="text-xs font-bold uppercase text-emerald-600">Correct answer</span><div><Inline text={e.correctAnswer} /></div></div>
           </div>
+          <Detective e={e} ai={ai} onUse={(c) => { setCategory(c); void patch({ category: c }, "Reason saved."); }} />
           <details className="mt-2 text-sm">
             <summary className="cursor-pointer text-xs font-bold uppercase text-electric-500">Explanation</summary>
             <div className="mt-2 space-y-2"><Rich text={e.solution} /><div className="muted text-xs"><strong>Concept: </strong><Inline text={e.concept} /></div><div className="muted text-xs"><strong>Common mistakes: </strong><Inline text={e.mistakes} /></div></div>
@@ -69,7 +72,7 @@ function EntryCard({ e }: { e: Entry }) {
   );
 }
 
-export function MistakeList({ entries }: { entries: Entry[] }) {
+export function MistakeList({ entries, ai }: { entries: Entry[]; ai: boolean }) {
   const [tab, setTab] = useState<"due" | "open" | "repeated" | "resolved">("due");
   const [cat, setCat] = useState("");
   const list = entries.filter((e) => (tab === "due" ? e.due : tab === "open" ? !e.resolved : tab === "repeated" ? !e.resolved && e.occurrences > 1 : e.resolved) && (!cat || e.category === cat));
@@ -85,7 +88,7 @@ export function MistakeList({ entries }: { entries: Entry[] }) {
         </select>
       </div>
       <div className="space-y-4">
-        {list.map((e) => <EntryCard key={e.id} e={e} />)}
+        {list.map((e) => <EntryCard key={e.id} e={e} ai={ai} />)}
         {list.length === 0 && <p className="muted py-8 text-center text-sm">Nothing here.</p>}
       </div>
     </div>

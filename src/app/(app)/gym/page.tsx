@@ -15,8 +15,8 @@ export default async function GymPage() {
   const user = await requireUser();
   const settings = await getSettings();
   const topics = await db.topic.findMany({
-    where: { questions: { some: { source: "PRACTICE", publishStatus: "PUBLISHED", level: { not: null } } } },
-    include: { chapter: { include: { subject: true } }, _count: { select: { questions: { where: { source: "PRACTICE", publishStatus: "PUBLISHED" } } } } },
+    where: { questions: { some: { source: "PRACTICE", publishStatus: "PUBLISHED", reserved: false, level: { not: null } } } },
+    include: { chapter: { include: { subject: true } }, _count: { select: { questions: { where: { source: "PRACTICE", publishStatus: "PUBLISHED", reserved: false } } } } },
     orderBy: [{ chapter: { subject: { order: "asc" } } }, { chapter: { order: "asc" } }, { order: "asc" }],
   });
   const stats = await topicStats(user.id, topics.map((t) => t.id));

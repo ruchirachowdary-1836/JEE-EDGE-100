@@ -31,14 +31,14 @@ export default async function ContentOverview() {
       <PageHeader title="Content overview" subtitle={`${chapters} chapters · ${topics} topics (${topicsWithNotes} with notes) · ${users.map((u) => `${u._count} ${u.role.toLowerCase()}${u._count === 1 ? "" : "s"}`).join(", ")}`} />
       <Card className="mb-6 overflow-x-auto !p-0">
         <table className="w-full min-w-[560px] text-sm">
-          <thead><tr className="muted border-b border-[var(--border)] text-left text-xs uppercase"><th className="p-3">Content type</th><th className="p-3">Total</th><th className="p-3">Published</th><th className="p-3">Expert verified</th><th className="p-3">Awaiting verification</th></tr></thead>
+          <thead><tr className="muted border-b border-[var(--border)] text-left text-xs uppercase"><th className="p-3">Content type</th><th className="p-3">Total</th><th className="p-3">Published</th><th className="p-3">Checked</th><th className="p-3">To check</th></tr></thead>
           <tbody>{rows.map(([label, c, href]) => (
             <tr key={label} className="border-b border-[var(--border)] last:border-0"><td className="p-3"><Link href={href} className="font-semibold hover:underline">{label}</Link></td><td className="p-3">{c.total}</td><td className="p-3">{c.published}</td><td className="p-3 text-emerald-500">{c.verified}</td><td className="p-3 text-amber-500">{c.pending}</td></tr>
           ))}</tbody>
         </table>
       </Card>
       <div className="mb-3 rounded-xl border-l-4 border-amber-500 bg-amber-500/5 p-4 text-sm">
-        <strong>Verification workflow.</strong> Published items are visible to students immediately and carry an “Awaiting expert review” badge until a subject expert marks them <em>Verified</em>. Editing an item resets it to <em>Pending</em>. Use <em>Changes requested</em> to flag errors, and unpublish anything incorrect.
+        <strong>How checking works.</strong> The built-in library was read through and tested by script with AI help; no outside teacher has signed it off. Anything you add or edit waits here until you mark it <em>Checked</em>. Use <em>Changes requested</em> to flag errors, and unpublish anything incorrect.
       </div>
       <h2 className="h2 mb-3">Review queue</h2>
       <div className="grid gap-4 lg:grid-cols-3">

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { settleIfExpired, type ExamSummary } from "@/lib/exam";
+import { answersOpen, answerText, fileResults, settleIfExpired, type ExamSummary } from "@/lib/exam";
 import { Card, PageHeader, Stat } from "@/components/ui";
 import { BarSeries } from "@/components/charts";
 import { SUBJECT_META, fmtDuration, fmtDate, MISTAKE_LABELS } from "@/lib/utils";
@@ -26,6 +26,8 @@ export default async function ResultPage({ params }: { params: { id: string } })
   if (attempt.status !== "SUBMITTED") redirect(`/exams/${attempt.id}`);
   const s = attempt.summary as ExamSummary | null;
   if (!s) return <Card>Scoring in progress — refresh in a moment.</Card>;
+  const open = answersOpen(attempt.mockExam);
+  if (open && !attempt.filedAt) await fileResults(attempt.id);
   const resp = new Map(attempt.responses.map((r) => [r.questionId, r]));
   const report = await appReport(attempt.id, user.id);
   const subjects = Object.entries(s.perSubject);
@@ -36,7 +38,7 @@ export default async function ResultPage({ params }: { params: { id: string } })
   return (
     <div>
       <PageHeader eyebrow={`Submitted ${attempt.submittedAt ? fmtDate(attempt.submittedAt) : ""}`} title={attempt.mockExam.title} subtitle="Every mark, every minute and every mistake — read the analysis before taking the next test."
-        actions={<>{report && <DownloadMarksheet report={report} />}<Link href="/mistakes" className="btn-ghost">Mistake notebook</Link><Link href="/exams" className="btn-ghost">All tests</Link></>} />
+        actions={<>{report && <DownloadMarksheet report={report} />}<Link href="/mistakes" className="btn-ghost">Mistake notebook</Link><Link href="/exams" className="btn-ghost">All tests</Link>{attempt.mockExam.ranked && <Link href={`/rankings/${attempt.mockExamId}`} className="btn-primary">Ranking</Link>}</>} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat label="Total marks" value={`${s.score} / ${s.max}`} />
@@ -90,20 +92,21 @@ export default async function ResultPage({ params }: { params: { id: string } })
       </div>
 
       <h2 className="h2 mb-3 mt-8">Detailed answer review</h2>
-      <ResultReview attemptId={attempt.id} items={attempt.mockExam.items.map((it, i) => {
+      {!open && <Card><strong>Answers and solutions open on {attempt.mockExam.closesAt!.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })}.</strong><p className="muted mt-1 text-sm">Other students can still start this test, so its answers stay closed until then. Your wrong answers will reach the Mistake Notebook at the same time.</p></Card>}
+      {open && <ResultReview attemptId={attempt.id} items={attempt.mockExam.items.map((it, i) => {
         const r = resp.get(it.questionId);
         const q = it.question;
-        const sel = q.options.find((o) => o.id === r?.selectedOptionId);
-        const correct = q.options.find((o) => o.isCorrect);
+        const t = answerText(q, r);
         return {
           n: i + 1, questionId: q.id, section: it.section, chapter: q.chapter.name, type: q.type, statement: q.statement,
-          options: q.options.map((o) => ({ label: o.label, text: o.text, isCorrect: o.isCorrect, explanation: o.explanation, chosen: o.id === r?.selectedOptionId })),
-          yourAnswer: q.type === "MCQ" ? (sel ? sel.label : null) : r?.numericalResponse != null ? String(r.numericalResponse) : null,
-          correctAnswer: q.type === "MCQ" ? correct?.label ?? "" : String(q.numericalAnswer),
+          options: q.options.map((o) => ({ label: o.label, text: o.text, isCorrect: o.isCorrect, explanation: o.explanation, chosen: q.type === "MULTIPLE" ? !!r?.selectedOptionIds.includes(o.id) : o.id === r?.selectedOptionId })),
+          matchLists: q.matchLists,
+          yourAnswer: q.type === "NUMERICAL" ? t.yours : t.yours?.match(/\([A-Z]\)/g)?.slice(0, q.type === "MULTIPLE" ? 9 : 1).join(", ") ?? null,
+          correctAnswer: q.type === "NUMERICAL" ? t.right : q.options.filter((o) => o.isCorrect).map((o) => `(${o.label})`).join(", "),
           isCorrect: r?.isCorrect ?? null, marks: r?.marks ?? 0, timeSec: r?.timeSpentSec ?? 0, category: r?.mistakeCategory ?? null,
           solution: q.solution, concept: q.conceptTested, formula: q.formulaUsed, mistakes: q.commonMistakes,
         };
-      })} />
+      })} />}
     </div>
   );
 }

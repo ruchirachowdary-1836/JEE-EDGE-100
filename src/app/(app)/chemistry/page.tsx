@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
@@ -10,12 +11,12 @@ export default async function ChemistryPage({ searchParams }: { searchParams: { 
   const [reactions, exceptions, physTopics, bms] = await Promise.all([
     db.namedReaction.findMany({ where: { publishStatus: "PUBLISHED" }, include: { chapter: { select: { name: true } } }, orderBy: { name: "asc" } }),
     db.inorganicException.findMany({ where: { publishStatus: "PUBLISHED" }, include: { chapter: { select: { name: true, slug: true } } }, orderBy: { title: "asc" } }),
-    db.topic.findMany({ where: { chapter: { unit: "Physical Chemistry" }, questions: { some: { publishStatus: "PUBLISHED" } } }, select: { slug: true, name: true, chapter: { select: { name: true } }, _count: { select: { questions: true } } } }),
+    db.topic.findMany({ where: { chapter: { unit: "Physical Chemistry" }, questions: { some: { publishStatus: "PUBLISHED", reserved: false } } }, select: { slug: true, name: true, chapter: { select: { name: true } }, _count: { select: { questions: { where: { publishStatus: "PUBLISHED", reserved: false } } } } } }),
     db.bookmark.findMany({ where: { userId: user.id, itemType: "REACTION" }, select: { itemId: true } }),
   ]);
   return (
     <div>
-      <PageHeader title="Chemistry Lab" subtitle="Reference tools for the facts and patterns Chemistry asks you to know cold — all built on curated reference data and fixed rules." />
+      <PageHeader title="Chemistry Lab" subtitle="The periodic table, reactions and facts you need to know well." actions={<Link href="/labs/chemistry" className="btn-primary">Open the experiments</Link>} />
       <ChemLab
         initialTab={searchParams.tab ?? "table"}
         reactions={reactions.map((r) => ({ slug: r.slug, name: r.name, chapter: r.chapter?.name ?? "", reactant: r.reactant, reagents: r.reagents, product: r.product, equation: r.equation, mechanism: r.mechanism, notes: r.notes, reviewStatus: r.reviewStatus }))}

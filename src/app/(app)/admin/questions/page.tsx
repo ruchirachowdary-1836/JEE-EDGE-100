@@ -28,7 +28,7 @@ export default async function AdminQuestions({ searchParams }: { searchParams: {
   };
   return (
     <div>
-      <PageHeader title="Questions & PYQs" subtitle={`${total} questions match.`} actions={<><Link href="/admin/questions/import" className="btn-ghost"><Upload size={16} /> Bulk import</Link><Link href="/admin/questions/new" className="btn-violet"><Plus size={16} /> New question</Link></>} />
+      <PageHeader title="Questions & PYQs" subtitle={`${total} questions match.`} actions={<><Link href="/admin/questions/quality" className="btn-ghost">Quality checks</Link><Link href="/admin/questions/draft" className="btn-ghost">Draft with AI</Link><Link href="/admin/questions/import" className="btn-ghost"><Upload size={16} /> Bulk import</Link><Link href="/admin/questions/new" className="btn-violet"><Plus size={16} /> New question</Link></>} />
       <form className="mb-4 grid gap-2 sm:grid-cols-4" action="/admin/questions">
         <select name="source" defaultValue={searchParams.source ?? ""} className="input"><option value="">All sources</option><option value="PRACTICE">Practice</option><option value="PYQ">PYQ</option></select>
         <select name="chapter" defaultValue={searchParams.chapter ?? ""} className="input"><option value="">All chapters</option>{chapters.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
@@ -42,7 +42,7 @@ export default async function AdminQuestions({ searchParams }: { searchParams: {
             <tr key={q.id} className="border-b border-[var(--border)] last:border-0">
               <td className="max-w-[320px] p-3"><Link href={`/admin/questions/${q.id}`} className="line-clamp-2 hover:underline">{q.statement.replace(/\$[^$]*\$/g, "…")}</Link></td>
               <td className="muted p-3 text-xs">{q.chapter.name}{q.topic ? ` · ${q.topic.name}` : ""}</td>
-              <td className="p-3 text-xs">{q.source === "PYQ" ? `PYQ ${q.pyqYear ?? ""}` : "Practice"} · {q.type === "MCQ" ? "MCQ" : "Num"}</td>
+              <td className="p-3 text-xs">{q.source === "PYQ" ? `PYQ ${q.pyqYear ?? ""}` : "Practice"} · {{ MCQ: "MCQ", NUMERICAL: "Num", MULTIPLE: "Multi", MATCH: "Match" }[q.type]}{q.reserved && " · full papers only"}</td>
               <td className="p-3">{q.level ?? "—"}</td>
               <td className="p-3"><StatusControl model="question" id={q.id} publishStatus={q.publishStatus} reviewStatus={q.reviewStatus} compact /></td>
               <td className="p-3"><DeleteQuestion id={q.id} /></td>

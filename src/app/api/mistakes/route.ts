@@ -2,8 +2,10 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { apiUser, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
-import { getSettings } from "@/lib/config";
+import { reviewDaysFor } from "@/lib/review-days";
+import { blockDuringMock } from "@/lib/questions";
 import { nextMistakeReview } from "@/lib/srs";
+import { answerText } from "@/lib/exam";
 
 const CATEGORIES = ["CONCEPTUAL", "FORMULA_SELECTION", "CALCULATION", "INTERPRETATION", "TIME_MANAGEMENT", "GUESSING"] as const;
 
@@ -23,18 +25,17 @@ export const PATCH = handler(async (req) => {
   const input = await body(req, schema);
   const where = { userId_questionId: { userId: user.id, questionId: input.questionId } };
   let entry = await db.mistakeEntry.findUnique({ where });
-  const settings = await getSettings();
-  const days = settings.srs.mistakeReviewDays;
+  const days = await reviewDaysFor(user.id);
 
   if (!entry) {
+    await blockDuringMock(user.id, input.questionId);
     if (!input.add) throw new HttpError(404, "This question is not in your mistake notebook.");
     const q = await db.question.findUnique({ where: { id: input.questionId }, include: { options: true } });
     if (!q) throw new HttpError(404, "Question not found.");
-    const correct = q.options.find((o) => o.isCorrect);
     entry = await db.mistakeEntry.create({
       data: {
         userId: user.id, questionId: q.id, selectedAnswer: "(added manually)",
-        correctAnswer: q.type === "MCQ" ? `(${correct?.label}) ${correct?.text}` : String(q.numericalAnswer),
+        correctAnswer: answerText(q).right,
         nextReviewAt: new Date(Date.now() + (days[0] ?? 1) * 86400_000),
       },
     });

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
-import { CheckCircle2, Circle, Loader2, LifeBuoy, Settings2, BookOpen, Dumbbell, Archive, Repeat, Timer, Coffee } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { CheckCircle2, Circle, Loader2, SlidersHorizontal, LifeBuoy, Settings2, BookOpen, Dumbbell, Archive, Repeat, Timer, Coffee } from "lucide-react";
 import { api } from "@/lib/client";
 import { ProgressBar } from "@/components/ui";
+import { PLAN_LENGTHS } from "@/lib/plan";
 import { cn, SUBJECT_META } from "@/lib/utils";
 
 type Task = { id: string; day: number; phase: number; kind: string; title: string; detail: string; minutes: number; questionTarget: number | null; completed: boolean; rescheduledFrom: number | null; chapterSlug: string | null };
@@ -25,19 +26,21 @@ export function PlanSetup({ chapters, initialHours, initialCompleted, hasPlan, d
   const router = useRouter();
   const [hours, setHours] = useState(initialHours);
   const [done, setDone] = useState<string[]>(initialCompleted);
+  const [length, setLength] = useState<number>(daysLeft >= 75 ? 90 : daysLeft >= 45 ? 60 : 30);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const generate = async () => {
     setErr("");
     if (hasPlan && !confirm("Replace your current plan? Completed-task history in the old plan will be archived.")) return;
     setBusy(true);
-    try { await api("/api/plan", { body: { action: "generate", dailyHours: hours, completedChapterIds: done } }); router.refresh(); }
+    try { await api("/api/plan", { body: { action: "generate", dailyHours: hours, completedChapterIds: done, length } }); router.refresh(); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   return (
     <div className="card card-pad">
       <h2 className="h2 mb-1">{hasPlan ? "Rebuild your plan" : "Build your plan"}</h2>
-      <p className="muted mb-4 text-sm">The plan covers {Math.min(60, Math.max(daysLeft, 0))} days. Chapters you mark as already strong skip the study block in Phase 1 but still appear in practice, mocks and revision.</p>
+      <p className="muted mb-4 text-sm">It will cover {Math.min(length, Math.max(daysLeft, 0))} days, with one catch-up day a week. Chapters you tick as strong are practised but not studied again.</p>
+      <div className="mb-4" role="radiogroup" aria-label="Plan length"><div className="label">Length</div><div className="flex gap-2">{PLAN_LENGTHS.map((n) => <button key={n} type="button" role="radio" aria-checked={length === n} onClick={() => setLength(n)} className={cn("btn-ghost", length === n && "!border-electric-500 !text-electric-600 dark:!text-electric-300")}>{n} days</button>)}</div>{length > daysLeft && <p className="muted mt-1 text-xs">Your exam is sooner than that, so the plan stops at the exam.</p>}</div>
       <div className="mb-4 max-w-sm">
         <label className="label">Study hours available per day: {hours} h</label>
         <input type="range" min={2} max={12} step={0.5} value={hours} onChange={(e) => setHours(Number(e.target.value))} className="w-full accent-electric-500" />
@@ -62,6 +65,8 @@ export function PlanSetup({ chapters, initialHours, initialCompleted, hasPlan, d
 export function PlanView({ phases, today, startDate, dailyHours, tasks, setup }: { phases: { n: number; name: string; focus: string }[]; today: number; startDate: string; dailyHours: number; tasks: Task[]; setup: ReactNode }) {
   const router = useRouter();
   const [state, setState] = useState(tasks);
+  // moved or adjusted tasks come back from the server
+  useEffect(() => setState(tasks), [tasks]);
   const [day, setDay] = useState(Math.max(1, Math.min(today, Math.max(...tasks.map((t) => t.day)))));
   const [msg, setMsg] = useState("");
   const [showSetup, setShowSetup] = useState(false);
@@ -85,7 +90,11 @@ export function PlanView({ phases, today, startDate, dailyHours, tasks, setup }:
     router.refresh();
   };
 
+  const adjust = async () => {
+    try { const r = await api<{ changed: number; chapters?: string[] }>("/api/plan", { body: { action: "adjust" } }); setMsg(r.changed ? `Next week's practice now covers ${[...new Set(r.chapters)].slice(0, 3).join(", ")}.` : "No change needed. Your plan already matches your results."); router.refresh(); } catch (e) { setMsg((e as Error).message); }
+  };
   const dayTasks = byDay.get(day) ?? [];
+  const weekFrom = Math.floor((Math.max(1, today) - 1) / 7) * 7 + 1, weekTasks = state.filter((t) => t.kind !== "BUFFER" && t.day >= weekFrom && t.day < weekFrom + 7), weekDone = weekTasks.filter((t) => t.completed);
   const dayMinutes = dayTasks.reduce((a, t) => a + (t.kind === "BUFFER" ? 0 : t.minutes), 0);
 
   return (
@@ -108,11 +117,14 @@ export function PlanView({ phases, today, startDate, dailyHours, tasks, setup }:
 
       <div className="flex flex-wrap items-center gap-2">
         {missed > 0 && <button className="btn-violet" onClick={recover}><LifeBuoy size={16} /> Recover {missed} missed task{missed > 1 ? "s" : ""}</button>}
-        <button className="btn-ghost" onClick={() => setShowSetup(!showSetup)}><Settings2 size={16} /> Customise / rebuild</button>
+        <button className="btn-ghost" onClick={adjust}><SlidersHorizontal size={16} /> Fit to my results</button>
+        <button className="btn-ghost" onClick={() => setShowSetup(!showSetup)}><Settings2 size={16} /> Change the plan</button>
         <span className="muted text-sm">Budget: {dailyHours} h/day</span>
         {msg && <span className="text-sm text-emerald-600">{msg}</span>}
       </div>
       {showSetup && setup}
+
+      {weekTasks.length > 0 && <div className="card card-pad"><h2 className="h2 mb-3">This week&apos;s goal</h2><ProgressBar value={Math.round((weekDone.length / weekTasks.length) * 100)} label={`${weekDone.length} of ${weekTasks.length} tasks, ${Math.round(weekDone.reduce((a, t) => a + t.minutes, 0) / 60)} of ${Math.round(weekTasks.reduce((a, t) => a + t.minutes, 0) / 60)} hours`} /></div>}
 
       <div className="card card-pad">
         <div className="mb-3 flex items-center justify-between"><h2 className="h2">Calendar</h2><span className="muted text-xs">Day {Math.min(Math.max(today, 0), lastDay)} of {lastDay}</span></div>

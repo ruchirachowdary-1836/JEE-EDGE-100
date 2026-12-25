@@ -70,12 +70,12 @@ export function Stat({ label, value, hint, icon }: { label: string; value: React
 
 export function ReviewBadge({ status }: { status: string }) {
   const verified = status === "VERIFIED";
-  // Students only see a badge for content an expert has verified; review workflow lives in the CMS.
+  // Students only see a badge on checked content; the review steps live in the admin pages.
   if (!verified) return null;
   const Icon = verified ? ShieldCheck : status === "CHANGES_REQUESTED" ? ShieldAlert : Clock3;
   return (
     <span
-      title={verified ? "Checked and signed off by a subject expert" : "Published for study; expert sign-off is still pending"}
+      title={verified ? "Read through and tested for errors. If something still looks wrong, tell us from the Contact page." : "Not checked yet"}
       className={cn(
         "chip",
         verified ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-amber-500/10 text-amber-700 dark:text-amber-300",

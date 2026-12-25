@@ -206,7 +206,7 @@ IUPAC naming: cation first; ligands alphabetically (prefixes di-, tri- ignored),
 - **Chelate:** ring formed by a polydentate ligand (extra stability).`,
     principles: r`1. Structural isomers: ionisation, hydrate (solvate), linkage, coordination.
 2. Stereoisomers: geometrical (cis/trans, fac/mer) and optical.
-3. Square planar MA₄ and tetrahedral complexes show no geometrical isomerism for MA₄/MA₃B.`,
+3. Tetrahedral complexes show no geometrical isomerism; nor do square planar MA₄ and MA₃B.`,
     derivations: r`**Geometrical isomers of [MA₃B₃].** Octahedral: fac (three A on one face) and mer (three A in a meridian) — 2 isomers.
 
 **Optical activity of [Co(en)₃]³⁺.** No plane of symmetry ⇒ non-superimposable mirror images (Δ and Λ).`,
@@ -220,7 +220,7 @@ IUPAC naming: cation first; ligands alphabetically (prefixes di-, tri- ignored),
     graphs: r`Not applicable.`,
     specialCases: r`- [Co(NH₃)₅Br]SO₄ and [Co(NH₃)₅SO₄]Br are ionisation isomers.
 - [Co(NH₃)₅(NO₂)]²⁺ and [Co(NH₃)₅(ONO)]²⁺ are linkage isomers.`,
-    exceptions: r`Tetrahedral complexes show optical isomerism only with four different unsymmetrical ligands (rare).`,
+    exceptions: r`Tetrahedral complexes are optically active only with four different ligands or with unsymmetrical bidentate ligands (rare).`,
     assumptions: r`IUPAC 2005 conventions (chlorido, cyanido).`,
     applications: r`Chelation therapy (EDTA), haemoglobin, chlorophyll, cisplatin (cis isomer is the drug).`,
     patterns: r`- IUPAC names and formulas.

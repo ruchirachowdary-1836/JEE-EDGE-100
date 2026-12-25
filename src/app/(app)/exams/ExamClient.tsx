@@ -2,29 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Loader2, PlayCircle } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { api } from "@/lib/client";
 import { SUBJECT_META } from "@/lib/utils";
-
-export function StartMockButton({ mockExamId }: { mockExamId: string }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const start = async () => {
-    setBusy(true);
-    setErr("");
-    try {
-      const r = await api<{ attemptId: string }>("/api/exams/start", { body: { mode: "mock", mockExamId } });
-      router.push(`/exams/${r.attemptId}`);
-    } catch (e) { setErr((e as Error).message); setBusy(false); }
-  };
-  return (
-    <div className="text-right">
-      <button className="btn-primary" onClick={start} disabled={busy}>{busy ? <Loader2 size={16} className="animate-spin" /> : <PlayCircle size={16} />} Start / resume</button>
-      {err && <p className="mt-1 text-xs text-rose-500">{err}</p>}
-    </div>
-  );
-}
 
 type Ch = { slug: string; name: string; subject: string; count: number };
 

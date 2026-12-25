@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, XCircle, Clock, Loader2, Lightbulb, AlertTriangle, Sigma, BookmarkPlus, NotebookPen } from "lucide-react";
+import { CheckCircle2, XCircle, Clock, Loader2, Lightbulb, AlertTriangle, Sigma, BookmarkPlus, NotebookPen, Dna, KeyRound, Shuffle, Layers } from "lucide-react";
 import { Rich, Inline } from "@/components/Rich";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { api } from "@/lib/client";
@@ -21,15 +21,15 @@ export type CardQuestion = {
 
 type Reveal = {
   isCorrect: boolean; marks: number | null; markScheme: string | null; correctOptionId: string | null; correctAnswerText: string; numericalAnswer: number | null;
-  solution: string; conceptTested: string; formulaUsed: string; whyFormula: string; altMethod: string | null; commonMistakes: string; approxTimeSec: number;
+  solution: string; conceptTested: string; formulaUsed: string; whyFormula: string; altMethod: string | null; commonMistakes: string; prerequisites?: { slug: string; name: string }[]; approxTimeSec: number;
   options: { id: string; label: string; isCorrect: boolean; explanation: string }[];
   related: { id: string; statement: string; topicSlug: string | null }[];
   levelUnlocked: number | null;
   xpGained: number;
 };
 
-export function QuestionCard({ q, index, context, bookmarked, lastResult, onAnswered }: {
-  q: CardQuestion; index?: number; context: "GYM" | "PYQ" | "REVISION"; bookmarked: boolean;
+export function QuestionCard({ q, index, context, path, bookmarked, lastResult, onAnswered }: {
+  q: CardQuestion; index?: number; context: "GYM" | "PYQ" | "REVISION" | "CHALLENGE"; bookmarked: boolean; path?: boolean;
   lastResult?: boolean | null; onAnswered?: (r: { isCorrect: boolean; levelUnlocked: number | null }) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
@@ -70,7 +70,7 @@ export function QuestionCard({ q, index, context, bookmarked, lastResult, onAnsw
     setBusy(true);
     try {
       const r = await api<Reveal>("/api/attempts", {
-        body: { questionId: q.id, context, selectedOptionId: q.type === "MCQ" || q.type === "MATCH" ? selected : null, selectedOptionIds: q.type === "MULTIPLE" ? multi : undefined, numericalResponse: q.type === "NUMERICAL" ? Number(num) : null, timeTakenSec: Math.round((Date.now() - start.current) / 1000) },
+        body: { questionId: q.id, context, path, selectedOptionId: q.type === "MCQ" || q.type === "MATCH" ? selected : null, selectedOptionIds: q.type === "MULTIPLE" ? multi : undefined, numericalResponse: q.type === "NUMERICAL" ? Number(num) : null, timeTakenSec: Math.round((Date.now() - start.current) / 1000) },
       });
       setReveal(r);
       onAnswered?.({ isCorrect: r.isCorrect, levelUnlocked: r.levelUnlocked });
@@ -170,17 +170,19 @@ export function QuestionCard({ q, index, context, bookmarked, lastResult, onAnsw
           </div>
 
           {reveal.markScheme && <p className="muted text-xs">{reveal.markScheme} The actual scheme is printed on each JEE Advanced paper.</p>}
-          <div className="grid gap-3 md:grid-cols-2">
-            <div className="rounded-xl border border-[var(--border)] p-3"><div className="mb-1 flex items-center gap-1 text-xs font-bold uppercase text-electric-500"><Lightbulb size={13} /> Concept tested</div><Rich text={reveal.conceptTested} className="text-sm" /></div>
-            <div className="rounded-xl border border-[var(--border)] p-3"><div className="mb-1 flex items-center gap-1 text-xs font-bold uppercase text-violet-500"><Sigma size={13} /> Formula used</div><Rich text={reveal.formulaUsed} className="text-sm" /><div className="muted mt-1 text-xs"><strong>Why this formula: </strong><Inline text={reveal.whyFormula} /></div></div>
-          </div>
-
           <div>
             <div className="mb-1 text-xs font-bold uppercase tracking-wide">Step-by-step solution</div>
             <SolutionSteps text={reveal.solution} className="text-sm" />
           </div>
-          {reveal.altMethod && <div className="rounded-xl bg-[var(--surface-2)] p-3 text-sm"><div className="mb-1 text-xs font-bold uppercase">Alternative method</div><Rich text={reveal.altMethod} /></div>}
-          <div className="rounded-xl border-l-4 border-amber-500 bg-amber-500/5 p-3 text-sm"><div className="mb-1 flex items-center gap-1 text-xs font-bold uppercase text-amber-600"><AlertTriangle size={13} /> Common mistakes</div><Rich text={reveal.commonMistakes} /></div>
+          <section aria-label="Question DNA">
+            <h3 className="mb-2 flex items-center gap-1.5 font-display font-semibold"><Dna size={16} className="text-violet-500" /> Question DNA</h3>
+            <dl className="grid gap-px overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--border)] text-sm md:grid-cols-2 [&>*:last-child:nth-child(odd)]:md:col-span-2">
+              {([["Concept", Lightbulb, reveal.conceptTested], ["Formulas", Sigma, reveal.formulaUsed], ["Key insight", KeyRound, reveal.whyFormula], ["Common trap", AlertTriangle, reveal.commonMistakes], ["Another method", Shuffle, reveal.altMethod ?? ""]] as const).filter(([, , body]) => body.replace(/[—–\-\s.]/g, "").length > 1).map(([title, Icon, body]) => (
+                <div key={title} className="bg-[var(--surface)] p-3"><dt className="mb-1 flex items-center gap-1.5 text-xs font-bold"><Icon size={13} className="text-electric-500" /> {title}</dt><dd><Rich text={body} /></dd></div>
+              ))}
+              {!!reveal.prerequisites?.length && <div className="bg-[var(--surface)] p-3"><dt className="mb-1 flex items-center gap-1.5 text-xs font-bold"><Layers size={13} className="text-electric-500" /> Builds on</dt><dd className="flex flex-wrap gap-2">{reveal.prerequisites.map((p) => <Link key={p.slug} href={`/chapter/${p.slug}`} className="link">{p.name}</Link>)}</dd></div>}
+            </dl>
+          </section>
 
           <div className="rounded-xl border border-[var(--border)] p-3">
             <div className="mb-2 flex items-center gap-1 text-xs font-bold uppercase"><NotebookPen size={13} /> {reveal.isCorrect ? "Was this a lucky guess?" : "Added to your mistake notebook — classify it"}</div>

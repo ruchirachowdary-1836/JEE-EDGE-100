@@ -6,7 +6,9 @@ import { Card, PageHeader } from "@/components/ui";
 import { allCards, type DeckCard } from "@/lib/cards";
 import { Flashcards } from "./Flashcards";
 import { Panels } from "@/components/Panels";
-import { SUBJECT_META } from "@/lib/utils";
+import { istDay, startOfIstDay, SUBJECT_META } from "@/lib/utils";
+import { chapterScores, masteryFor, topicRevisionDue } from "@/lib/learn";
+import { reviewDaysFor } from "@/lib/review-days";
 
 export const metadata = { title: "Revision Centre" };
 
@@ -41,12 +43,30 @@ export default async function RevisionPage({ searchParams }: { searchParams: { d
     );
   }
 
+  const [mastery, gaps, cardDates, mistakeDates] = await Promise.all([
+    masteryFor(user.id), reviewDaysFor(user.id),
+    db.reviewCard.findMany({ where: { userId: user.id, lastReviewedAt: { not: null }, OR: [{ mark: null }, { mark: "REVISION" }] }, select: { dueAt: true } }),
+    db.mistakeEntry.findMany({ where: { userId: user.id, resolved: false }, select: { nextReviewAt: true } }),
+  ]);
+  const scores = chapterScores(mastery), today = istDay();
+  // anything overdue counts as today
+  const on = (at: Date) => { const d = istDay(at); return d < today ? today : d; };
+  const ahead = Array.from({ length: 14 }, (_, i) => {
+    const at = new Date(startOfIstDay().getTime() + i * 86400_000), day = istDay(at);
+    return { day, label: at.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }), cards: cardDates.filter((c) => on(c.dueAt) === day).length, mistakes: mistakeDates.filter((m) => on(m.nextReviewAt) === day).length, topics: mastery.filter((t) => { const due = topicRevisionDue(t, gaps); return due && on(due) === day; }).slice(0, 4) };
+  });
+
   // Revision tracks built from chapter planning priority; topics with notes link to their revision sheet.
   const topicsWithNotes = chapters.flatMap((c) => c.topics.filter((t) => t.note?.publishStatus === "PUBLISHED").map((t) => ({ ...t, chapter: c.name, subject: c.subject.slug })));
   const bySubject = (s: string) => chapters.filter((c) => c.subject.slug === s);
   const tracks = {
     "1": [{ day: 1, items: ["Clear all due formula flashcards", "Re-attempt every mistake due today", ...chapters.filter((c) => c.planWeight >= 5).map((c) => `Skim summary + formulas: ${c.name}`)] }],
     "3": ["physics", "chemistry", "mathematics"].map((s, i) => ({ day: i + 1, items: [`${SUBJECT_META[s].name}: formula flashcards for the whole subject`, ...bySubject(s).filter((c) => c.planWeight >= 4).map((c) => `Quick revision: ${c.name}`), "Mistake notebook — this subject"] })),
+    "30": Array.from({ length: 30 }, (_, d) => {
+      const day = d + 1, left = 30 - day, order = [...chapters].sort((a, b) => (scores.get(a.slug)?.score ?? 0) / a.planWeight - (scores.get(b.slug)?.score ?? 0) / b.planWeight);
+      const per = Math.ceil(order.length / 20), study = Math.floor(d - Math.floor(d / 4)); // every fourth day is a paper
+      return { day, items: left === 0 ? ["Formula sheets only, then rest"] : left <= 2 ? ["Mistake notebook and formula cards", "No new chapters"] : day % 4 === 0 ? ["Full paper at your exam's hour", "Go through every wrong and blank answer", "Mistakes due today"] : [...order.slice(study * per, (study + 1) * per).map((c) => `${SUBJECT_META[c.subject.slug].name}: ${c.name}`), ...(study * per >= order.length ? ["Your weakest topics from the Learning Path"] : []), "Cards and mistakes due today"] };
+    }),
     "7": Array.from({ length: 7 }, (_, d) => ({ day: d + 1, items: d === 6 ? ["Light day: formula sheets only", "Exam strategy and timing checkpoints", "Sleep early"] : chapters.filter((_, i) => i % 6 === d).map((c) => `${SUBJECT_META[c.subject.slug].name} · ${c.name}`) })),
   };
   const track = (searchParams.track ?? "") as keyof typeof tracks;
@@ -60,7 +80,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: { d
 
   return (
     <div>
-      <PageHeader title="Revision Centre" subtitle="Start with the cards that are due. They come back just before you would forget them." actions={<Link href="/flashcards" className="btn-primary"><Layers size={16} /> Browse all decks</Link>} />
+      <PageHeader title="Revision Centre" subtitle="Start with the cards that are due. They come back just before you would forget them." actions={<><Link href="/path" className="btn-ghost">Weak topics</Link><Link href="/flashcards" className="btn-primary"><Layers size={16} /> Browse all decks</Link></>} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {deckTiles.map((d) => (
           <Link key={d.key} href={`/revision?deck=${d.key}`} className="card card-pad card-lift block">
@@ -70,6 +90,12 @@ export default async function RevisionPage({ searchParams }: { searchParams: { d
           </Link>
         ))}
       </div>
+
+      <Card className="mt-6">
+        <h2 className="h2">Your next two weeks</h2>
+        <p className="muted mb-4 text-sm">What comes back, and when. <Link href="/settings" className="link">Change the gaps</Link></p>
+        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">{ahead.map((d, i) => <li key={d.day} className={`min-h-24 rounded-xl border p-3 text-xs ${i === 0 ? "border-electric-500 bg-electric-500/10" : "border-[var(--border)]"}`}><div className="mb-1 font-semibold">{i === 0 ? "Today" : d.label}</div>{d.cards > 0 && <div>{d.cards} {d.cards === 1 ? "card" : "cards"}</div>}{d.mistakes > 0 && <div>{d.mistakes} {d.mistakes === 1 ? "mistake" : "mistakes"}</div>}{d.topics.map((t) => <Link key={t.slug} href={`/path/${t.slug}`} className="link block truncate">{t.name}</Link>)}{!d.cards && !d.mistakes && !d.topics.length && <span className="muted">Nothing due</span>}</li>)}</ol>
+      </Card>
 
       <div className="mt-8">
         <Panels label="More ways to revise" initial={track && tracks[track] ? "tracks" : undefined} panels={[
@@ -99,13 +125,13 @@ export default async function RevisionPage({ searchParams }: { searchParams: { d
         <Card>
           <h2 className="h2 mb-3 flex items-center gap-2"><Flame size={18} className="text-orange-500" /> Revision tracks</h2>
           <div className="flex gap-2">
-            {(["1", "3", "7"] as const).map((k) => <Link key={k} href={`/revision?track=${k}`} className={`btn-ghost flex-1 ${track === k ? "!border-electric-500 !text-electric-500" : ""}`}>{k}-day</Link>)}
+            {(["1", "3", "7", "30"] as const).map((k) => <Link key={k} href={`/revision?track=${k}`} className={`btn-ghost flex-1 ${track === k ? "!border-electric-500 !text-electric-500" : ""}`}>{k}-day</Link>)}
           </div>
-          <p className="muted mt-2 text-xs">Tracks prioritise chapters by the content team&apos;s planning weight. Mark topics revised on their notes pages to record progress.</p>
+          <p className="muted mt-2 text-xs">The 30-day track starts with chapters that carry more weight and where your score is lowest. The 7-day track covers every chapter once.</p>
         </Card>
       {track && tracks[track] && (
         <Card className="mt-6">
-          <h2 className="h2 mb-3">{track}-day revision track</h2>
+          <h2 className="h2 mb-3">{track === "30" ? "Last 30 days" : track === "7" ? "Last 7 days" : `${track}-day revision track`}</h2>
           <div className="grid gap-4 md:grid-cols-3">
             {tracks[track].map((d) => (
               <div key={d.day} className="rounded-xl border border-[var(--border)] p-3">

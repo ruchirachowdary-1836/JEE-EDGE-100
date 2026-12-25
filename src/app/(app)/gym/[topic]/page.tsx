@@ -13,7 +13,7 @@ export default async function GymTopic({ params, searchParams }: { params: { top
   const topic = await db.topic.findUnique({ where: { slug: params.topic }, include: { chapter: { include: { subject: true } } } });
   if (!topic) notFound();
   const [questions, attempts, bookmarks, settings] = await Promise.all([
-    db.question.findMany({ where: { topicId: topic.id, source: "PRACTICE", publishStatus: "PUBLISHED", level: { not: null } }, select: QUESTION_PUBLIC_SELECT, orderBy: [{ level: "asc" }, { createdAt: "asc" }, { id: "asc" }] }),
+    db.question.findMany({ where: { topicId: topic.id, source: "PRACTICE", publishStatus: "PUBLISHED", reserved: false, level: { not: null } }, select: QUESTION_PUBLIC_SELECT, orderBy: [{ level: "asc" }, { createdAt: "asc" }, { id: "asc" }] }),
     db.attempt.findMany({ where: { userId: user.id, question: { topicId: topic.id }, context: { in: ["GYM", "PYQ", "REVISION"] } }, select: { questionId: true, isCorrect: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
     db.bookmark.findMany({ where: { userId: user.id, itemType: "QUESTION" }, select: { itemId: true } }),
     getSettings(),

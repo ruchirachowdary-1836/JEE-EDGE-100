@@ -80,7 +80,7 @@ Stereoisomerism: geometrical (cis/trans, E/Z by CIP priority) and optical (chira
 - **Hyperconjugation:** σ(C–H) delocalisation into an adjacent empty p orbital or π bond; more α-H ⇒ more stability.`,
     definitions: r`- **Electrophile:** electron-poor (H⁺, NO₂⁺, carbocations). **Nucleophile:** electron-rich (OH⁻, CN⁻, NH₃).
 - **Homolytic** (radicals) and **heterolytic** (ions) bond cleavage.`,
-    principles: r`1. Carbocation stability: benzyl ≈ allyl > 3° > 2° > 1° > methyl.
+    principles: r`1. Carbocation stability: 3° > 2° > 1° > methyl. Benzyl and allyl cations are resonance-stabilised, so they are far more stable than an ordinary 1° cation.
 2. Carbanion stability: reverse order of alkyl substitution; increased by −I/−R groups.
 3. Radical stability parallels carbocations.
 4. Carbocations rearrange (hydride/alkyl shifts) to more stable ones.`,
@@ -103,7 +103,7 @@ Stereoisomerism: geometrical (cis/trans, E/Z by CIP priority) and optical (chira
 - Carbocation rearrangement products.`,
     misconceptions: r`- "Resonance structures exist separately." The real molecule is a hybrid.`,
     traps: r`- Ortho effect and solvation exceptions.`,
-    summary: r`- Carbocations: benzyl/allyl > 3° > 2° > 1°.
+    summary: r`- Carbocations: 3° > 2° > 1° > methyl; benzyl and allyl gain extra stability from resonance.
 - −I/−R groups increase acidity; +I/+R increase basicity of amines (except aryl).
 - Hyperconjugation ∝ number of α-H.`,
   }),
@@ -268,7 +268,7 @@ Elimination (E2) with strong bulky base and heat gives the more substituted alke
 - Reduction: NaBH₄/LiAlH₄ → alcohols; Clemmensen (Zn–Hg/HCl) and Wolff–Kishner (NH₂NH₂/KOH) → CH₂.
 - Aldol (α-H, dil. NaOH); Cannizzaro (no α-H, conc. NaOH) → alcohol + acid salt; crossed Cannizzaro with HCHO (HCHO oxidised).
 - Tests: Tollens' (both aliphatic and aromatic aldehydes), Fehling's/Benedict's (aliphatic aldehydes only), iodoform (methyl ketones, ethanal), 2,4-DNP (orange ppt, all carbonyls).
-- Reactivity: HCHO > CH₃CHO > CH₃COCH₃ > C₆H₅CHO (resonance) roughly; electron-withdrawing substituents increase it.`,
+- Reactivity towards nucleophiles: HCHO > CH₃CHO > C₆H₅CHO (resonance with the ring) > CH₃COCH₃ > C₆H₅COCH₃; electron-withdrawing substituents increase it.`,
     diagrams: r`Mechanism arrows: nucleophile attacks carbonyl carbon, π electrons move to O, protonation follows.`,
     graphs: r`Not applicable.`,
     specialCases: r`- Benzaldehyde gives Tollens' but not Fehling's test.
@@ -364,7 +364,7 @@ Elimination (E2) with strong bulky base and heat gives the more substituted alke
 
 Proteins: amino acids joined by peptide bonds; structures primary → quaternary. Nucleic acids: sugar + base + phosphate; DNA (deoxyribose, A T G C, double helix), RNA (ribose, A U G C).`,
     definitions: r`- **Reducing sugar:** free anomeric –OH (gives Tollens'/Fehling's).
-- **Anomers:** differ at C-1 (α, β). **Mutarotation:** interconversion in solution.
+- **Anomers:** differ only at the anomeric carbon (C-1 in glucose, C-2 in fructose); named α and β. **Mutarotation:** interconversion in solution.
 - **Zwitterion:** amino acid with $\text{NH}_3^+$ and $\text{COO}^-$; **isoelectric point.**
 - **Denaturation:** loss of secondary/tertiary structure.`,
     principles: r`1. Base pairing: A=T (2 H-bonds), G≡C (3 H-bonds); RNA: A–U.

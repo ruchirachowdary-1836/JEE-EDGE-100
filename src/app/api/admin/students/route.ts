@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiUser, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { csvResponse, istStamp } from "@/lib/csv";
 import { db } from "@/lib/db";
 import { normalizePhone } from "@/lib/phone";
@@ -47,8 +48,9 @@ function parseIstDate(raw?: string): Date | undefined {
 
 /** Corrects a student's details (including sample students), for example a mistyped phone number or school. */
 export const PATCH = handler(async (req) => {
-  await apiUser("ADMIN");
+  const admin = await apiUser("ADMIN");
   const { source, id, name, email, phone: rawPhone, className, school, city, state, joinedAt, lastSeenAt, examDate, dailyHours, dailyQuestionTarget, streak, longestStreak } = await body(req, editSchema);
+  await audit(admin, "student.edit", `${source}:${id}`);
 
   const normalized = normalizePhone(rawPhone);
   const samplePhoneOk = isSample(id) && /^\+910{8}\d{2}$/.test(rawPhone.trim());
@@ -109,9 +111,10 @@ export const PATCH = handler(async (req) => {
 
 /** Removes a student with all their results (for example when they or a parent ask). Admin accounts cannot be removed here. */
 export const DELETE = handler(async (req) => {
-  await apiUser("ADMIN");
+  const admin = await apiUser("ADMIN");
   const { source, id } = z.object(ref).parse(Object.fromEntries(new URL(req.url).searchParams));
   const { count } = source === "site" ? await db.siteStudent.deleteMany({ where: { id } }) : await db.user.deleteMany({ where: { id, role: "STUDENT" } });
   if (!count) throw new HttpError(404, "Student not found.");
+  await audit(admin, "student.delete", `${source}:${id}`);
   return { ok: true };
 });

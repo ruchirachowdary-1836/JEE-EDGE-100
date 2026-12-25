@@ -5,6 +5,9 @@ import { apiUser, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
 import { questionSchema } from "@/lib/admin-schemas";
 import { syncOptions } from "@/lib/options";
+import { audit } from "@/lib/audit";
+import { keepVersion } from "@/lib/versions";
+import { duplicates } from "@/lib/question-checks";
 
 type Q = z.infer<typeof questionSchema>;
 
@@ -33,16 +36,19 @@ async function save(q: Q) {
 
 /** Create or update one question. */
 export const PUT = handler(async (req) => {
-  await apiUser("ADMIN");
+  const admin = await apiUser("ADMIN");
   const q = await body(req, questionSchema);
   if (q.id && !(await db.question.findUnique({ where: { id: q.id } }))) throw new HttpError(404, "Question not found.");
-  return { id: await save(q) };
+  if (q.id) await keepVersion(q.id, admin.email);
+  const id = await save(q);
+  await audit(admin, q.id ? "content.save" : "content.create", `question:${id}`, q.statement.slice(0, 200));
+  return { id };
 });
 
 /** Bulk import (e.g. a licensed PYQ paper). Validates every row first; nothing is written if any row fails. Imported rows start as DRAFT / PENDING review. */
 export const POST = handler(async (req) => {
-  await apiUser("ADMIN");
-  const raw = await body(req, z.object({ questions: z.array(z.unknown()).min(1).max(500) }));
+  const admin = await apiUser("ADMIN");
+  const raw = await body(req, z.object({ questions: z.array(z.unknown()).min(1).max(500), allowCopies: z.boolean().default(false) }));
   const errors: string[] = [];
   const parsed: Q[] = [];
   raw.questions.forEach((item, i) => {
@@ -55,17 +61,25 @@ export const POST = handler(async (req) => {
   const missing = chapterSlugs.filter((s) => !found.some((f) => f.slug === s));
   if (missing.length) errors.push(`Unknown chapter slug(s): ${missing.join(", ")}`);
   if (errors.length) throw new HttpError(400, errors.slice(0, 20).join("\n"));
+  if (!raw.allowCopies) {
+    const old = await db.question.findMany({ where: { chapter: { slug: { in: chapterSlugs } } }, select: { id: true, statement: true, options: { select: { text: true }, orderBy: { order: "asc" } } } });
+    const rows = parsed.map((q, i) => ({ id: `row ${i + 1}`, statement: q.statement, options: q.type === "NUMERICAL" ? [] : q.options }));
+    const twice = duplicates([...old, ...rows]).filter((p) => p.b.startsWith("row "));
+    if (twice.length) throw new HttpError(409, [`Nothing was imported. ${twice.length} ${twice.length === 1 ? "question looks" : "questions look"} like one you already have:`, ...twice.slice(0, 20).map((p) => `${p.b} matches ${p.a.startsWith("row ") ? p.a : `question ${p.a}`}`)].join("\n"));
+  }
   const ids: string[] = [];
   for (const q of parsed) ids.push(await save(q));
+  await audit(admin, "content.import", "questions", `${ids.length} questions`);
   return { imported: ids.length };
 });
 
 export const DELETE = handler(async (req) => {
-  await apiUser("ADMIN");
+  const admin = await apiUser("ADMIN");
   const id = new URL(req.url).searchParams.get("id");
   if (!id) throw new HttpError(400, "Missing id.");
   const used = await db.mockExamQuestion.count({ where: { questionId: id } });
   if (used) throw new HttpError(409, "This question is part of a mock test. Unpublish it instead of deleting.");
-  await db.question.delete({ where: { id } });
+  const gone = await db.question.delete({ where: { id } });
+  await audit(admin, "content.delete", `question:${id}`, gone.statement.slice(0, 200));
   return { ok: true };
 });

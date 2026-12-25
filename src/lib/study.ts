@@ -4,19 +4,24 @@ import { ACHIEVEMENTS, MAX_REVISIONS, xpTotal, type Activity, type Facts } from 
 import type { SubjectView } from "./queries";
 import { istDay, startOfIstDay } from "./utils";
 
-export async function activityFor(userId: string): Promise<Activity & { focusSessions: number; focusSec: number }> {
-  const [solved, tried, topics, mastered, focus, mocks] = await Promise.all([
+export async function activityFor(userId: string): Promise<Activity & { focusSessions: number; focusSec: number; bySubject: Record<string, number>; hardSolved: number; arenaBest: number }> {
+  const [solved, tried, topics, mastered, focus, mocks, challenges, arena] = await Promise.all([
     db.attempt.groupBy({ by: ["questionId"], where: { userId, isCorrect: true } }),
     db.attempt.groupBy({ by: ["questionId"], where: { userId } }),
     db.topicProgress.findMany({ where: { userId }, select: { notesCompletedAt: true, revisedCount: true } }),
     db.reviewCard.count({ where: { userId, mark: "MASTERED" } }),
     db.focusSession.groupBy({ by: ["completed"], where: { userId, mode: "FOCUS" }, _sum: { spentSec: true }, _count: true }),
     db.mockAttempt.count({ where: { userId, status: "SUBMITTED" } }),
+    db.attempt.groupBy({ by: ["questionId"], where: { userId, isCorrect: true, context: "CHALLENGE" } }),
+    db.arenaRun.aggregate({ where: { userId, endedAt: { not: null } }, _max: { correct: true } }),
   ]);
+  const kinds = await db.question.findMany({ where: { id: { in: solved.map((s) => s.questionId) } }, select: { level: true, subject: { select: { slug: true } } } });
+  const bySubject: Record<string, number> = {};
+  for (const q of kinds) bySubject[q.subject.slug] = (bySubject[q.subject.slug] ?? 0) + 1;
   const done = focus.find((f) => f.completed);
   return {
     solved: solved.length, triedOnly: tried.length - solved.length, notesDone: topics.filter((t) => t.notesCompletedAt).length,
-    revisions: topics.reduce((a, t) => a + Math.min(MAX_REVISIONS, t.revisedCount), 0), mastered, mocks,
+    revisions: topics.reduce((a, t) => a + Math.min(MAX_REVISIONS, t.revisedCount), 0), mastered, mocks, challenges: challenges.length, bySubject, hardSolved: kinds.filter((q) => (q.level ?? 0) >= 4).length, arenaBest: arena._max.correct ?? 0,
     // XP counts finished sessions only; study time counts every minute
     focusMinutes: Math.floor((done?._sum.spentSec ?? 0) / 60), focusSessions: done?._count ?? 0,
     focusSec: focus.reduce((a, f) => a + (f._sum.spentSec ?? 0), 0),

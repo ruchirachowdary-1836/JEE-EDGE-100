@@ -5,7 +5,9 @@ import { Interactions } from "@/components/Interactions";
 
 export const metadata: Metadata = {
   title: { default: "JEE EDGE 100", template: "%s · JEE EDGE 100" },
-  description: "Structured, human-authored JEE Main 2027 preparation: concepts, formulas, practice, mocks and revision.",
+  description: "Free JEE Main and Advanced 2027 preparation: notes, practice, mock tests, labs and revision.",
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/icon.svg" },
 };
 
 export const viewport: Viewport = { themeColor: "#060a1c" };

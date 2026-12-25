@@ -1,9 +1,9 @@
 import "server-only";
 import { db } from "./db";
-import { marksFor, type MarkScheme } from "./scoring";
-import { getSettings } from "./config";
+import { marksFor, maxMarks, type MarkScheme, type TypeMarks } from "./scoring";
+import { reviewDaysFor } from "./review-days";
 
-export type MockPattern = { sections: { subject: string; mcq: number; numerical: number }[]; marks: MarkScheme };
+export type MockPattern = { sections: { subject: string; mcq: number; numerical: number }[]; marks: MarkScheme; types?: TypeMarks };
 
 export type SubjectSummary = { score: number; max: number; correct: number; incorrect: number; unattempted: number; timeSec: number };
 export type ExamSummary = {
@@ -29,24 +29,23 @@ export async function submitAttempt(attemptId: string) {
 
   const pattern = attempt.mockExam.pattern as MockPattern;
   const scheme = pattern.marks;
-  const settings = await getSettings();
   const resp = new Map(attempt.responses.map((r) => [r.questionId, r]));
   const summary: ExamSummary = { score: 0, max: 0, correct: 0, incorrect: 0, unattempted: 0, accuracy: 0, timeSec: 0, perSubject: {}, perChapter: [] };
   const chapters = new Map<string, ExamSummary["perChapter"][number]>();
-  const now = new Date();
-
   for (const item of attempt.mockExam.items) {
     const q = item.question;
     const r = resp.get(q.id);
     const result = marksFor(
       { type: q.type, numericalAnswer: q.numericalAnswer, numericalTolerance: q.numericalTolerance, options: q.options },
-      { selectedOptionId: r?.selectedOptionId ?? null, numericalResponse: r?.numericalResponse ?? null },
+      { selectedOptionId: r?.selectedOptionId ?? null, selectedOptionIds: r?.selectedOptionIds, numericalResponse: r?.numericalResponse ?? null },
       scheme,
+      pattern.types,
     );
     const subj = (summary.perSubject[item.section] ??= { score: 0, max: 0, correct: 0, incorrect: 0, unattempted: 0, timeSec: 0 });
     const ch = chapters.get(q.chapterId) ?? { chapter: q.chapter.name, slug: q.chapter.slug, subject: q.subject.slug, correct: 0, incorrect: 0, unattempted: 0, score: 0 };
-    subj.max += scheme.correct;
-    summary.max += scheme.correct;
+    const top = maxMarks(q.type, pattern);
+    subj.max += top;
+    summary.max += top;
     subj.timeSec += r?.timeSpentSec ?? 0;
     summary.timeSec += r?.timeSpentSec ?? 0;
     summary.score += result.marks;
@@ -62,34 +61,52 @@ export async function submitAttempt(attemptId: string) {
       create: { mockAttemptId: attempt.id, questionId: q.id, isCorrect: result.isCorrect, marks: result.marks },
       update: { isCorrect: result.isCorrect, marks: result.marks },
     });
-    if (result.attempted) {
-      await db.attempt.create({
-        data: { userId: attempt.userId, questionId: q.id, context: "MOCK", isCorrect: !!result.isCorrect, timeTakenSec: r?.timeSpentSec ?? 0, selectedOptionId: r?.selectedOptionId ?? null, numericalResponse: r?.numericalResponse ?? null },
-      });
-    }
-    if (result.attempted && !result.isCorrect) {
-      const sel = q.type === "MCQ" ? q.options.find((o) => o.id === r?.selectedOptionId) : null;
-      const correct = q.options.find((o) => o.isCorrect);
-      await db.mistakeEntry.upsert({
-        where: { userId_questionId: { userId: attempt.userId, questionId: q.id } },
-        create: {
-          userId: attempt.userId, questionId: q.id,
-          selectedAnswer: sel ? `(${sel.label}) ${sel.text}` : String(r?.numericalResponse ?? ""),
-          correctAnswer: q.type === "MCQ" ? `(${correct?.label}) ${correct?.text}` : String(q.numericalAnswer),
-          nextReviewAt: new Date(now.getTime() + (settings.srs.mistakeReviewDays[0] ?? 1) * 86400_000),
-        },
-        update: { occurrences: { increment: 1 }, resolved: false, reviewCount: 0 },
-      });
-    }
   }
   const attempted = summary.correct + summary.incorrect;
   summary.accuracy = attempted ? Math.round((summary.correct / attempted) * 100) : 0;
   summary.perChapter = [...chapters.values()].sort((a, b) => a.score - b.score);
 
-  return db.mockAttempt.update({
+  const done = await db.mockAttempt.update({
     where: { id: attempt.id },
     data: { score: summary.score, summary },
   });
+  if (answersOpen(attempt.mockExam)) await fileResults(attempt.id);
+  return done;
+}
+
+/** Answers to a ranked test stay closed until everyone's time to start it is over. */
+export function answersOpen(m: { ranked: boolean; closesAt: Date | null }) {
+  return !m.ranked || !m.closesAt || m.closesAt.getTime() <= Date.now();
+}
+
+type Opt = { id: string; label: string; text: string; isCorrect: boolean };
+/** A student's answer and the right answer, in words, for any question type. */
+export function answerText(q: { type: string; numericalAnswer: number | null; options: Opt[] }, r?: { selectedOptionId: string | null; selectedOptionIds: string[]; numericalResponse: number | null } | null) {
+  const show = (list: Opt[]) => (list.length ? (q.type === "MULTIPLE" ? list.map((o) => `(${o.label})`).join(", ") : `(${list[0].label}) ${list[0].text}`) : null);
+  if (q.type === "NUMERICAL") return { yours: r?.numericalResponse != null ? String(r.numericalResponse) : null, right: String(q.numericalAnswer) };
+  return { yours: show(q.options.filter((o) => (q.type === "MULTIPLE" ? r?.selectedOptionIds.includes(o.id) : o.id === r?.selectedOptionId))), right: show(q.options.filter((o) => o.isCorrect)) ?? "" };
+}
+
+/** Writes a submitted attempt into the practice history and the mistake notebook, once. */
+export async function fileResults(attemptId: string) {
+  const claimed = await db.mockAttempt.updateMany({ where: { id: attemptId, status: "SUBMITTED", filedAt: null }, data: { filedAt: new Date() } });
+  if (!claimed.count) return;
+  const a = await db.mockAttempt.findUniqueOrThrow({ where: { id: attemptId }, include: { responses: { where: { isCorrect: { not: null } } } } });
+  const qs = new Map((await db.question.findMany({ where: { id: { in: a.responses.map((r) => r.questionId) } }, include: { options: { orderBy: { order: "asc" } } } })).map((q) => [q.id, q]));
+  const next = new Date(Date.now() + ((await reviewDaysFor(a.userId))[0] ?? 1) * 86400_000);
+  await db.attempt.createMany({
+    data: a.responses.filter((r) => qs.has(r.questionId)).map((r) => ({ userId: a.userId, questionId: r.questionId, context: "MOCK" as const, isCorrect: !!r.isCorrect, timeTakenSec: r.timeSpentSec, selectedOptionId: r.selectedOptionId, selectedOptionIds: r.selectedOptionIds, numericalResponse: r.numericalResponse, marks: r.marks })),
+  });
+  for (const r of a.responses) {
+    const q = qs.get(r.questionId);
+    if (r.isCorrect || !q) continue;
+    const t = answerText(q, r);
+    await db.mistakeEntry.upsert({
+      where: { userId_questionId: { userId: a.userId, questionId: q.id } },
+      create: { userId: a.userId, questionId: q.id, selectedAnswer: t.yours ?? "", correctAnswer: t.right, nextReviewAt: next },
+      update: { selectedAnswer: t.yours ?? "", occurrences: { increment: 1 }, resolved: false, reviewCount: 0, nextReviewAt: next },
+    });
+  }
 }
 
 /** Auto-submits an in-progress attempt whose time has run out (with a small grace period for network latency). */

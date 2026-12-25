@@ -4,6 +4,8 @@ import { Card, PageHeader, Stat, Empty } from "@/components/ui";
 import { ColoredBars } from "@/components/charts";
 import { MISTAKE_LABELS } from "@/lib/utils";
 import { MistakeList } from "./MistakeList";
+import { aiState } from "@/lib/ai";
+import { diagnose } from "@/lib/diagnose";
 import { QUESTION_PUBLIC_SELECT } from "@/lib/questions";
 
 export const metadata = { title: "Mistake Notebook" };
@@ -14,9 +16,10 @@ export default async function MistakesPage() {
   const user = await requireUser();
   const entries = await db.mistakeEntry.findMany({
     where: { userId: user.id },
-    include: { question: { select: { ...QUESTION_PUBLIC_SELECT, solution: true, conceptTested: true, commonMistakes: true } } },
+    include: { question: { select: { ...QUESTION_PUBLIC_SELECT, solution: true, conceptTested: true, commonMistakes: true, numericalAnswer: true, options: { orderBy: { order: "asc" } }, attempts: { where: { userId: user.id, isCorrect: false }, orderBy: { createdAt: "desc" }, take: 1, select: { timeTakenSec: true, numericalResponse: true, selectedOptionId: true } } } } },
     orderBy: [{ resolved: "asc" }, { nextReviewAt: "asc" }],
   });
+  const ai = (await aiState(user.id)).on;
   const now = new Date();
   const open = entries.filter((e) => !e.resolved);
   const due = open.filter((e) => e.nextReviewAt <= now);
@@ -33,7 +36,7 @@ export default async function MistakesPage() {
 
   return (
     <div>
-      <PageHeader title="Mistake Notebook" subtitle="Wrong answers from the Gym, PYQs and mock tests land here automatically. Classify each one, write what you will do differently, and re-attempt it on schedule (1, 3, 7 and 15 days) until it is resolved." />
+      <PageHeader title="Mistake Notebook" subtitle="Every question you got wrong, the likely reason, and the day to try it again." />
       {entries.length === 0 ? (
         <Empty title="No mistakes recorded yet">Answer questions in the Question Gym, PYQ library or a mock test. Every incorrect answer is saved here with your answer, the correct answer and the explanation.</Empty>
       ) : (
@@ -57,7 +60,8 @@ export default async function MistakesPage() {
               ) : <p className="muted text-sm">All clear.</p>}
             </Card>
           </div>
-          <MistakeList entries={entries.map((e) => ({
+          <MistakeList ai={ai} entries={entries.map(({ question: { attempts, numericalAnswer, options, ...question }, ...e }) => ({ ...e, question: { ...question, options: options.map(({ id, label, text }) => ({ id, label, text })) }, last: attempts[0], numericalAnswer, all: options })).map((e) => ({
+            causes: diagnose({ type: e.question.type, answer: e.numericalAnswer, given: e.last?.numericalResponse ?? null, optionNote: e.all.find((o) => o.id === e.last?.selectedOptionId)?.explanation ?? "", sec: e.last?.timeTakenSec ?? 0, target: e.question.approxTimeSec, occurrences: e.occurrences }),
             id: e.id, questionId: e.questionId, statement: e.question.statement, chapter: e.question.chapter.name, topic: e.question.topic?.name ?? null,
             selectedAnswer: e.selectedAnswer, correctAnswer: e.correctAnswer, category: e.category, observation: e.observation, occurrences: e.occurrences,
             resolved: e.resolved, due: !e.resolved && e.nextReviewAt <= now, nextReviewAt: e.nextReviewAt.toISOString(), reviewCount: e.reviewCount,

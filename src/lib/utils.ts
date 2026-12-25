@@ -46,10 +46,10 @@ export const MISTAKE_LABELS: Record<string, string> = {
 };
 
 export const REVIEW_LABELS: Record<string, string> = {
-  PENDING: "Awaiting expert review",
-  IN_REVIEW: "In expert review",
+  PENDING: "Not checked yet",
+  IN_REVIEW: "Being checked",
   CHANGES_REQUESTED: "Changes requested",
-  VERIFIED: "Expert verified",
+  VERIFIED: "Checked",
 };
 
 /** A "return to" address from the URL, only when it is a path on this site. */

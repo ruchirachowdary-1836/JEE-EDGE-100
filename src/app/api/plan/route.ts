@@ -4,13 +4,16 @@ import { apiUser, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
 import { generatePlan } from "@/lib/plan";
 import { examDateFor } from "@/lib/queries";
+import { chapterScores, masteryFor } from "@/lib/learn";
 import { daysBetween, startOfIstDay } from "@/lib/utils";
 
 const generateSchema = z.object({
   action: z.literal("generate"),
   dailyHours: z.number().min(2, "Plan at least 2 hours a day").max(12, "More than 12 hours a day is not sustainable"),
   completedChapterIds: z.array(z.string()).max(100),
+  length: z.union([z.literal(30), z.literal(60), z.literal(90)]).default(60),
 });
+const adjustSchema = z.object({ action: z.literal("adjust") });
 const recoverSchema = z.object({ action: z.literal("recover") });
 const toggleSchema = z.object({ taskId: z.string().min(1), completed: z.boolean() });
 
@@ -25,7 +28,7 @@ export const POST = handler(async (req) => {
     const start = startOfIstDay();
     const daysLeft = daysBetween(start, examDate);
     if (daysLeft < 7) throw new HttpError(400, "Your exam is less than a week away — use the one- or three-day revision tracks in the Revision Centre instead.");
-    const days = Math.min(60, daysLeft);
+    const days = Math.min(input.length, daysLeft);
     const chapters = await db.chapter.findMany({ where: { publishStatus: "PUBLISHED", syllabusStatus: "EXAMINABLE" }, include: { subject: true } });
     const tasks = generatePlan({
       days, dailyHours: input.dailyHours, completedChapterIds: input.completedChapterIds,
@@ -61,6 +64,26 @@ export const POST = handler(async (req) => {
       moved++;
     }
     return { moved, unplaced: missed.length - moved };
+  }
+
+  if ((raw as { action?: string }).action === "adjust") {
+    adjustSchema.parse(raw);
+    const plan = await db.studyPlan.findFirst({ where: { userId: user.id, active: true }, include: { tasks: true } });
+    if (!plan) throw new HttpError(404, "No active plan.");
+    const today = daysBetween(startOfIstDay(plan.startDate), startOfIstDay()) + 1;
+    const weak = [...chapterScores(await masteryFor(user.id)).values()].filter((c) => c.tried >= 4 && c.score < 65).sort((a, b) => a.score / a.planWeight - b.score / b.planWeight);
+    if (!weak.length) return { changed: 0 };
+    const ids = new Map((await db.chapter.findMany({ where: { slug: { in: weak.map((c) => c.slug) } }, select: { id: true, slug: true } })).map((c) => [c.slug, c.id]));
+    // only the coming week's unfinished practice moves; study, tests and revision stay where they are
+    const next = plan.tasks.filter((t) => t.kind === "PRACTICE" && !t.completedAt && t.day > today && t.day <= today + 7).sort((a, b) => a.day - b.day);
+    let changed = 0;
+    for (const [i, t] of next.entries()) {
+      const c = weak[i % weak.length], title = `Weak chapter: ${c.name}`;
+      if (t.title === title) continue;
+      await db.planTask.update({ where: { id: t.id }, data: { chapterId: ids.get(c.slug), title, detail: `Your score here is ${c.score}. Start with the recovery lessons in your Learning Path, then practise.` } });
+      changed++;
+    }
+    return { changed, chapters: weak.slice(0, next.length).map((c) => c.name) };
   }
 
   throw new HttpError(400, "Unknown action.");

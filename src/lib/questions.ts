@@ -10,6 +10,14 @@ export async function blockDuringMock(userId: string, questionId: string) {
     select: { id: true },
   });
   if (live) throw new HttpError(409, "This question is in the mock test you are taking. Finish or submit the mock first.");
+  if (!(await mayOpen(userId, questionId))) throw new HttpError(403, "This question belongs to a full practice paper. It opens after you take that paper.");
+}
+
+/** Questions kept for a full paper stay closed until the student has finished a test that holds them. */
+export async function mayOpen(userId: string, questionId: string) {
+  const q = await db.question.findUnique({ where: { id: questionId }, select: { reserved: true } });
+  if (!q?.reserved) return true;
+  return !!(await db.mockAttempt.findFirst({ where: { userId, status: "SUBMITTED", responses: { some: { questionId } } }, select: { id: true } }));
 }
 
 /** Fields safe to send before the student answers: no correctness flags, explanations or solutions. */
@@ -38,6 +46,8 @@ export type Reveal = {
   whyFormula: string;
   altMethod: string | null;
   commonMistakes: string;
+  /** chapters this one builds on */
+  prerequisites: { slug: string; name: string }[];
   approxTimeSec: number;
   options: { id: string; label: string; isCorrect: boolean; explanation: string }[];
   related: { id: string; statement: string; topicSlug: string | null }[];

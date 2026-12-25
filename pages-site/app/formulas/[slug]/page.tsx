@@ -15,7 +15,7 @@ export default function FormulaPage({ params }: { params: { slug: string } }) {
   return (
     <div>
       <PageHeader eyebrow={c.name} title={f.name}
-        subtitle={<span className="flex flex-wrap items-center gap-2"><SubjectChip slug={c.subject} /><ReviewBadge status="PENDING" />{t && <Link className="link text-sm" href={`/topic/${t.slug}`}>Notes: {t.name}</Link>}</span>}
+        subtitle={<span className="flex flex-wrap items-center gap-2"><SubjectChip slug={c.subject} /><ReviewBadge status="VERIFIED" />{t && <Link className="link text-sm" href={`/topic/${t.slug}`}>Notes: {t.name}</Link>}</span>}
         actions={<Link href="/formulas" className="btn-ghost">All formulas</Link>} />
       <FormulaDetail f={f} relName={Object.fromEntries(FORMULAS.map((x) => [x.slug, x.name]))} />
     </div>

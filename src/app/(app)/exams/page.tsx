@@ -4,42 +4,45 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/config";
 import { Card, PageHeader, Empty } from "@/components/ui";
-import { StartMockButton, TestBuilder } from "./ExamClient";
-import { fmtDate } from "@/lib/utils";
+import { ensureSeries } from "@/lib/series";
+import { TestBuilder } from "./ExamClient";
+import { cn, fmtDate } from "@/lib/utils";
 
 export const metadata = { title: "Exam Simulator" };
 
 export default async function ExamsPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
   const user = await requireUser();
+  await ensureSeries();
+  const now = new Date();
   const [mocks, attempts, chapters, settings, bankCount] = await Promise.all([
-    db.mockExam.findMany({ where: { publishStatus: "PUBLISHED", ownerId: null }, include: { _count: { select: { items: true } } }, orderBy: { createdAt: "desc" } }),
+    db.mockExam.findMany({ where: { publishStatus: "PUBLISHED", ownerId: null, OR: [{ closesAt: null }, { closesAt: { gt: now } }] }, include: { _count: { select: { items: true } }, attempts: { where: { userId: user.id }, select: { id: true, status: true } } }, orderBy: [{ closesAt: "asc" }, { title: "asc" }] }),
     db.mockAttempt.findMany({ where: { userId: user.id }, include: { mockExam: { select: { title: true, kind: true } } }, orderBy: { startedAt: "desc" }, take: 20 }),
-    db.chapter.findMany({ orderBy: [{ subject: { order: "asc" } }, { order: "asc" }], select: { slug: true, name: true, subject: { select: { slug: true } }, _count: { select: { questions: { where: { publishStatus: "PUBLISHED" } } } } } }),
+    db.chapter.findMany({ orderBy: [{ subject: { order: "asc" } }, { order: "asc" }], select: { slug: true, name: true, subject: { select: { slug: true } }, _count: { select: { questions: { where: { publishStatus: "PUBLISHED", reserved: false, type: { in: ["MCQ", "NUMERICAL"] } } } } } } }),
     getSettings(),
     db.question.count({ where: { publishStatus: "PUBLISHED" } }),
   ]);
   const p = settings.examPattern;
+  const open = mocks.filter((m) => m.closesAt), full = mocks.filter((m) => !m.closesAt && m.paper !== "ADVANCED"), advanced = mocks.filter((m) => !m.closesAt && m.paper === "ADVANCED");
   const fullCount = p.sections.reduce((a, s) => a + s.mcq + s.numerical, 0);
 
   return (
     <div>
-      <PageHeader title="Exam Simulator"
-        subtitle={<>Configured pattern: <strong>{p.name}</strong> — {fullCount} questions, {p.durationMin} minutes, +{p.marks.correct} / {p.marks.incorrectMcq} (MCQ) / {p.marks.incorrectNumerical} (numerical). {p.source}</>} />
+      <PageHeader title="Exam Simulator" subtitle="Timed tests on a screen that works like the real one." actions={<Link href="/rankings" className="btn-ghost"><BarChart3 size={16} /> Rankings</Link>} />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-4 lg:col-span-2">
-          <h2 className="h2">Mock tests</h2>
           {mocks.length === 0 && <Empty title="No mock tests published yet">An administrator can assemble mocks from the question bank in the CMS.</Empty>}
-          {mocks.map((m) => (
+          {([["Open now, with a ranking", open, "One counted attempt each. Answers and ranks appear when the test closes."], ["Full papers, JEE Main", full, `${p.name}: ${fullCount} questions, ${p.durationMin} minutes, +${p.marks.correct} for a right answer and ${p.marks.incorrectMcq} for a wrong one.`], ["JEE Advanced practice", advanced, "One paper with all four question types, marked like the 2026 paper."]] as const).map(([title, list, about]) => list.length > 0 && <section key={title} className="space-y-3 pb-3"><div><h2 className="h2">{title}</h2><p className="muted text-sm">{about}</p></div>
+          {list.map((m) => { const live = m.attempts.find((a) => a.status === "IN_PROGRESS"), done = m.attempts.length > 0; return (
             <Card key={m.id} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="flex items-center gap-2 font-display font-semibold"><FileText size={16} className="text-electric-500" /> {m.title}</div>
-                <div className="muted text-sm">{m._count.items} questions · {m.durationMin} min · {m.kind === "FULL" ? "full-length" : "shortened"}</div>
+                <div className="muted text-sm">{m._count.items} questions, {m.durationMin} minutes{m.closesAt && `, closes ${m.closesAt.toLocaleString("en-IN", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}`}</div>
                 {m.description && <p className="muted mt-1 text-xs">{m.description}</p>}
               </div>
-              <StartMockButton mockExamId={m.id} />
+              {m.opensAt && m.opensAt > now ? <span className="muted shrink-0 text-sm">Opens {fmtDate(m.opensAt)}</span> : <Link href={live ? `/exams/${live.id}` : `/exam-check/${m.id}`} className={cn("shrink-0", done && !live ? "btn-ghost" : "btn-primary")}><PlayCircle size={16} /> {live ? "Resume" : done ? "Take again" : "Start"}</Link>}
             </Card>
-          ))}
+          ); })}</section>)}
           {bankCount < fullCount && (
             <p className="muted text-xs">A full {fullCount}-question mock needs at least {p.sections.map((s) => `${s.mcq + s.numerical} ${s.subject}`).join(", ")} published questions. The bank currently has {bankCount} questions in total, so only shortened mocks are offered.</p>
           )}

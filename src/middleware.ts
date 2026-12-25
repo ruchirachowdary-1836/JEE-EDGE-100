@@ -7,4 +7,4 @@ export function middleware(req: NextRequest) {
   return NextResponse.next({ request: { headers } });
 }
 
-export const config = { matcher: ["/((?!_next/|api/|favicon).*)"] };
+export const config = { matcher: ["/((?!_next/|api/|offline|sw.js|manifest|icon.svg|favicon).*)"] };

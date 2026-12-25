@@ -60,6 +60,19 @@ enum AttemptContext {
   PYQ
   MOCK
   REVISION
+  /// daily and weekly challenge questions
+  CHALLENGE
+}
+
+enum AttemptMode {
+  PRACTICE
+  PROCTORED
+}
+
+enum ThreadKind {
+  DISCUSSION
+  DOUBT
+  SOLUTION
 }
 
 enum MockKind {
@@ -166,6 +179,14 @@ model User {
   focusTimer    FocusTimer?
   focusSessions FocusSession[]
   achievements  UserAchievement[]
+  threads       Thread[]
+  replies       Reply[]
+  votes         ReplyVote[]
+  reports       Report[]
+  groups        GroupMember[]
+  arenaRuns     ArenaRun[]
+  aiUsage       AiUsage[]
+  studyDocs     StudyDoc[]
 }
 
 model Session {
@@ -205,6 +226,10 @@ model StudentProfile {
   longestStreak       Int       @default(0)
   lastActiveDay       String? // YYYY-MM-DD in IST
   completedChapterIds String[]  @default([])
+  /// the student's own review gaps in days; empty means the site's default
+  reviewDays          Int[]     @default([])
+  /// false shows this student as "A student" on rankings and leaderboards
+  onBoards            Boolean   @default(true)
 }
 
 model AppConfig {
@@ -450,7 +475,11 @@ model Question {
   publishStatus      PublishStatus      @default(DRAFT)
   reviewStatus       ReviewStatus       @default(PENDING)
   reviewNote         String?
+  /// kept out of practice until the student has met it in a finished test
+  reserved           Boolean            @default(false)
+  version            Int                @default(1)
   createdAt          DateTime           @default(now())
+  versions           QuestionVersion[]
   options            QuestionOption[]
   attempts           Attempt[]
   mockItems          MockExamQuestion[]
@@ -490,8 +519,11 @@ model Attempt {
   /// marks under the JEE Advanced scheme for MULTIPLE/MATCH (null for other types)
   marks             Int?
   timeTakenSec      Int
+  /// set for answers given offline, so sending one twice saves it once
+  clientId          String?
   createdAt         DateTime       @default(now())
 
+  @@unique([userId, clientId])
   @@index([userId, questionId])
   @@index([userId, createdAt])
 }
@@ -509,6 +541,16 @@ model MockExam {
   reviewStatus  ReviewStatus       @default(PENDING)
   ownerId       String? // set for student-generated chapter tests
   createdAt     DateTime           @default(now())
+  /// MAIN or ADVANCED: which marking rules and question formats apply
+  paper         String             @default("MAIN")
+  /// DAILY, WEEKLY, FULL, SUBJECT or CHAPTER for a scheduled test, otherwise empty
+  series        String             @default("")
+  opensAt       DateTime?
+  closesAt      DateTime?
+  /// first finished attempts of a ranked test appear in its ranking after it closes
+  ranked        Boolean            @default(false)
+  /// OFF, OPTIONAL or REQUIRED
+  proctoring    String             @default("OPTIONAL")
   items         MockExamQuestion[]
   attempts      MockAttempt[]
 }
@@ -525,18 +567,34 @@ model MockExamQuestion {
 }
 
 model MockAttempt {
-  id          String            @id @default(cuid())
-  userId      String
-  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  mockExamId  String
-  mockExam    MockExam          @relation(fields: [mockExamId], references: [id], onDelete: Cascade)
-  status      MockAttemptStatus @default(IN_PROGRESS)
-  startedAt   DateTime          @default(now())
-  endsAt      DateTime
-  submittedAt DateTime?
-  score       Int?
-  summary     Json?
-  responses   MockResponse[]
+  id           String            @id @default(cuid())
+  userId       String
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mockExamId   String
+  mockExam     MockExam          @relation(fields: [mockExamId], references: [id], onDelete: Cascade)
+  status       MockAttemptStatus @default(IN_PROGRESS)
+  startedAt    DateTime          @default(now())
+  endsAt       DateTime
+  submittedAt  DateTime?
+  score        Int?
+  summary      Json?
+  mode         AttemptMode       @default(PRACTICE)
+  /// what the student agreed to before a proctored attempt, and when
+  consentAt    DateTime?
+  consent      Json?
+  /// counts in the ranking: the student's first attempt, started while the test was open
+  rankEligible Boolean           @default(false)
+  flaggedAt    DateTime?
+  flagReason   String?
+  /// CLEARED or UPHELD once an admin has looked at a flagged attempt
+  reviewResult String?
+  reviewNote   String?
+  reviewedAt   DateTime?
+  /// when wrong answers went to the mistake notebook (after closing, for a ranked test)
+  filedAt      DateTime?
+  events       ProctorEvent[]
+  snapshots    ProctorSnapshot[]
+  responses    MockResponse[]
 
   @@index([userId, startedAt])
 }
@@ -546,7 +604,10 @@ model MockResponse {
   mockAttempt       MockAttempt      @relation(fields: [mockAttemptId], references: [id], onDelete: Cascade)
   questionId        String
   selectedOptionId  String?
+  selectedOptionIds String[]         @default([])
   numericalResponse Float?
+  /// client counter, so a delayed or repeated save never overwrites a newer one
+  seq               Int              @default(0)
   state             ResponseState    @default(NOT_VISITED)
   timeSpentSec      Int              @default(0)
   isCorrect         Boolean?
@@ -825,4 +886,211 @@ model SiteResult {
   @@unique([studentId, testId])
   @@index([takenAt])
   @@index([kind])
+}
+
+// ───────────────────────────── Proctoring ─────────────────────────────
+
+model ProctorEvent {
+  id        String      @id @default(cuid())
+  attemptId String
+  attempt   MockAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  kind      String
+  detail    String      @default("")
+  /// counts toward the configured warning limit
+  warning   Boolean     @default(false)
+  createdAt DateTime    @default(now())
+
+  @@index([attemptId, createdAt])
+}
+
+/// A small camera picture, saved only when the student agreed to pictures. Deleted after the configured number of days.
+model ProctorSnapshot {
+  id        String      @id @default(cuid())
+  attemptId String
+  attempt   MockAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  data      Bytes
+  takenAt   DateTime    @default(now())
+  expiresAt DateTime
+
+  @@index([attemptId])
+  @@index([expiresAt])
+}
+
+/// The question as it was before an edit.
+model QuestionVersion {
+  id         String   @id @default(cuid())
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  version    Int
+  data       Json
+  editedBy   String
+  createdAt  DateTime @default(now())
+
+  @@index([questionId, version])
+}
+
+// ───────────────────────────── Community ─────────────────────────────
+
+model Thread {
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        ThreadKind  @default(DISCUSSION)
+  /// subject slug, or empty for general talk
+  subject     String      @default("")
+  chapterSlug String?
+  questionId  String?
+  groupId     String?
+  group       StudyGroup? @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  title       String
+  body        String
+  hidden      Boolean     @default(false)
+  locked      Boolean     @default(false)
+  pinned      Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  activeAt    DateTime    @default(now())
+  replies     Reply[]
+  reports     Report[]
+
+  @@index([subject, activeAt])
+  @@index([groupId])
+}
+
+model Reply {
+  id        String      @id @default(cuid())
+  threadId  String
+  thread    Thread      @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String
+  hidden    Boolean     @default(false)
+  /// an admin has checked this solution
+  verified  Boolean     @default(false)
+  createdAt DateTime    @default(now())
+  votes     ReplyVote[]
+  reports   Report[]
+
+  @@index([threadId, createdAt])
+}
+
+model ReplyVote {
+  userId  String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replyId String
+  reply   Reply  @relation(fields: [replyId], references: [id], onDelete: Cascade)
+
+  @@id([userId, replyId])
+}
+
+model Report {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threadId  String?
+  thread    Thread?   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  replyId   String?
+  reply     Reply?    @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  reason    String
+  createdAt DateTime  @default(now())
+  handledAt DateTime?
+
+  @@index([handledAt])
+}
+
+model StudyGroup {
+  id        String        @id @default(cuid())
+  name      String
+  /// what members type to join
+  code      String        @unique
+  ownerId   String
+  createdAt DateTime      @default(now())
+  members   GroupMember[]
+  threads   Thread[]
+}
+
+model GroupMember {
+  groupId  String
+  group    StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime   @default(now())
+
+  @@id([groupId, userId])
+  @@index([userId])
+}
+
+// ───────────────────────────── Arena, AI, documents ─────────────────────────────
+
+model ArenaRun {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// the questions as the server made them, with their answers; never sent to the browser
+  deck      Json
+  correct   Int?
+  total     Int
+  score     Int?
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  @@index([userId, startedAt])
+}
+
+/// One student's AI requests on one IST day, for the fair-use limit.
+model AiUsage {
+  userId       String
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day          String
+  requests     Int    @default(0)
+  inputTokens  Int    @default(0)
+  outputTokens Int    @default(0)
+
+  @@id([userId, day])
+}
+
+/// Answers to identical questions are reused instead of being paid for twice.
+model AiCache {
+  key       String   @id
+  kind      String
+  answer    String
+  model     String
+  hits      Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+/// Study material a student made from their own text or from a topic.
+model StudyDoc {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  kind      String
+  body      String
+  /// RULES when cut from the student's own text, AI when a model wrote it
+  madeBy    String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ───────────────────────────── Administration ─────────────────────────────
+
+model Announcement {
+  id        String    @id @default(cuid())
+  title     String
+  body      String
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  /// kept as text so the record outlives the account
+  actor     String
+  action    String
+  target    String   @default("")
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

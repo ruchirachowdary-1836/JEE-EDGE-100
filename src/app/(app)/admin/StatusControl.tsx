@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 export type Model = "chapter" | "topic" | "note" | "formula" | "formulaComparison" | "animation" | "question" | "mockExam" | "conceptCard" | "namedReaction" | "inorganicException";
 
-/** Publish toggle + expert review status, used on every CMS list. */
+/** Publish toggle + review status, used on every CMS list. */
 export function StatusControl({ model, id, publishStatus, reviewStatus, compact = false }: { model: Model; id: string; publishStatus: string; reviewStatus?: string; compact?: boolean }) {
   const router = useRouter();
   const [pub, setPub] = useState(publishStatus);
@@ -29,7 +29,7 @@ export function StatusControl({ model, id, publishStatus, reviewStatus, compact 
           <option value="PENDING">Pending review</option>
           <option value="IN_REVIEW">In review</option>
           <option value="CHANGES_REQUESTED">Changes requested</option>
-          <option value="VERIFIED">Verified</option>
+          <option value="VERIFIED">Checked</option>
         </select>
       )}
       {err && <span className="text-xs text-rose-500">{err}</span>}

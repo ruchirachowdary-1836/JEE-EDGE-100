@@ -16,6 +16,9 @@ import { hours } from "@/components/focus/format";
 import { SUBJECT_META, startOfIstDay, daysBetween, fmtDate, istDay, cn } from "@/lib/utils";
 import { AchievementToast } from "./AchievementToast";
 import { TaskList } from "./TaskList";
+import { Announcements } from "./Announcements";
+import { masteryFor, nextTopics, recoveryList } from "@/lib/learn";
+import { missionsFor } from "@/lib/challenges";
 
 export const metadata = { title: "Dashboard" };
 
@@ -35,7 +38,7 @@ export default async function Dashboard() {
   const user = await requireUser();
   const uid = user.id, now = new Date(), todayStart = startOfIstDay();
   const { timer } = await settle(await loadTimer(uid));
-  const [subjects, exam, todayAttempts, totals, mocks, marks, dueCards, dueMistakes, events, plan, activity, week, focus, subjectRows, about] = await Promise.all([
+  const [subjects, exam, todayAttempts, totals, mocks, marks, dueCards, dueMistakes, events, plan, activity, week, focus, subjectRows, about, news, topics, missions] = await Promise.all([
     syllabusWithStats(uid),
     examDateFor(uid),
     db.attempt.count({ where: { userId: uid, createdAt: { gte: todayStart } } }),
@@ -51,7 +54,11 @@ export default async function Dashboard() {
     focusView(timer),
     db.subject.findMany({ select: { id: true, slug: true } }),
     db.user.findUnique({ where: { id: uid }, select: { className: true, school: true } }),
+    db.announcement.findMany({ where: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, orderBy: { createdAt: "desc" }, take: 3, select: { id: true, title: true, body: true } }),
+    masteryFor(uid),
+    missionsFor(uid),
   ]);
+  const fix = recoveryList(topics)[0], next = fix ?? nextTopics(topics, 1)[0];
   const lastBySubject = Object.fromEntries(await Promise.all(subjectRows.map(async (s) => [s.slug, (await db.attempt.findFirst({ where: { userId: uid, question: { subjectId: s.id } }, orderBy: { createdAt: "desc" }, select: { createdAt: true, question: { select: { chapter: { select: { name: true } } } } } }))] as const)));
 
   const answered = totals.reduce((a, t) => a + t._count, 0), correct = totals.find((t) => t.isCorrect)?._count ?? 0;
@@ -92,6 +99,8 @@ export default async function Dashboard() {
     <div className="space-y-10">
       <AchievementToast items={awards.filter((a) => a.isNew)} />
 
+      <Announcements items={news} />
+
       <div className="card bg-hero card-pad flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h1 className="h1">Welcome back, {user.name.split(" ")[0]}</h1>
@@ -129,11 +138,18 @@ export default async function Dashboard() {
           </Card>
         <Card>
           <div className="mb-3 flex items-center justify-between"><h2 className="h2">Daily Tasks</h2><Link href="/plan" className="link shrink-0 whitespace-nowrap text-sm">Plan</Link></div>
-          {!plan ? <div className="flex flex-col items-center gap-4 py-12 text-center"><p className="muted text-sm">A plan gives you a short list of tasks for each day.</p><Link href="/plan" className="btn-primary"><CalendarClock size={16} /> Make my 60-day plan</Link></div>
+          {!plan ? <div className="flex flex-col items-center gap-4 py-12 text-center"><p className="muted text-sm">A plan gives you a short list of tasks for each day.</p><Link href="/plan" className="btn-primary"><CalendarClock size={16} /> Make my study plan</Link></div>
             : todayTasks.length ? <TaskList tasks={todayTasks.map((t) => ({ id: t.id, title: t.title, minutes: t.minutes, done: !!t.completedAt }))} />
             : <p className="muted text-sm">Nothing is scheduled for today.</p>}
         </Card>
           <FocusWidget initial={focus} />
+        </div>
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {next && <Card><h3 className="h2 mb-1">Best next step</h3><p className="font-semibold">{next.name}</p><p className="muted mb-4 text-sm">{fix ? "You have missed questions here lately. A short set will help you fix it." : next.mastery.tries ? "You have started this one. Take it further." : "New to you, and you are ready for it."}</p><Link href={`/path/${next.slug}`} className="btn-primary">Practise it</Link></Card>}
+          <Card className={next ? "lg:col-span-2" : "lg:col-span-3"}>
+            <div className="mb-3 flex items-center justify-between"><h3 className="h2">Today&apos;s missions</h3><Link href="/challenges" className="link shrink-0 whitespace-nowrap text-sm">All challenges</Link></div>
+            <ul className="grid gap-3 sm:grid-cols-2">{missions.map((m) => <li key={m.key}><Link href={m.href} className="block rounded-xl border border-[var(--border)] p-3 text-sm transition hover:border-electric-500"><span className="mb-2 flex justify-between gap-2"><span className="flex items-center gap-2 font-semibold">{m.done && <CheckCircle2 size={15} className="text-emerald-500" />}{m.title}</span><span className="muted">{m.value} / {m.goal}</span></span><ProgressBar value={Math.round((m.value / m.goal) * 100)} /></Link></li>)}</ul>
+          </Card>
         </div>
       </section>
 

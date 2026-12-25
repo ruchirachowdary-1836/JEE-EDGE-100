@@ -32,3 +32,6 @@ services:
         sync: false
       - key: SEED_STUDENT_PASSWORD
         sync: false
+      # optional: switches on the AI doubt solver, quiz writer and photo questions
+      - key: ANTHROPIC_API_KEY
+        sync: false

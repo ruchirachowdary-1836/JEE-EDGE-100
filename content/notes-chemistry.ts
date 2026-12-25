@@ -34,7 +34,7 @@ $$\\frac{1}{\\lambda} = R_H Z^2\\left(\\frac{1}{n_1^2} - \\frac{1}{n_2^2}\\right
 - **Excitation energy:** energy needed to raise the electron from the ground state to a higher state.
 - **Wave number ($\\bar\\nu$):** $1/\\lambda$, the number of wavelengths per unit length.` },
       { key: "principles", title: "Important principles", body: `1. **Quantisation of angular momentum** produces quantisation of radius, speed and energy.
-2. **Energy levels crowd together** as $n$ increases (gaps scale as $1/n^2$), which is why lines in each series converge toward a series limit.
+2. **Energy levels crowd together** as $n$ increases (energy varies as $-1/n^2$), which is why lines in each series converge toward a series limit.
 3. **Total energy relations:** $KE = -E$, $PE = 2E$ (because $PE = -2\\,KE$ for an inverse-square attraction).
 4. **Spectral series** are named by the lower level $n_1$: Lyman (1, ultraviolet), Balmer (2, visible), Paschen (3), Brackett (4), Pfund (5) — the last three in the infrared.` },
       { key: "derivations", title: "Derivations", body: `**Radius.** Coulomb attraction supplies the centripetal force:

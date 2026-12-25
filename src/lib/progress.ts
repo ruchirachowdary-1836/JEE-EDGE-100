@@ -74,12 +74,12 @@ export async function topicStats(userId: string, topicIds?: string[]): Promise<M
   const settings = await getSettings();
   const [attempts, progress, questions] = await Promise.all([
     db.attempt.findMany({
-      where: { userId, context: { in: ["GYM", "PYQ", "REVISION"] }, ...(topicIds ? { question: { topicId: { in: topicIds } } } : {}) },
+      where: { userId, context: { in: ["GYM", "PYQ", "REVISION", "CHALLENGE"] }, ...(topicIds ? { question: { topicId: { in: topicIds } } } : {}) },
       select: { questionId: true, isCorrect: true, timeTakenSec: true, question: { select: { topicId: true, level: true } } },
     }),
     db.topicProgress.findMany({ where: { userId, ...(topicIds ? { topicId: { in: topicIds } } : {}) } }),
     db.question.findMany({
-      where: { publishStatus: "PUBLISHED", source: "PRACTICE", level: { not: null }, ...(topicIds ? { topicId: { in: topicIds } } : { topicId: { not: null } }) },
+      where: { publishStatus: "PUBLISHED", reserved: false, source: "PRACTICE", level: { not: null }, ...(topicIds ? { topicId: { in: topicIds } } : { topicId: { not: null } }) },
       select: { id: true, topicId: true, level: true },
     }),
   ]);

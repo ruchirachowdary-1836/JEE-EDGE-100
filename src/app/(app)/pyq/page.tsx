@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { QUESTION_PUBLIC_SELECT } from "@/lib/questions";
 import { Empty, PageHeader } from "@/components/ui";
 import { PyqList } from "./PyqList";
+import { ChapterTrend } from "./ChapterTrend";
 import { PyqFilters } from "./PyqFilters";
 import { PaperLibrary } from "./PaperLibrary";
 import { PYQ_PAPERS } from "@/lib/pyqPapers";
@@ -55,6 +56,8 @@ export default async function PyqPage({ searchParams }: { searchParams: Record<s
         actions={totalAll > 0 ? <Link href={`/exams?pyq=1${year ? `&year=${year}` : ""}${subject ? `&subject=${subject}` : ""}${chapter ? `&chapter=${chapter}` : ""}`} className="btn-primary">Start a timed PYQ test</Link> : undefined} />
 
       <PaperLibrary year={Number(year) || years[0]} years={years} />
+
+      <ChapterTrend />
 
       {totalAll === 0 ? (
         <Empty title="Question-by-question practice" action={user.role === "ADMIN" ? <Link href="/admin/questions/import" className="btn-primary">Import PYQs</Link> : undefined}>

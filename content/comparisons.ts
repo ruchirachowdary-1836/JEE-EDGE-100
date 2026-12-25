@@ -20,7 +20,7 @@ export const COMPARISONS: ComparisonSeed[] = [
       { aspect: "Depends on", left: "Only start and end positions", right: "The motion at that instant" },
       { aspect: "Uniform acceleration (1D)", left: "$(u + v)/2$", right: "$u + at$" },
     ],
-    summary: "Average velocity is a property of an interval; instantaneous velocity is a property of an instant. They coincide only for uniform velocity.",
+    summary: "Average velocity is a property of an interval; instantaneous velocity is a property of an instant. They are equal at every instant only when the velocity is uniform.",
   },
   {
     slug: "work-vs-energy", title: "Work versus energy", chapter: "work-energy-power", leftTitle: "Work", rightTitle: "Energy",

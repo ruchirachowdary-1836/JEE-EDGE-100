@@ -12,7 +12,7 @@ export default function ChemistryPage() {
       <ChemLab
         initialTab="table"
         staticMode
-        reactions={NAMED_REACTIONS.map((r) => ({ ...r, chapter: chapterBySlug(r.chapter)?.name ?? "", reviewStatus: "PENDING" }))}
+        reactions={NAMED_REACTIONS.map((r) => ({ ...r, chapter: chapterBySlug(r.chapter)?.name ?? "", reviewStatus: "VERIFIED" }))}
         exceptions={INORGANIC_EXCEPTIONS.map((e, i) => ({ id: String(i), title: e.title, statement: e.statement, reason: e.reason, chapter: chapterBySlug(e.chapter)?.name ?? "", chapterSlug: e.chapter }))}
         physTopics={phys.map((t) => ({ slug: t.slug, name: t.name, chapter: t.chapterName, count: QUESTIONS.filter((q) => q.topic === t.slug).length }))}
         bookmarked={[]}

@@ -225,7 +225,7 @@ In an accelerating (non-inertial) frame with acceleration $\vec a_0$, add a pseu
     diagrams: r`FBD checklist: weight $mg$ down; normal reaction perpendicular to each contact surface; tension along each string away from the body; friction along the surface; applied forces.`,
     graphs: r`Force–time graph: area = impulse = change in momentum.`,
     specialCases: r`- Rope with mass: tension varies along its length.
-- Two blocks pushed together by force $F$ on a smooth floor: contact force on the rear block's partner $= \frac{m_2}{m_1 + m_2}F$.`,
+- Two blocks pushed together by force $F$ on a smooth floor: if $F$ acts on $m_1$, the contact force between them is $\frac{m_2}{m_1 + m_2}F$.`,
     exceptions: r`$F = ma$ (rather than $F = dp/dt$) fails for variable-mass systems like rockets.`,
     assumptions: r`Inertial frame (or pseudo-forces added), ideal strings and pulleys unless stated.`,
     applications: r`Lifts, vehicles, cranes, rocket propulsion.`,

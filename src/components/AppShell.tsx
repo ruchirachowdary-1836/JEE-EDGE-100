@@ -6,39 +6,54 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import {
   LayoutDashboard, House, ChevronDown, type LucideIcon, CalendarRange, BarChart3, BookOpen, Clapperboard, Sigma, FlaskConical, Dumbbell,
-  Archive, Users, ClipboardList, Timer, NotebookPen, Repeat, Settings, ShieldCheck, LogOut, Menu, X, Sun, Moon, Target, Trophy, Hourglass, Layers, FolderOpen, FileQuestion, SlidersHorizontal, UserCog, Mail, Library, GraduationCap,
+  Archive, Users, ClipboardList, Timer, NotebookPen, Repeat, Settings, ShieldCheck, LogOut, Menu, X, Sun, Moon, Target, Trophy, Hourglass, Layers, FolderOpen, FileQuestion, SlidersHorizontal, UserCog, Mail, Library, GraduationCap, Atom, Shapes, Sparkles, Search, Swords, Medal, Route, WandSparkles, MessagesSquare, Flag, Megaphone, ScrollText, Camera, HeartPulse, ListChecks, Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Wallpaper } from "@/components/Wallpaper";
 import { Fold } from "@/components/motion";
+import { clearPacks } from "@/lib/offline";
 
 type Item = { href: string; label: string; icon: LucideIcon; about?: string };
 type Section = { group: string; icon: LucideIcon; items: Item[]; also?: string[] };
 
-/** The student menu: Home plus four sections. "also" lists pages that belong to a section but are not in the menu. */
+/** The student menu: Home plus five sections. "also" lists pages that belong to a section but are not in the menu. */
 const HOME: Item = { href: "/dashboard", label: "Home", icon: House };
 const NAV: Section[] = [
-  { group: "Learn", icon: BookOpen, also: ["/chapter", "/topic"], items: [
-    { href: "/syllabus", label: "Syllabus & Notes", icon: BookOpen, about: "Every chapter, with notes" },
+  { group: "Learn", icon: BookOpen, also: ["/chapter", "/topic", "/labs/chemistry"], items: [
+    { href: "/syllabus", label: "Master Notes", icon: BookOpen, about: "The whole syllabus, chapter by chapter" },
     { href: "/studio", label: "Concept Studio", icon: Clapperboard, about: "Interactive lessons" },
     { href: "/formulas", label: "Formula Lab", icon: Sigma, about: "Formulas by chapter" },
-    { href: "/chemistry", label: "Chemistry Lab", icon: FlaskConical, about: "Reactions and facts to know" },
+    { href: "/labs/physics", label: "Physics Lab", icon: Atom, about: "Experiments you can change" },
+    { href: "/chemistry", label: "Chemistry Lab", icon: FlaskConical, about: "Periodic table, reactions, experiments" },
+    { href: "/labs/mathematics", label: "Mathematics Lab", icon: Shapes, about: "Draw graphs, explore geometry" },
+    { href: "/doubts", label: "Doubt Solver", icon: Sparkles, about: "Ask about a question" },
     { href: "/materials", label: "Study Materials", icon: FolderOpen, about: "Files to read or download" },
+    { href: "/downloads", label: "Offline Study", icon: Download, about: "Save chapters on this device" },
   ]},
   { group: "Practise", icon: Dumbbell, also: ["/q"], items: [
     { href: "/gym", label: "Question Gym", icon: Dumbbell, about: "Questions by topic, in five levels" },
+    { href: "/bank", label: "Question Search", icon: Search, about: "Find a question or a note" },
     { href: "/pyq", label: "PYQ Library", icon: Archive, about: "Past JEE Main papers" },
+    { href: "/quiz", label: "Quiz Generator", icon: ListChecks, about: "A quick quiz on what you choose" },
+    { href: "/arena", label: "Formula Arena", icon: Swords, about: "Race the clock on formulas" },
+  ]},
+  { group: "Test", icon: Timer, items: [
     { href: "/exams", label: "Exam Simulator", icon: Timer, about: "Timed mock tests" },
+    { href: "/rankings", label: "Rankings", icon: Medal, about: "How you did among students here" },
+    { href: "/analytics", label: "Rank Analytics", icon: BarChart3, about: "Marks lost, speed, weak chapters" },
+  ]},
+  { group: "Improve", icon: Repeat, items: [
+    { href: "/path", label: "Learning Path", icon: Route, about: "What to study next, and why" },
     { href: "/mistakes", label: "Mistake Notebook", icon: NotebookPen, about: "Questions to try again" },
-  ]},
-  { group: "Revise", icon: Repeat, items: [
-    { href: "/flashcards", label: "Flashcards", icon: Layers, about: "Decks by chapter" },
     { href: "/revision", label: "Revision Centre", icon: Repeat, about: "What is due today" },
+    { href: "/flashcards", label: "Flashcards", icon: Layers, about: "Decks by chapter" },
+    { href: "/smart-notes", label: "Smart Notes", icon: WandSparkles, about: "Turn your notes into revision sheets" },
   ]},
-  { group: "Plan", icon: CalendarRange, items: [
-    { href: "/plan", label: "60-Day Plan", icon: CalendarRange, about: "Your daily tasks" },
-    { href: "/focus", label: "Focus Timer", icon: Hourglass, about: "Study in timed sessions" },
-    { href: "/analytics", label: "Analytics", icon: BarChart3, about: "Scores and weak chapters" },
+  { group: "Focus", icon: CalendarRange, items: [
+    { href: "/plan", label: "Study Planner", icon: CalendarRange, about: "Your daily tasks" },
+    { href: "/focus", label: "Focus Room", icon: Hourglass, about: "Study in timed sessions" },
+    { href: "/challenges", label: "Challenges", icon: Target, about: "Daily and weekly sets, badges" },
+    { href: "/community", label: "Community", icon: MessagesSquare, about: "Ask, answer and study in groups" },
     { href: "/strategy", label: "Exam Playbook", icon: Trophy, about: "How to take the paper" },
   ]},
 ];
@@ -51,7 +66,12 @@ const ADMIN_NAV: { group: string; items: Item[] }[] = [
     { href: "/admin/students", label: "Students", icon: Users },
     { href: "/admin/results", label: "Exam marks", icon: ClipboardList },
     { href: "/admin/accounts", label: "Accounts & roles", icon: UserCog },
+    { href: "/admin/proctoring", label: "Exam sessions", icon: Camera },
     { href: "/admin/messages", label: "Messages", icon: Mail },
+    { href: "/admin/moderation", label: "Moderation", icon: Flag },
+    { href: "/admin/announcements", label: "Announcements", icon: Megaphone },
+    { href: "/admin/usage", label: "Platform use", icon: HeartPulse },
+    { href: "/admin/audit", label: "Activity log", icon: ScrollText },
   ]},
   { group: "Content", items: [
     { href: "/admin/content", label: "Review queue", icon: Library },
@@ -60,6 +80,7 @@ const ADMIN_NAV: { group: string; items: Item[] }[] = [
     { href: "/admin/flashcards", label: "Flashcards", icon: Layers },
     { href: "/admin/formulas", label: "Formulas", icon: Sigma },
     { href: "/admin/questions", label: "Questions & PYQs", icon: FileQuestion },
+    { href: "/admin/questions/quality", label: "Quality checks", icon: ShieldCheck },
     { href: "/admin/animations", label: "Interactive lessons", icon: Clapperboard },
     { href: "/admin/mocks", label: "Mock exams", icon: Timer },
     { href: "/admin/settings", label: "Exam configuration", icon: SlidersHorizontal },
@@ -124,7 +145,7 @@ function AdminLinks({ path, onNavigate }: { path: string; onNavigate?: () => voi
   );
 }
 
-/** Home and four sections; one section is open at a time, starting with the one you are in. */
+/** Home and five sections; one section is open at a time, starting with the one you are in. */
 function StudentLinks({ path, isAdmin, id, onNavigate }: { path: string; isAdmin: boolean; id: string; onNavigate?: () => void }) {
   const here = sectionOf(path);
   const [open, setOpen] = useState<string | undefined>(here ?? "Learn");
@@ -151,7 +172,7 @@ function StudentLinks({ path, isAdmin, id, onNavigate }: { path: string; isAdmin
   );
 }
 
-/** Phones: five buttons along the bottom. A section button opens a short list of its pages. */
+/** Phones: six buttons along the bottom. A section button opens a short list of its pages. */
 function BottomBar({ path }: { path: string }) {
   const here = sectionOf(path);
   const [sheet, setSheet] = useState<string>();
@@ -163,10 +184,10 @@ function BottomBar({ path }: { path: string }) {
     return () => document.removeEventListener("keydown", esc);
   }, [sheet]);
   const section = NAV.find((s) => s.group === sheet);
-  const cell = "relative flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold transition-transform active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-400";
+  const cell = "relative flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-transform active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-400";
   const face = (on: boolean, Icon: LucideIcon, label: string) => (
     <>
-      <span className="relative grid h-7 w-14 place-items-center">{on && <motion.span layoutId="tab-active" className="absolute inset-0 rounded-full bg-electric-500/20" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}<Icon size={19} className="relative" /></span>
+      <span className="relative grid h-7 w-12 place-items-center">{on && <motion.span layoutId="tab-active" className="absolute inset-0 rounded-full bg-electric-500/20" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}<Icon size={19} className="relative" /></span>
       {label}
     </>
   );
@@ -215,6 +236,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
     const ok = await fetch("/api/auth/logout", { method: "POST" }).then((r) => r.ok, () => false);
     setLogoutFailed(!ok);
     if (!ok) return;
+    await clearPacks().catch(() => {}); // the next person on this device should not see them
     router.push(isAdmin ? "/admin/login" : "/login");
     router.refresh();
   };

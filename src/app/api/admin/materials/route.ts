@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { apiUser, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { MAX_FILE_BYTES, sniff } from "@/lib/materials";
 
 const fields = z.object({
@@ -31,15 +32,16 @@ export const POST = handler(async (req) => {
 });
 
 export const PATCH = handler(async (req) => {
-  await apiUser("ADMIN");
+  const admin = await apiUser("ADMIN");
   const { id, publishStatus } = await body(req, z.object({ id: z.string().min(1), publishStatus: z.enum(["DRAFT", "PUBLISHED"]) }));
   const { count } = await db.studyMaterial.updateMany({ where: { id }, data: { publishStatus } });
   if (!count) throw new HttpError(404, "Material not found.");
+  await audit(admin, publishStatus === "PUBLISHED" ? "content.publish" : "content.unpublish", `material:${id}`);
   return { ok: true };
 });
 
 export const DELETE = handler(async (req) => {
-  await apiUser("ADMIN");
+  const admin = await apiUser("ADMIN");
   const { count } = await db.studyMaterial.deleteMany({ where: { id: new URL(req.url).searchParams.get("id") ?? "" } });
   if (!count) throw new HttpError(404, "Material not found.");
   return { ok: true };

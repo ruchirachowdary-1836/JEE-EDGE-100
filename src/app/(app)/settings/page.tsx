@@ -13,7 +13,7 @@ export default async function SettingsPage() {
   const iso = new Date(date.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Settings" subtitle="Your exam date drives the countdown and the 60-day plan." />
+      <PageHeader title="Settings" subtitle="Your exam date drives the countdown and your study plan." />
       <SettingsForms
         name={user.name}
         email={user.email}
@@ -22,6 +22,9 @@ export default async function SettingsPage() {
         presets={settings.examDates}
         dailyHours={profile?.dailyHours ?? 6}
         dailyQuestionTarget={profile?.dailyQuestionTarget ?? 60}
+        reviewDays={profile?.reviewDays ?? []}
+        defaultDays={settings.srs.mistakeReviewDays}
+        onBoards={profile?.onBoards ?? true}
       />
     </div>
   );

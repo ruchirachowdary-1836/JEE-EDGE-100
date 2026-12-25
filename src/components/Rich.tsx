@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 function tex(src: string, display: boolean) {
   try {
-    return katex.renderToString(src, { displayMode: display, throwOnError: false, strict: "ignore", output: "html" });
+    return katex.renderToString(src, { displayMode: display, throwOnError: false, strict: "ignore", output: "html", maxSize: 30 });
   } catch {
     return src;
   }

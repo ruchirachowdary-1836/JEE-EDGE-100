@@ -9,9 +9,9 @@ import { normalizePhone } from "@/lib/phone";
 type Details = { phone: string; className: string; school: string; city: string; state: string };
 const CLASSES = ["Class 11", "Class 12", "Class 12 passed (repeater)", "Other"];
 
-export function SettingsForms(p: { name: string; email: string; details: Details; examDate: string; presets: { label: string; date: string }[]; dailyHours: number; dailyQuestionTarget: number }) {
+export function SettingsForms(p: { name: string; email: string; details: Details; examDate: string; presets: { label: string; date: string }[]; dailyHours: number; dailyQuestionTarget: number; reviewDays: number[]; defaultDays: number[]; onBoards: boolean }) {
   const router = useRouter();
-  const [f, setF] = useState({ name: p.name, ...p.details, examDate: p.examDate, dailyHours: p.dailyHours, dailyQuestionTarget: p.dailyQuestionTarget });
+  const [f, setF] = useState({ name: p.name, ...p.details, examDate: p.examDate, dailyHours: p.dailyHours, dailyQuestionTarget: p.dailyQuestionTarget, reviewDays: p.reviewDays.join(", "), onBoards: p.onBoards });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [pw, setPw] = useState({ current: "", next: "" });
@@ -24,8 +24,10 @@ export function SettingsForms(p: { name: string; email: string; details: Details
     if ((f.phone.trim() || p.details.phone) && !normalizePhone(f.phone)) return setMsg("Enter a valid phone number, for example 98765 43210.");
     if (!f.examDate) return setMsg("Choose your exam date.");
     if (f.dailyHours < 1 || f.dailyHours > 14) return setMsg("Daily hours must be between 1 and 14.");
+    const reviewDays = f.reviewDays.split(/[\s,]+/).filter(Boolean).map(Number);
+    if (reviewDays.some((d) => !Number.isInteger(d) || d < 1 || d > 90)) return setMsg("Review gaps are whole numbers of days, for example 1, 3, 7, 15.");
     setBusy(true);
-    try { await api("/api/profile", { method: "PATCH", body: { ...f, phone: f.phone.trim() } }); setMsg("Saved."); router.refresh(); }
+    try { await api("/api/profile", { method: "PATCH", body: { ...f, reviewDays, phone: f.phone.trim() } }); setMsg("Saved."); router.refresh(); }
     catch (err) { setMsg((err as Error).message); } finally { setBusy(false); }
   };
   const changePw = async (e: React.FormEvent) => {
@@ -74,6 +76,12 @@ export function SettingsForms(p: { name: string; email: string; details: Details
           <div><label className="label">Study hours per day</label><input type="number" min={1} max={14} step={0.5} className="input" value={f.dailyHours} onChange={(e) => setF({ ...f, dailyHours: Number(e.target.value) })} /></div>
           <div><label className="label">Daily question target</label><input type="number" min={5} max={400} className="input" value={f.dailyQuestionTarget} onChange={(e) => setF({ ...f, dailyQuestionTarget: Number(e.target.value) })} /></div>
         </div>
+        <div>
+          <label className="label" htmlFor="review-days">Review gaps, in days</label>
+          <input id="review-days" className="input" value={f.reviewDays} onChange={(e) => setF({ ...f, reviewDays: e.target.value })} placeholder={p.defaultDays.join(", ")} />
+          <p className="muted mt-1 text-xs">When a mistake or a revised topic comes back. Leave it empty to use {p.defaultDays.join(", ")}.</p>
+        </div>
+        <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 accent-electric-500" checked={f.onBoards} onChange={(e) => setF({ ...f, onBoards: e.target.checked })} /><span><strong>Show my name on rankings</strong><span className="muted block">Other students see your first name and one initial. Turn this off to appear as “A student”.</span></span></label>
         <div className="flex items-center gap-3"><button className="btn-primary" disabled={busy}>{busy && <Loader2 size={16} className="animate-spin" />} Save</button>{msg && <span className="text-sm">{msg}</span>}</div>
       </form>
       <form onSubmit={changePw} className="card card-pad space-y-4" noValidate>

@@ -25,7 +25,7 @@ export default function Lesson({ params }: { params: { key: string } }) {
   return (
     <div>
       <PageHeader eyebrow="Concept Studio" title={a.title}
-        subtitle={<span className="flex flex-wrap items-center gap-2"><SubjectChip slug={a.subject} />{ch && <Link className="link" href={`/chapter/${ch.slug}`}>{ch.name}</Link>}<ReviewBadge status="PENDING" /></span>}
+        subtitle={<span className="flex flex-wrap items-center gap-2"><SubjectChip slug={a.subject} />{ch && <Link className="link" href={`/chapter/${ch.slug}`}>{ch.name}</Link>}<ReviewBadge status="VERIFIED" /></span>}
         actions={<>{a.topic && <Link href={`/topic/${a.topic}`} className="btn-ghost">Read the notes</Link>}<Link href="/studio" className="btn-ghost">All lessons</Link></>} />
       <div className="grid gap-6 xl:grid-cols-5">
         <div className="min-w-0 space-y-4 xl:col-span-3">

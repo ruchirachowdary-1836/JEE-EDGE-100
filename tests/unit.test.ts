@@ -12,6 +12,18 @@ import { noteCards } from "../src/lib/note-cards";
 import { splitSteps } from "../src/lib/steps";
 import { sniff } from "../src/lib/materials";
 import { safeNext } from "../src/lib/utils";
+import { zipSync, strToU8 } from "fflate";
+import { gauge, nextLevel, type Try } from "../src/lib/mastery";
+import { blockers, duplicates, mathProblem } from "../src/lib/question-checks";
+import { parseCsv, parseXlsx, rowsToQuestions } from "../src/lib/sheet";
+import { postProblem } from "../src/lib/community-rules";
+import { rankList } from "../src/lib/scoring";
+import { isNewWarning } from "../src/lib/proctor";
+import { arenaScore } from "../src/lib/arena";
+import { estimate, marksLost } from "../src/lib/insights";
+import { area, parseFunction, roots, slope } from "../src/lib/expression";
+import { cards as docCards, quiz as docQuiz } from "../src/lib/smart-notes";
+import { pickSeeded } from "../src/lib/pick";
 
 const scheme = { correct: 4, incorrectMcq: -1, incorrectNumerical: -1, unattempted: 0 };
 const mcq = { type: "MCQ" as const, numericalAnswer: null, numericalTolerance: 0, options: [{ id: "a", isCorrect: false }, { id: "b", isCorrect: true }] };
@@ -170,11 +182,11 @@ test("JEE Advanced multiple-correct marking follows the published partial rule",
   assert.equal(multipleMarks(["A", "B", "C"], four).marks, 3);
   assert.equal(multipleMarks(["A", "B"], ["A", "B", "C"]).marks, 2);
   assert.equal(multipleMarks(["A"], ["A", "B"]).marks, 1);
-  assert.equal(multipleMarks(["A", "D"], ["A", "B"]).marks, -2);
+  assert.equal(multipleMarks(["A", "D"], ["A", "B"]).marks, -1);
   assert.equal(multipleMarks([], ["A"]).marks, 0);
   assert.equal(multipleMarks(["B"], ["B"]).fullyCorrect, true);
   assert.equal(multipleMarks(["A", "A"], ["A", "B"]).marks, 1, "duplicate ticks count once");
-  assert.equal(matchMarks("x", "x").marks, 3);
+  assert.equal(matchMarks("x", "x").marks, 4);
   assert.equal(matchMarks("y", "x").marks, -1);
   assert.equal(matchMarks(null, "x").marks, 0);
 });
@@ -208,7 +220,7 @@ test("focus timer: short breaks, a long one after four sessions, skipping does n
 test("XP levels start at 0, 100, 300 and 600", () => {
   assert.deepEqual([0, 99, 100, 299, 300, 600].map((x) => levelFor(x).level), [1, 1, 2, 2, 3, 4]);
   assert.equal(levelFor(200).pct, 50);
-  assert.equal(xpTotal({ solved: 2, triedOnly: 1, notesDone: 1, revisions: 1, mastered: 1, focusMinutes: 25, mocks: 1 }), 20 + 2 + 20 + 10 + 5 + 25 + 50);
+  assert.equal(xpTotal({ solved: 2, triedOnly: 1, notesDone: 1, revisions: 1, mastered: 1, focusMinutes: 25, challenges: 0, mocks: 1 }), 20 + 2 + 20 + 10 + 5 + 25 + 50);
 });
 test("note cards: definitions, labelled formulas and misconceptions; ids survive edits elsewhere", () => {
   const sections = [
@@ -230,4 +242,92 @@ test("uploads are recognised by content; return addresses stay on this site", ()
   assert.equal(sniff(Buffer.from("<script>")), null);
   assert.equal(safeNext("/topic/x?y=1"), "/topic/x?y=1");
   for (const bad of ["//evil.example", "/\\evil.example", "https://evil.example", "javascript:alert(1)", "", null]) assert.equal(safeNext(bad), null);
+});
+
+const tries = (n: number, ok: (i: number) => boolean, level: (i: number) => number, id = (i: number) => `q${i}`): Try[] => Array.from({ length: n }, (_, i) => ({ questionId: id(i), ok: ok(i), sec: 60, target: 60, level: level(i) }));
+test("mastery levels come from answers, not from reading or repeating one question", () => {
+  const none = { notesDone: false, revised: 0 };
+  assert.equal(gauge([], none).level, "NOT_STARTED");
+  assert.equal(gauge([], { notesDone: true, revised: 9 }).level, "LEARNING", "reading alone never goes past Learning");
+  assert.equal(gauge(tries(50, () => true, () => 5, () => "same"), { notesDone: true, revised: 5 }).level, "LEARNING", "one question fifty times is one question");
+  assert.equal(gauge(tries(12, () => true, (i) => (i < 4 ? 5 : 2)), { notesDone: true, revised: 1 }).level, "MASTERED");
+  assert.equal(gauge(tries(12, () => true, (i) => (i < 4 ? 5 : 2)), none).level, "ADVANCED", "mastered also needs a later revision");
+  assert.equal(gauge(tries(12, () => true, () => 2), { notesDone: true, revised: 3 }).level, "PROFICIENT", "easy questions alone are not Advanced");
+  assert.equal(gauge(tries(12, () => false, () => 2), none).level, "LEARNING");
+});
+test("adaptive level: up after two right, down after a wrong one, always 1 to 5", () => {
+  assert.equal(nextLevel([], 0), 1); assert.equal(nextLevel([], 80), 4);
+  assert.equal(nextLevel([{ ok: true, level: 3 }, { ok: true, level: 3 }], 50), 4);
+  assert.equal(nextLevel([{ ok: true, level: 3 }], 50), 3);
+  assert.equal(nextLevel([{ ok: false, level: 3 }], 90), 2);
+  assert.equal(nextLevel([{ ok: false, level: 1 }], 0), 1);
+  assert.equal(nextLevel([{ ok: true, level: 5 }, { ok: true, level: 5 }], 99), 5);
+});
+test("question checks: broken keys, options and maths are blocked; copies are found, practice variants are not", () => {
+  const q = { type: "MCQ", source: "PRACTICE", statement: "Find $x$.", solution: "It is $2$.", numericalAnswer: null, matchLists: null, level: 1, pyqYear: null, sourceAttribution: null, options: [{ text: "1", isCorrect: false, explanation: "" }, { text: "2", isCorrect: true, explanation: "" }] };
+  assert.deepEqual(blockers(q), []);
+  assert.equal(blockers({ ...q, options: q.options.map((o) => ({ ...o, isCorrect: true })) }).length, 1);
+  assert.equal(blockers({ ...q, options: [q.options[1], { ...q.options[1], isCorrect: false }] }).length, 1);
+  assert.equal(blockers({ ...q, type: "NUMERICAL", options: [] }).length, 1);
+  assert.equal(blockers({ ...q, source: "PYQ" }).length, 1, "a past question needs its year and source");
+  assert.ok(mathProblem("cost $5")); assert.ok(mathProblem("$\\frac{1}$")); assert.equal(mathProblem("$\\frac{1}{2}$ and \\$5"), null);
+  const s = (id: string, statement: string) => ({ id, statement, options: [] });
+  const one = "A block of mass 2 kg slides down a rough incline from rest. Find its final speed.";
+  assert.equal(duplicates([s("a", one), s("b", one.toUpperCase())])[0].kind, "Same");
+  assert.equal(duplicates([s("a", one), s("b", one.replace("2 kg", "7 kg"))]).length, 0);
+});
+test("import: CSV quoting, real .xlsx bytes, answers and missing columns", () => {
+  assert.deepEqual(parseCsv('\ufeffa,b\r\n"x, ""y""\nz",2\n\n'), [["a", "b"], ['x, "y"\nz', "2"]]);
+  assert.throws(() => parseCsv('a,"b'));
+  const cell = (ref: string, v: string) => `<c r="${ref}" t="inlineStr"><is><t>${v}</t></is></c>`;
+  const xlsx = zipSync({ "xl/sharedStrings.xml": strToU8("<sst><si><t>type</t></si></sst>"), "xl/worksheets/sheet1.xml": strToU8(`<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c>${cell("C1", "a &lt; b")}</row><row r="2"><c r="B2"><v>7</v></c></row></sheetData></worksheet>`) });
+  assert.deepEqual(parseXlsx(xlsx), [["type", "", "a < b"], ["", "7"]]);
+  assert.throws(() => parseXlsx(strToU8("not a zip")));
+  assert.throws(() => rowsToQuestions([["type"], ["MCQ"]]), /Missing/);
+  const [q] = rowsToQuestions([["type", "chapterSlug", "difficulty", "statement", "solution", "optionA", "optionB", "correct"], ["mcq", "optics", "easy", "S", "T", "1", "2", "b"]]);
+  assert.equal(q.type, "MCQ"); assert.deepEqual(q.options.map((o) => o.isCorrect), [false, true]);
+});
+test("community: contact details, links and abuse are refused; physics numbers are not", () => {
+  for (const bad of ["mail me a.b@gmail.com", "call 98765 43210", "+91-9876543210", "see www.site.com", "join my telegram", "https://x.y"]) assert.ok(postProblem(bad), bad);
+  for (const ok of ["Take $c = 299792458$ m/s", "The mass is 6.02 and e.g. the charge is 1.6", "Why is $9876543210$ here?", "Use v = u + at for t = 10 s"]) assert.equal(postProblem(ok), null, ok);
+});
+test("ranking: ties share a rank and the percentile counts participants only", () => {
+  const r = rankList([{ score: 50, accuracy: 50, usedSec: 10 }, { score: 90, accuracy: 80, usedSec: 10 }, { score: 50, accuracy: 50, usedSec: 10 }]);
+  assert.deepEqual(r.map((x) => [x.score, x.rank]), [[90, 1], [50, 2], [50, 2]]);
+  assert.ok(r.every((x) => x.percentile >= 0 && x.percentile <= 100) && r[0].percentile > r[1].percentile);
+});
+test("exam warnings: one action that fires several browser events is one warning; connection loss is never one", () => {
+  const t = new Date("2026-12-26T06:00:00Z");
+  assert.equal(isNewWarning("TAB_HIDDEN", null, t), true);
+  assert.equal(isNewWarning("WINDOW_BLUR", t, new Date(t.getTime() + 500)), false);
+  assert.equal(isNewWarning("WINDOW_BLUR", t, new Date(t.getTime() + 9000)), true);
+  for (const k of ["OFFLINE", "RELOADED", "CAMERA_LOST", "NO_FACE"]) assert.equal(isNewWarning(k, null, t), false, k);
+});
+test("Formula Arena: wrong answers cost, blanks do not, speed counts only after 7 right", () => {
+  const deck = Array.from({ length: 10 }, (_, i) => ({ slug: `f${i}`, prompt: "", tex: false, options: [], answer: 0 }));
+  assert.equal(arenaScore(deck, Array(10).fill(null), 5).score, 0);
+  assert.equal(arenaScore(deck, [0, 0, 1, ...Array(7).fill(null)], 1).score, 175);
+  assert.equal(arenaScore(deck, Array(10).fill(1), 1).score, 0, "never below zero");
+  assert.equal(arenaScore(deck, Array(10).fill(0), 75).score, 1100);
+});
+test("analytics: no score estimate without enough papers; a range with it", () => {
+  assert.equal(estimate([{ score: 100, max: 300 }]), null);
+  const e = estimate(Array.from({ length: 6 }, (_, i) => ({ score: 100 + i * 10, max: 300 })));
+  assert.ok(e); assert.ok(JSON.stringify(e).length > 5);
+  assert.ok(Array.isArray(marksLost([])));
+});
+test("graph plotter: maths only, no code; slope, area and roots are right", () => {
+  const f = parseFunction("x^2 - 4");
+  assert.equal(f(3), 5); assert.ok(Math.abs(slope(f)(3) - 6) < 1e-3); assert.ok(Math.abs(area(f, 0, 3)! + 3) < 1e-3);
+  assert.deepEqual(roots(f, -5, 5).map((x) => Math.round(x)), [-2, 2]);
+  assert.ok(Math.abs(parseFunction("2sin(x)")(Math.PI / 2) - 2) < 1e-9);
+  for (const bad of ["alert(1)", "x;x", "constructor", "process.exit()", ""]) assert.throws(() => parseFunction(bad), bad || "empty");
+});
+test("smart notes without AI: cards and quiz use only lines from the text", () => {
+  const text = "- **Impulse** is force multiplied by time.\n- **Momentum** is mass multiplied by velocity.\n- **Work** is force times displacement along it.\n- Momentum is conserved only when no external force acts on the system.";
+  assert.ok(docCards(text).length >= 3); assert.ok(docQuiz(text).length > 0);
+});
+test("seeded picks are the same for everyone and never repeat a question", () => {
+  const list = Array.from({ length: 50 }, (_, i) => i);
+  const a = pickSeeded(list, 10, "day-1"); assert.deepEqual(a, pickSeeded(list, 10, "day-1")); assert.equal(new Set(a).size, 10); assert.notDeepEqual(a, pickSeeded(list, 10, "day-2"));
 });

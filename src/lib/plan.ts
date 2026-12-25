@@ -1,6 +1,7 @@
 import type { PlanTaskKind } from "@prisma/client";
 
 export type PlanChapter = { id: string; name: string; subject: string; planWeight: number };
+export const PLAN_LENGTHS = [30, 60, 90] as const;
 export type PlanTaskDraft = {
   day: number; phase: number; kind: PlanTaskKind; title: string; detail: string;
   chapterId: string | null; minutes: number; questionTarget: number | null;

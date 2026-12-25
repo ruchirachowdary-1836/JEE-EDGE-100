@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { apiUser, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { formulaSchema, noteSchema, animationSchema } from "@/lib/admin-schemas";
 import { SIM_KEYS } from "@/lib/sim-keys";
 
@@ -13,7 +14,7 @@ const schema = z.discriminatedUnion("kind", [
 
 /** Create or update notes, formulas and animated lessons. Edits reset review status to PENDING so changed content is re-verified. */
 export const PUT = handler(async (req) => {
-  await apiUser("ADMIN");
+  const admin = await apiUser("ADMIN");
   const input = await body(req, schema);
 
   if (input.kind === "note") {
@@ -23,7 +24,8 @@ export const PUT = handler(async (req) => {
     const bad = d.sections.find((s) => s.animationKey && !(SIM_KEYS as readonly string[]).includes(s.animationKey));
     if (bad) throw new HttpError(400, `Unknown animation key “${bad.animationKey}”.`);
     const sections = d.sections.map((s) => ({ key: s.key, title: s.title, body: s.body, ...(s.animationKey ? { animationKey: s.animationKey } : {}) }));
-    await db.note.upsert({ where: { topicId: topic.id }, create: { topicId: topic.id, sections, publishStatus: "DRAFT" }, update: { sections, reviewStatus: "PENDING" } });
+    const note = await db.note.upsert({ where: { topicId: topic.id }, create: { topicId: topic.id, sections, publishStatus: "DRAFT" }, update: { sections, reviewStatus: "PENDING" } });
+    await audit(admin, "content.save", `note:${note.id}`, topic.name);
     return { ok: true };
   }
 
@@ -49,6 +51,7 @@ export const PUT = handler(async (req) => {
       : await db.formula.create({ data: { ...data, publishStatus: "DRAFT" } });
     await db.formulaDerivationStep.deleteMany({ where: { formulaId: row.id } });
     await db.formulaDerivationStep.createMany({ data: d.derivation.map((s, i) => ({ formulaId: row.id, order: i, statement: s.statement, justification: s.justification })) });
+    await audit(admin, "content.save", `formula:${row.id}`, row.name);
     return { ok: true, slug: row.slug };
   }
 
@@ -59,6 +62,7 @@ export const PUT = handler(async (req) => {
   const chapter = d.chapterSlug ? await db.chapter.findUnique({ where: { slug: d.chapterSlug } }) : null;
   const topic = d.topicSlug ? await db.topic.findUnique({ where: { slug: d.topicSlug } }) : null;
   const data = { title: d.title, subjectId: subject.id, chapterId: chapter?.id ?? null, topicId: topic?.id ?? null, intro: d.intro, steps: d.steps, mathExplanation: d.mathExplanation, realLife: d.realLife, jeeApplication: d.jeeApplication };
-  await db.animation.upsert({ where: { key: d.key }, create: { key: d.key, ...data, publishStatus: "DRAFT" }, update: { ...data, reviewStatus: "PENDING" } });
+  const lesson = await db.animation.upsert({ where: { key: d.key }, create: { key: d.key, ...data, publishStatus: "DRAFT" }, update: { ...data, reviewStatus: "PENDING" } });
+  await audit(admin, "content.save", `animation:${lesson.id}`, d.title);
   return { ok: true };
 });

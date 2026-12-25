@@ -2,6 +2,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { apiUser, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
+import { audit } from "@/lib/audit";
+import { blockers } from "@/lib/question-checks";
 
 const MODELS = ["chapter", "topic", "note", "formula", "formulaComparison", "animation", "question", "mockExam", "conceptCard", "namedReaction", "inorganicException"] as const;
 const schema = z.object({
@@ -14,7 +16,7 @@ const schema = z.object({
 
 /** Generic publish / review-status update used across the CMS. Admin only. */
 export const POST = handler(async (req) => {
-  await apiUser("ADMIN");
+  const admin = await apiUser("ADMIN");
   const input = await body(req, schema);
   const data: Record<string, unknown> = {};
   if (input.publishStatus) data.publishStatus = input.publishStatus;
@@ -27,14 +29,14 @@ export const POST = handler(async (req) => {
   if (input.model === "question" && input.publishStatus === "PUBLISHED") {
     const q = await db.question.findUnique({ where: { id: input.id }, include: { options: true } });
     if (!q) throw new HttpError(404, "Question not found.");
-    if (q.type === "MCQ" && q.options.filter((o) => o.isCorrect).length !== 1) throw new HttpError(400, "Cannot publish: an MCQ needs exactly one correct option.");
-    if (q.type === "NUMERICAL" && q.numericalAnswer === null) throw new HttpError(400, "Cannot publish: numerical answer missing.");
-    if (q.source === "PYQ" && (!q.pyqYear || !q.sourceAttribution)) throw new HttpError(400, "Cannot publish: PYQ attribution incomplete.");
+    const bad = blockers(q);
+    if (bad.length) throw new HttpError(400, `Cannot publish yet. ${bad.join(" ")}`);
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const delegate = (db as any)[input.model];
   const existing = await delegate.findUnique({ where: { id: input.id } });
   if (!existing) throw new HttpError(404, "Item not found.");
   await delegate.update({ where: { id: input.id }, data });
+  await audit(admin, input.publishStatus ? (input.publishStatus === "PUBLISHED" ? "content.publish" : "content.unpublish") : "content.review", `${input.model}:${input.id}`, [input.reviewStatus, input.reviewNote].filter(Boolean).join(" · "));
   return { ok: true };
 });
