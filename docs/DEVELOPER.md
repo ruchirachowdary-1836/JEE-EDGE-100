@@ -109,6 +109,7 @@ You can also register a new student account from the sign-in page.
 | `npm run check:content` | KaTeX compiles in every note and question; MCQs have exactly one key and an explanation for every option; topic slugs exist; no duplicate questions; every numerical answer recomputed independently; 184-item formula checklist; periodic-table data consistency |
 | `npm run test:answers` | Recomputes all numerical Gym answers by an independent method (simulation, enumeration, numerical integration) |
 | `npx tsx scripts/list-coverage.ts` | Which chapters and topics have Gym questions, by level (`--all` lists every chapter) |
+| `npm run test:mocks` | Checks the five 2027 mocks: 20 + 5 per subject, LaTeX, topics, duplicates, spread of the key, and 305 of the 375 answers recomputed from the text students see. The other 70 are conceptual and are listed in the file |
 | `npm run test:unit` | Marking scheme, SRS intervals, mistake ladder, plan budgets/phases, Gym unlocks, mastery, rate limiter |
 | `npm run test:e2e` | Against a running server: auth, rate limit, CSRF/Origin, IDOR between two students, admin-only APIs, multiple-correct partial marking and matching scoring, full 75-question mock scoring, mid-mock solution lock, re-seed safety, mistakes, flashcards, plan + recovery, analytics, page renders. Creates and deletes throwaway users |
 | `npm run test:crawl` | Against a running server: follows every internal link as student and admin and reports any 4xx/5xx |
@@ -129,6 +130,7 @@ You can also register a new student account from the sign-in page.
 | Chemistry Lab | `/chemistry` | Interactive periodic table (trend colouring), configuration explorer with verified exceptions, VSEPR visualiser, organic reaction map with shortest-route finder, conversion practice, named reactions, inorganic exceptions |
 | Revision Centre | `/revision` | Spaced-repetition flashcards (formula, concept, reaction), incorrect and difficult questions, bookmarks, summary sheets, graphs and diagrams, 1-, 3- and 7-day tracks |
 | Analytics | `/analytics` | Studied, practised, revised and mastered tracked separately; subject accuracy, solving time, daily volume, weekly improvement, mock trend, formula and PYQ completion, chapter mastery table |
+| Students & marks | `/admin/results` | Every submitted exam from the app and from the GitHub Pages site: names, details, marks, search and filters, full report, PDF marksheet, CSV export, delete a student |
 | Admin CMS | `/admin` | Chapters and topics, notes editor with preview, formula editor (21 fields), question editor, bulk JSON import, animated-lesson editor, mock assembler, publish/review workflow, exam configuration |
 
 ## 6. How the rules work
@@ -170,11 +172,14 @@ src/lib                auth, config, progress/mastery, SRS, plan generator, scor
 
 ## 9. Deployment
 
-**On GitHub: the static edition.** GitHub Pages serves static files only, so it cannot run the full app's server and database. Instead, `.github/workflows/pages.yml` builds a **static edition** (`pages-site/`) on every push to `main` and publishes it to **https://ruchirachowdary-1836.github.io/JEE-EDGE-100/**. It reuses the same components and `content/` files and includes the syllabus, master notes, Concept Studio, Formula Lab, Question Gym (answers checked in the browser, progress saved in `localStorage`), Chemistry Lab and flashcards. It opens on a **landing page**; there is **no sign-in** — students type their name once and continue (name and progress stay in the browser's `localStorage`).
+**On GitHub: the static edition.** GitHub Pages serves static files only, so it cannot run the full app's server and database. Instead, `.github/workflows/pages.yml` builds a **static edition** (`pages-site/`) on every push to `main` and publishes it to **https://ruchirachowdary-1836.github.io/JEE-EDGE-100/**. It reuses the same components and `content/` files and includes the syllabus, master notes, Concept Studio, Formula Lab, Question Gym (answers checked in the browser, progress saved in `localStorage`), Chemistry Lab and flashcards. It opens on a **landing page**; there is **no sign-in** — students type their name once and continue (name and progress stay in the browser's `localStorage`; exam results are sent to the full app only if sharing is set up, see below, and the student agrees).
 
 The static edition also has:
 
 - **Year-wise mock papers 2022–2026** (`/pyq`): one full paper per year in that year's JEE Main pattern (90 questions with "attempt any 5 of 10" numericals for 2022–2024; 75 compulsory questions for 2025–2026), 3-hour timer, subject tabs, NTA-style palette, +4/−1 marking. The questions are the platform's own original questions, not NTA's; the bank is small enough that later papers reuse some questions from earlier ones.
+- **Five JEE Main 2027 mocks** (`content/mocks-2027/`): 375 original questions kept out of the Gym, drills and custom tests. They are not seeded into the full app's exam simulator.
+- **PDF marksheets** (`src/lib/report.ts` for the analysis, `src/lib/marksheet-pdf.ts` for the layout), shared by both editions. Signature and stamp are in `src/lib/brand-assets.ts`; `scripts/brand/` has the sources.
+- **JEE 2027 news** (`/news`): edit `content/news-2027.ts` and set `NEWS_CHECKED` to the date you checked it. It does not update by itself.
 - **AIR 100 toolkit:** Command Centre (`/home`), Daily Challenge (`/daily`), Speed Drill (`/speed`), Target Tracker (`/target`), Chapter Priority Matrix (`/priority`), Mistake Notebook (`/mistakes`), Revision Scheduler (`/revise`), Focus Timer with study heatmap (`/focus`), Daily Goals (`/goals`), and a Mock Analyzer on every test result (time per question, time sinks, attempt rate, tips).
 
 Accounts, the server-side exam simulator, the 60-day plan and the admin CMS exist only in the full app. Build it locally with `npm run pages:build` (output in `pages-site/out`).
@@ -182,6 +187,15 @@ Accounts, the server-side exam simulator, the 60-day plan and the admin CMS exis
 The repo also runs **GitHub Actions CI** (`.github/workflows/ci.yml`) on every push: it starts PostgreSQL, applies migrations, seeds the content, typechecks and builds the full app.
 
 **One-click hosting from the GitHub repo (Render).** `render.yaml` is a Render Blueprint. In Render choose *New → Blueprint*, connect this repository, and enter `SEED_ADMIN_PASSWORD` (and `SEED_STUDENT_PASSWORD`) when prompted. It creates a free web service and a free PostgreSQL database. Render's free database expires after 30 days unless upgraded.
+
+**Collecting students' marks from the public site.** GitHub Pages has no database, so the static site sends results to the full app:
+
+1. Host the full app (for example with the Blueprint above) and sign in as the admin.
+2. In the GitHub repository open *Settings → Secrets and variables → Actions → Variables* and add `RESULTS_API` with the app's address, without a slash at the end.
+3. Run the *Deploy static edition to GitHub Pages* workflow again. Students now see an unticked **Share** box on the details form.
+4. If the static site has another address, add it to `RESULTS_ALLOWED_ORIGINS` on the app.
+
+The app marks the answers again itself, so a changed score cannot be sent. Names are typed by students and are not verified. Results are sent only after a student ticks the box. Many students are under 18, so get a parent's or guardian's agreement, and delete a student's records from *Students & marks* when asked. A free Render database is deleted after 30 days: export the CSV or upgrade.
 
 Any other Node host with a managed PostgreSQL also works (Railway, Fly.io, a VPS, and so on).
 
@@ -202,5 +216,5 @@ Vercel also works for the Next.js app with an external PostgreSQL. Use a pooled 
 - The PYQ library needs licensed papers imported.
 - Every topic has one five-level Gym set (5 questions). More questions per level would make the unlock rules more meaningful; `npx tsx scripts/list-coverage.ts --all` shows counts per level.
 - The JEE Advanced 2027 syllabus mapping waits for the official publication (IIT Delhi's page said "Coming soon" on 19 Nov 2026).
-- The GitHub Pages edition stores progress in the browser only; the Progress page offers export and import.
+- The GitHub Pages edition stores progress in the browser only (exam results can also be shared, see §9); the Progress page offers export and import.
 - Animations pause when the browser tab is in the background (standard `requestAnimationFrame` behaviour).

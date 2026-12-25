@@ -2,19 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Target, Menu, X, BookOpen, Clapperboard, Sigma, FlaskConical, Dumbbell, Repeat, Trophy, Timer, LineChart, Home,
-  FileClock, CalendarCheck, Flame, Hourglass, NotebookPen, Crosshair, Zap, Grid3x3, RotateCw, ListChecks, LogOut,
+  FileClock, CalendarCheck, Flame, Hourglass, NotebookPen, Crosshair, Zap, Grid3x3, RotateCw, ListChecks, LogOut, Megaphone, FileBadge,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
 import { useStudent, clearName } from "@site/lib/student";
+import { flushResults } from "@site/lib/share";
 import { NameForm } from "./NameForm";
 
 export const NAV_GROUPS = [
   { title: "Start", items: [
     { href: "/home", label: "Command Centre", icon: Home },
+    { href: "/news", label: "JEE 2027 News", icon: Megaphone },
     { href: "/strategy", label: "Exam Playbook", icon: Trophy },
   ] },
   { title: "Learn", items: [
@@ -24,7 +26,7 @@ export const NAV_GROUPS = [
     { href: "/chemistry", label: "Chemistry Lab", icon: FlaskConical },
   ] },
   { title: "Practise & test", items: [
-    { href: "/pyq", label: "Year-wise Mocks 2022–26", icon: FileClock },
+    { href: "/pyq", label: "Full Mocks 2022–27", icon: FileClock },
     { href: "/gym", label: "Question Gym", icon: Dumbbell },
     { href: "/test", label: "Custom timed test", icon: Timer },
     { href: "/daily", label: "Daily Challenge", icon: Flame },
@@ -38,16 +40,18 @@ export const NAV_GROUPS = [
     { href: "/focus", label: "Focus Timer", icon: Hourglass },
     { href: "/goals", label: "Daily Goals", icon: ListChecks },
     { href: "/revision", label: "Flashcards", icon: Repeat },
+    { href: "/results", label: "My Marksheets", icon: FileBadge },
     { href: "/progress", label: "Progress", icon: LineChart },
   ] },
 ];
-const TOP = ["/home", "/syllabus", "/pyq", "/gym", "/daily", "/target"];
+const TOP = ["/home", "/news", "/syllabus", "/pyq", "/gym", "/results"];
 const ALL = NAV_GROUPS.flatMap((g) => g.items);
 
 export function SiteShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const student = useStudent();
+  useEffect(() => { void flushResults(); }, []); // retry results that could not be sent last time
   const isActive = (href: string) => path === href || path.startsWith(href + "/");
 
   // The landing page has its own layout.
@@ -103,7 +107,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen">
       {header}
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
-        {student === null ? null : student.name ? children : (
+        {path.startsWith("/news") ? children : student === null ? null : student.name ? children : (
           <div className="mx-auto mt-10 max-w-md">
             <div className="card card-pad">
               <div className="h2 mb-1">Welcome to JEE EDGE 100</div>

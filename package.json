@@ -20,7 +20,8 @@
     "test:e2e": "tsx tests/e2e.ts",
     "test:crawl": "tsx tests/crawl.ts",
     "test:answers": "tsx tests/verify-answers.ts",
-    "check:content": "tsx scripts/check-notes.ts && tsx scripts/check-questions.ts && tsx tests/verify-answers.ts && tsx scripts/audit-formulas.ts && tsx scripts/check-elements.ts"
+    "test:mocks": "tsx tests/verify-mocks-2027.ts",
+    "check:content": "tsx scripts/check-notes.ts && tsx scripts/check-questions.ts && tsx tests/verify-answers.ts && tsx tests/verify-mocks-2027.ts && tsx scripts/audit-formulas.ts && tsx scripts/check-elements.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -29,6 +30,7 @@
     "@prisma/client": "^5.22.0",
     "bcryptjs": "^2.4.3",
     "framer-motion": "^11.11.9",
+    "jspdf": "^4.2.1",
     "katex": "^0.16.11",
     "lucide-react": "^0.453.0",
     "next": "^14.2.15",

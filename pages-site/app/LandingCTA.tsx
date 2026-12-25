@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useStudent, clearName } from "@site/lib/student";
+import { RESULTS_API } from "@site/lib/share";
 import { NameForm } from "./NameForm";
 
 export function LandingCTA() {
@@ -19,7 +20,7 @@ export function LandingCTA() {
   return (
     <div className="max-w-lg">
       <NameForm redirect="/home" large />
-      <p className="muted mt-2 text-xs">No sign-in, no email, no password. Your name and progress stay in this browser.</p>
+      <p className="muted mt-2 text-xs">No sign-in, no email, no password. Your name and progress stay in this browser{RESULTS_API ? ", unless you choose to share your marks before an exam" : ""}.</p>
     </div>
   );
 }

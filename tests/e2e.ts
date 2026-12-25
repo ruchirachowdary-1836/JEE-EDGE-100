@@ -349,6 +349,37 @@ async function main() {
     return String(bad.body.error).slice(0, 90);
   });
 
+  await check("shared results: only allowed sites, consent needed, server marks the paper, admin-only reading, CSV, delete", async () => {
+    const { paperBySlug } = await import("../pages-site/lib/mocks");
+    const { MOCK_2027_QUESTIONS } = await import("../pages-site/lib/data");
+    const paper = paperBySlug("2027-1")!;
+    const qs = new Map(MOCK_2027_QUESTIONS.map((q) => [q.id, q]));
+    const origin = "https://ruchirachowdary-1836.github.io";
+    // first 10 right, next 5 wrong, rest blank: 40 - 5 = 35
+    const items = paper.ids.map((id, i) => ({ id, opt: i < 15 ? qs.get(id)!.options!.find((o) => o.correct === i < 10)!.text : null, num: "", sec: 60 }));
+    const body = { browserKey: `e2e-${tag}-0123456789abcdef`, consent: true, candidate: { name: "E2E =Formula", className: "12", school: "", city: "", state: "", email: "", phone: "" }, test: { id: `t-${tag}`, title: paper.title, kind: `mock-${paper.slug}`, takenAt: Date.now(), durationSec: 10800, usedSec: 4500, items } };
+    const post = (b: unknown, o = origin) => anon.req("POST", "/api/results", b, { origin: o });
+    expect((await post(body, "https://evil.example")).status === 403, "foreign site accepted");
+    expect((await post({ ...body, consent: false })).status === 400, "stored without consent");
+    expect((await post({ ...body, test: { ...body.test, items: items.slice(1) } })).status === 422, "short paper accepted");
+    const ok = await post(body);
+    expect(ok.status === 200, `submit ${ok.status} ${JSON.stringify(ok.body)}`);
+    expect((await post(body)).status === 200, "resend refused");
+    const rows = await db.siteResult.findMany({ where: { testId: `t-${tag}` } });
+    expect(rows.length === 1, `resend stored ${rows.length} rows`);
+    expect(rows[0].score === 35, `score ${rows[0].score}, expected 35`);
+    const get = (c: Client, p: string) => c.req("GET", p);
+    for (const c of [anon, B]) { const r = await get(c, "/api/admin/results"); expect([401, 403, 307].includes(r.status), `${c.label} read results: ${r.status}`); }
+    const admin = new Client("admin");
+    await admin.req("POST", "/api/auth/login", { email: process.env.SEED_ADMIN_EMAIL ?? "admin@jee-edge.local", password: process.env.SEED_ADMIN_PASSWORD ?? "Admin@JeeEdge2027" });
+    const page = await get(admin, "/admin/results"); expect(page.status === 200 && String(page.body).includes("E2E =Formula"), `admin page ${page.status}`);
+    const csv = await get(admin, "/api/admin/results"); expect(csv.status === 200 && String(csv.body).includes("E2E =Formula") && !/(^|,)"?=/m.test(String(csv.body)), "CSV missing the student or open to formulas");
+    const detail = await get(admin, `/admin/results/site/${rows[0].id}`); expect(detail.status === 200, `detail ${detail.status}`);
+    const del = await admin.req("DELETE", `/api/admin/results?student=${rows[0].studentId}`); expect(del.status === 200, `delete ${del.status}`);
+    expect((await db.siteResult.count({ where: { id: rows[0].id } })) === 0, "result kept after delete");
+    return "35/300 marked on the server";
+  });
+
   // cleanup
   await db.user.deleteMany({ where: { email: { endsWith: `-${tag}@test.local` } } });
   await db.mockExam.deleteMany({ where: { ownerId: null, id: { notIn: ["seed-full-mock-1", "seed-starter-mock-1"] }, attempts: { none: {} }, publishStatus: "DRAFT", title: { startsWith: "E2E" } } });

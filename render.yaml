@@ -22,6 +22,9 @@ services:
         fromDatabase:
           name: jee-edge-db
           property: connectionString
+      # sites that may send exam results to POST /api/results (comma-separated)
+      - key: RESULTS_ALLOWED_ORIGINS
+        value: https://ruchirachowdary-1836.github.io
       - key: SEED_ADMIN_EMAIL
         value: admin@jee-edge.local
       - key: SEED_ADMIN_PASSWORD

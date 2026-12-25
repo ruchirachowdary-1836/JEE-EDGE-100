@@ -9,9 +9,13 @@ import { load as loadProgress } from "@site/lib/progress";
 export type FocusRec = { t: number; min: number; subject: string; label: string };
 export type GoalRec = { id: string; text: string; done: boolean };
 export type RevRec = { stage: number; last: number; due: number };
+export type Details = { className: string; school: string; city: string; state: string; email: string; phone: string };
 export type Student = {
   v: 1;
   name: string;
+  /** printed on marksheets; sent to JEE EDGE 100 only when `share` is on */
+  details: Details;
+  share: boolean;
   joinedAt: number;
   target: { score: number; physics: number; chemistry: number; mathematics: number };
   focus: FocusRec[];
@@ -24,7 +28,7 @@ export type Student = {
 
 const KEY = "jee-edge-student-v1";
 const empty = (): Student => ({
-  v: 1, name: "", joinedAt: 0,
+  v: 1, name: "", details: { className: "", school: "", city: "", state: "", email: "", phone: "" }, share: false, joinedAt: 0,
   target: { score: 280, physics: 95, chemistry: 95, mathematics: 90 },
   focus: [], goals: {}, daily: {}, revisions: {}, mistakeTags: {}, speed: [],
 });
@@ -50,7 +54,8 @@ export function setName(name: string) {
   const s = loadStudent();
   saveStudent({ name: name.trim().slice(0, 40), joinedAt: s.joinedAt || Date.now() });
 }
-export function clearName() { saveStudent({ name: "" }); }
+/** A different person is taking over this browser: their details and sharing choice must not carry over. */
+export function clearName() { const e = empty(); saveStudent({ name: "", details: e.details, share: false }); try { localStorage.removeItem("jee-edge-browser-key"); } catch { /* ignore */ } }
 
 /** React hook: re-renders on any change to the student store. Returns null until mounted (avoids hydration mismatch). */
 export function useStudent(): Student | null {

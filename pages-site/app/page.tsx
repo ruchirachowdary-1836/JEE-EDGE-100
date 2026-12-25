@@ -1,10 +1,11 @@
 import {
   Target, BookOpen, Clapperboard, Sigma, Dumbbell, FlaskConical, FileClock, Flame, Zap, Crosshair, Grid3x3, NotebookPen,
-  RotateCw, Hourglass, ListChecks, Home, Github, CheckCircle2,
+  RotateCw, Hourglass, ListChecks, Home, Github, CheckCircle2, Megaphone, Award, ArrowRight,
 } from "lucide-react";
+import Link from "next/link";
 import { ThemeToggle } from "@/components/AppShell";
 import { CHAPTERS, FORMULAS, QUESTIONS, TOPICS, ANIMATIONS } from "@site/lib/data";
-import { MOCK_PAPERS } from "@site/lib/mocks";
+import { ALL_PAPERS, MOCK_PAPERS, PAPERS_2027 } from "@site/lib/mocks";
 import { LandingCTA } from "./LandingCTA";
 
 const AIR100 = [
@@ -38,17 +39,26 @@ export default function Landing() {
           <h1 className="font-display text-4xl font-bold leading-tight tracking-tight sm:text-6xl">
             Train for <span className="bg-gradient-to-r from-electric-400 to-violet-400 bg-clip-text text-transparent">AIR 100.</span>
           </h1>
-          <p className="muted mt-4 max-w-2xl text-lg">Notes for every topic, {QUESTIONS.length} graded questions, {MOCK_PAPERS.length} full year-wise mock papers (2022–2026) and an AIR 100 toolkit that turns daily work into rank.</p>
+          <p className="muted mt-4 max-w-2xl text-lg">Notes for every topic, {QUESTIONS.length} graded questions, {ALL_PAPERS.length} full mock papers, a PDF marksheet for every exam, the latest exam news and an AIR 100 toolkit that turns daily work into rank.</p>
           <div className="mt-8"><div className="mb-2 text-sm font-semibold">What should we call you?</div><LandingCTA /></div>
           <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-4">
             {[
               [`${CHAPTERS.length}`, "chapters"],
               [`${TOPICS.length}`, "topics with notes"],
               [`${FORMULAS.length}+`, "formula deep-dives"],
-              [`${MOCK_PAPERS.length}`, "year-wise mock papers"],
+              [`${ALL_PAPERS.length}`, "full mock papers"],
             ].map(([n, l]) => (
               <div key={l}><div className="font-display text-3xl font-bold">{n}</div><div className="muted text-sm">{l}</div></div>
             ))}
+          </div>
+        </section>
+
+        <section className="mt-14">
+          <h2 className="font-display text-2xl font-bold sm:text-3xl">New for the 2027 batch</h2>
+          <div className="mt-5 grid gap-4 md:grid-cols-3">
+            <div className="card card-pad"><FileClock className="mb-3 text-violet-500" size={22} /><div className="font-display font-semibold">{PAPERS_2027.length} JEE Main 2027 mocks</div><p className="muted mt-1 text-sm">{PAPERS_2027.length * 75} new medium-to-hard questions in the 2027 pattern, with worked solutions. Original practice questions, not official ones.</p></div>
+            <div className="card card-pad"><Award className="mb-3 text-violet-500" size={22} /><div className="font-display font-semibold">PDF marksheet</div><p className="muted mt-1 text-sm">After every exam: marks by subject, chapters to fix, where your time went and a seven-day plan.</p></div>
+            <Link href="/news" className="card card-pad block transition hover:border-electric-400"><Megaphone className="mb-3 text-violet-500" size={22} /><div className="font-display font-semibold">JEE 2027 news</div><p className="muted mt-1 text-sm">Exam dates, notices and official links in one place.</p><span className="link mt-2 inline-flex items-center gap-1 text-sm">Read the news <ArrowRight size={14} /></span></Link>
           </div>
         </section>
 
@@ -98,7 +108,7 @@ export default function Landing() {
         <section className="card card-pad mt-14 text-center">
           <h2 className="font-display text-2xl font-bold">Ready? It takes five seconds.</h2>
           <ul className="muted mx-auto mt-3 flex max-w-xl flex-wrap justify-center gap-x-5 gap-y-1 text-sm">
-            {["No sign-in", "No email", "Export your progress anytime"].map((x) => <li key={x} className="flex items-center gap-1"><CheckCircle2 size={14} className="text-emerald-500" /> {x}</li>)}
+            {["No sign-in", "No email needed", "Export your progress anytime"].map((x) => <li key={x} className="flex items-center gap-1"><CheckCircle2 size={14} className="text-emerald-500" /> {x}</li>)}
           </ul>
           <div className="mx-auto mt-5 flex max-w-lg justify-center"><LandingCTA /></div>
         </section>

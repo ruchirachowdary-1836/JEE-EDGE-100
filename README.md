@@ -8,7 +8,7 @@
 
 ![No sign-in](https://img.shields.io/badge/sign--in-not%20needed-34d399?style=for-the-badge)
 ![Free](https://img.shields.io/badge/price-free-2b8cff?style=for-the-badge)
-![Mocks](https://img.shields.io/badge/full%20mocks-2022--2026-a78bfa?style=for-the-badge)
+![Mocks](https://img.shields.io/badge/full%20mocks-2022--2027-a78bfa?style=for-the-badge)
 ![Tools](https://img.shields.io/badge/AIR%20100%20tools-10-f472b6?style=for-the-badge)
 
 </div>
@@ -21,7 +21,9 @@ JEE EDGE 100 is a free website for students preparing for **JEE Main 2027** and 
 
 - 📚 **Notes** for every topic of Physics, Chemistry and Mathematics (54 chapters, 114 topics)
 - 🏋️ **630 practice questions**, each with a full step-by-step solution
-- 📝 **5 full mock papers** in the pattern of JEE Main 2022, 2023, 2024, 2025 and 2026
+- 📝 **10 full mock papers**: 5 new JEE Main 2027 mocks, and one paper in the pattern of each year from 2022 to 2026
+- 📄 **A PDF marksheet for every exam**, with detailed analysis and a preparation plan
+- 📰 **JEE 2027 news**: dates, notices and official links in one place
 - 🎯 **10 AIR 100 tools** that help you practise daily, fix mistakes and track your score
 
 You **don't need an account**. Just type your name and start.
@@ -43,7 +45,7 @@ You **don't need an account**. Just type your name and start.
 
 <p align="center"><img src="docs/readme/screens/landing.png" alt="The landing page: type your name and press Continue" width="85%"></p>
 
-> 💾 **Where is my progress saved?** In your own browser, on your own device. Nothing is sent to a server. Use the same browser every day, and use **Progress → Export** if you want a backup or want to move to another device.
+> 💾 **Where is my progress saved?** In your own browser, on your own device. Nothing is sent to a server unless you tick **Share** on the details form before an exam (the box appears only when the founder has switched sharing on). Use the same browser every day, and use **Progress → Export** if you want a backup or want to move to another device.
 
 ---
 
@@ -96,6 +98,18 @@ How the exam screen works:
 <p align="center"><img src="docs/readme/screens/mock-paper.png" alt="A mock paper in progress with subject tabs, timer and question palette" width="90%"></p>
 
 > ℹ️ **Are these the actual NTA questions?** No. The papers copy the real **pattern** of each year, but the questions are JEE EDGE 100's own original questions with checked answers. This way you never practise from a wrongly remembered question or a wrong answer key. For the official papers, visit [jeemain.nta.nic.in](https://jeemain.nta.nic.in/). Because the question bank is still growing, later papers repeat some questions from earlier ones.
+
+### 🆕 Five JEE Main 2027 mocks
+
+Each mock has 75 questions (20 MCQ + 5 numerical per subject), is medium-to-hard, and follows the 2027 syllabus. None of the 375 questions appear anywhere else on the site. They are original practice questions on frequently asked ideas; they are **not** leaked, recalled or official questions.
+
+### 📄 PDF marksheet
+
+Finish any mock or timed test and press **Download marksheet**. The PDF has your marks by subject, accuracy, time use, the chapters to fix first and a seven-day plan to the next mock, with the founder's signature and the JEE EDGE 100 stamp. Old results are under **My Marksheets**. ([See a sample](docs/sample-marksheet.pdf).) It is a practice record, not an NTA document, and does not predict a percentile or rank.
+
+### 📰 JEE 2027 news
+
+Important dates and notices for the 2027 batch, each with a link to its source. Items that no official notice confirms yet are marked. Always check [jeemain.nta.nic.in](https://jeemain.nta.nic.in/) before you act on a date.
 
 ### 📊 Mock Analyzer
 
@@ -206,7 +220,7 @@ Yes, completely free. There are no ads and no payments.
 <details>
 <summary><b>I changed my phone or browser and my progress is gone. Why?</b></summary>
 
-Your progress is saved only in the browser you used. On the old browser, open **Progress → Export** to download a file, then use **Import** on the new one. Clearing your browser data also clears your progress, so export a backup now and then.
+Your progress is saved in the browser you used. On the old browser, open **Progress → Export** to download a file, then use **Import** on the new one. Clearing your browser data also clears your progress, so export a backup now and then.
 </details>
 
 <details>

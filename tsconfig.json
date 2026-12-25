@@ -28,6 +28,9 @@
       ],
       "@content/*": [
         "./content/*"
+      ],
+      "@site/*": [
+        "./pages-site/*"
       ]
     }
   },

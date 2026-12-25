@@ -10,7 +10,8 @@
  * questions). Selection is deterministic per year, spreads each section across chapters and avoids
  * reusing a question in another paper while the bank allows it.
  */
-import { CHAPTERS, QUESTIONS, type SiteQuestion } from "@site/lib/data";
+import { MOCKS_2027 } from "@content/mocks-2027";
+import { CHAPTERS, MOCK_2027_QUESTIONS, QUESTIONS, type SiteQuestion } from "@site/lib/data";
 
 export type MockPaper = {
   year: number;
@@ -101,4 +102,18 @@ export const MOCK_PAPERS: MockPaper[] = SPECS.map((spec) => {
   };
 });
 
-export const paperByYear = (y: string | number) => MOCK_PAPERS.find((p) => p.slug === String(y));
+/** JEE Main 2027 full mocks: 75 fresh questions each, none shared with the Gym or with each other. */
+export const PAPERS_2027: (MockPaper & { name: string })[] = MOCKS_2027.map((m) => {
+  const ids = MOCK_2027_QUESTIONS.filter((q) => q.id.startsWith(`m${m.slug}-`)).map((q) => q.id);
+  return {
+    year: 2027, slug: m.slug, name: m.name, title: `JEE Main 2027 expected pattern · ${m.name}`, patternShort: "20 MCQ + 5 numerical per subject",
+    pattern: [
+      "75 questions: Physics, Chemistry and Mathematics, 25 each, all compulsory.",
+      "Section A: 20 single-correct MCQs per subject. Section B: 5 numerical-value questions per subject (integer answers).",
+      "Medium-to-hard paper on the 2027 syllabus. No calculator. Take it at 9 AM or 3 PM to match the real shifts.",
+    ],
+    total: ids.length, counted: ids.length, maxMarks: ids.length * 4, durationSec: 3 * 3600, numericalCap: null, ids, reused: 0,
+  };
+});
+export const ALL_PAPERS: MockPaper[] = [...PAPERS_2027, ...MOCK_PAPERS];
+export const paperBySlug = (slug: string) => ALL_PAPERS.find((p) => p.slug === slug);

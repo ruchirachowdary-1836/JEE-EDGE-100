@@ -1,20 +1,20 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui";
-import { QUESTIONS } from "@site/lib/data";
-import { MOCK_PAPERS, paperByYear } from "@site/lib/mocks";
+import { ALL_QUESTIONS_WITH_MOCKS } from "@site/lib/data";
+import { ALL_PAPERS, paperBySlug } from "@site/lib/mocks";
 import { TimedTest } from "../../test/TimedTest";
 
-export function generateStaticParams() { return MOCK_PAPERS.map((p) => ({ year: p.slug })); }
-export function generateMetadata({ params }: { params: { year: string } }) { return { title: `JEE Main ${params.year} pattern mock` }; }
+export function generateStaticParams() { return ALL_PAPERS.map((p) => ({ year: p.slug })); }
+export function generateMetadata({ params }: { params: { year: string } }) { return { title: paperBySlug(params.year)?.title ?? "Mock paper" }; }
 
 export default function PaperPage({ params }: { params: { year: string } }) {
-  const paper = paperByYear(params.year);
+  const paper = paperBySlug(params.year);
   if (!paper) notFound();
   const set = new Set(paper.ids);
-  const questions = QUESTIONS.filter((q) => set.has(q.id));
+  const questions = ALL_QUESTIONS_WITH_MOCKS.filter((q) => set.has(q.id));
   return (
     <div>
-      <PageHeader eyebrow={`Year-wise mock · ${paper.year}`} title={paper.title} subtitle={paper.patternShort} />
+      <PageHeader eyebrow={paper.year === 2027 ? "2027 full mock" : `Year-wise mock · ${paper.year}`} title={paper.title} subtitle={paper.patternShort} />
       <TimedTest questions={questions} chapters={[]} paper={{ slug: paper.slug, title: paper.title, pattern: paper.pattern, ids: paper.ids, durationSec: paper.durationSec, numericalCap: paper.numericalCap, maxMarks: paper.maxMarks }} />
     </div>
   );

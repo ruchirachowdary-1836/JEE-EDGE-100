@@ -635,3 +635,45 @@ model StudyEvent {
 
   @@index([userId, createdAt])
 }
+
+/// A student of the public (static) site who agreed to share details and marks. No account or password.
+model SiteStudent {
+  id        String       @id @default(cuid())
+  /// SHA-256 of a random key kept in the student's browser; groups one student's tests together
+  keyHash   String       @unique
+  name      String
+  className String       @default("")
+  school    String       @default("")
+  city      String       @default("")
+  state     String       @default("")
+  email     String       @default("")
+  phone     String       @default("")
+  consentAt DateTime
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  results   SiteResult[]
+}
+
+/// One finished exam from the public site, marked again on the server.
+model SiteResult {
+  id          String      @id @default(cuid())
+  studentId   String
+  student     SiteStudent @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  testId      String
+  kind        String      @default("custom")
+  title       String
+  score       Int
+  max         Int
+  correct     Int
+  incorrect   Int
+  unattempted Int
+  usedSec     Int
+  durationSec Int
+  report      Json // ReportInput without the candidate: per subject and per question
+  takenAt     DateTime
+  createdAt   DateTime    @default(now())
+
+  @@unique([studentId, testId])
+  @@index([takenAt])
+  @@index([kind])
+}

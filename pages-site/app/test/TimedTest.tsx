@@ -5,12 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Clock, Flag, ChevronLeft, ChevronRight, Send, RotateCcw, Play, Gauge, Lightbulb } from "lucide-react";
 import { Rich, Inline } from "@/components/Rich";
 import { cn, fmtDuration, SUBJECT_META } from "@/lib/utils";
-import { marksFor } from "@/lib/scoring";
 import type { SiteQuestion } from "@site/lib/data";
+import { scoreTest } from "@site/lib/score";
+import { queueResult } from "@site/lib/share";
 import { saveTest, load, type TestRec } from "@site/lib/progress";
+import { CandidateForm, useCandidateReady } from "../_components/CandidateForm";
+import { MarksheetButton } from "../_components/MarksheetButton";
 
-const SCHEME = { correct: 4, incorrectMcq: -1, incorrectNumerical: -1, unattempted: 0 };
-const ACTIVE_KEY = "jee-edge-active-test";
+const ACTIVE_KEY = "jee-edge-active-test-v2";
 const ORDER = ["physics", "chemistry", "mathematics"];
 type Resp = { opt: number | null; num: string; marked: boolean; visited: boolean };
 type Active = { id: string; title: string; ids: string[]; startedAt: number; durationSec: number; resp: Record<string, Resp>; numericalCap?: number | null; qTime?: Record<string, number>; kind?: string };
@@ -26,7 +28,7 @@ const answered = (x?: Resp) => !!x && (x.opt !== null || x.num.trim() !== "");
 
 export function TimedTest({ questions, chapters, paper }: { questions: SiteQuestion[]; chapters: { slug: string; name: string; subject: string; count: number }[]; paper?: PaperInfo }) {
   const byId = useMemo(() => new Map(questions.map((q) => [q.id, q])), [questions]);
-  const key = paper ? `jee-edge-active-mock-${paper.slug}` : ACTIVE_KEY;
+  const key = paper ? `jee-edge-active-mock-v2-${paper.slug}` : ACTIVE_KEY;
   const [active, setActive] = useState<Active | null>(null);
   const [result, setResult] = useState<TestRec | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -34,13 +36,14 @@ export function TimedTest({ questions, chapters, paper }: { questions: SiteQuest
 
   if (!loaded) return null;
   if (result) return <Result rec={result} byId={byId} onAgain={() => setResult(null)} againLabel={paper ? "Back to paper" : "New test"} />;
-  if (active) return <Runner active={active} byId={byId} onChange={(a) => { setActive(a); writeActive(key, a); }} onSubmit={(rec) => { writeActive(key, null); setActive(null); saveTest(rec); setResult(rec); }} />;
+  if (active) return <Runner active={active} byId={byId} onChange={(a) => { setActive(a); writeActive(key, a); }} onSubmit={(rec) => { writeActive(key, null); setActive(null); saveTest(rec); queueResult(active, rec, byId); setResult(rec); }} />;
   if (paper) return <PaperIntro paper={paper} onStart={(a) => { writeActive(key, a); setActive(a); }} />;
   return <Setup questions={questions} chapters={chapters} onStart={(a) => { writeActive(key, a); setActive(a); }} />;
 }
 
 function PaperIntro({ paper, onStart }: { paper: PaperInfo; onStart: (a: Active) => void }) {
   const past = load().tests.filter((t) => t.kind === `mock-${paper.slug}`).reverse();
+  const ready = useCandidateReady();
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <div className="card card-pad space-y-4">
@@ -51,9 +54,11 @@ function PaperIntro({ paper, onStart }: { paper: PaperInfo; onStart: (a: Active)
           <li>Duration {fmtDuration(paper.durationSec)}. The timer keeps running if you refresh or close the tab; the paper is submitted automatically at time-up.</li>
           <li>Use the subject tabs and palette to move around. Time spent on every question is recorded for the Mock Analyzer.</li>
         </ul>
-        <button className="btn-primary" onClick={() => onStart({ id: `m${paper.slug}-${Date.now().toString(36)}`, title: paper.title, ids: paper.ids, startedAt: Date.now(), durationSec: paper.durationSec, resp: {}, numericalCap: paper.numericalCap, qTime: {}, kind: `mock-${paper.slug}` })}>
+        <CandidateForm />
+        <button className="btn-primary" disabled={!ready} onClick={() => onStart({ id: `m${paper.slug}-${Date.now().toString(36)}`, title: paper.title, ids: paper.ids, startedAt: Date.now(), durationSec: paper.durationSec, resp: {}, numericalCap: paper.numericalCap, qTime: {}, kind: `mock-${paper.slug}` })}>
           <Play size={16} /> Start the paper ({fmtDuration(paper.durationSec)})
         </button>
+        {!ready && <p className="muted text-sm">Fill in your class and city above to start.</p>}
       </div>
       <div className="card card-pad">
         <div className="h2 mb-2">Your attempts</div>
@@ -62,7 +67,8 @@ function PaperIntro({ paper, onStart }: { paper: PaperInfo; onStart: (a: Active)
             <li key={t.id} className="flex justify-between gap-2"><span>{new Date(t.t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span><span className="font-semibold">{t.score}/{t.max}</span></li>
           ))}</ul>
         )}
-        <Link href="/target" className="link mt-3 inline-block text-sm">Compare with your AIR 100 target</Link>
+        <Link href="/results" className="link mt-3 block text-sm">Download your marksheets</Link>
+        <Link href="/target" className="link mt-1 inline-block text-sm">Compare with your AIR 100 target</Link>
       </div>
     </div>
   );
@@ -113,6 +119,7 @@ function Setup({ questions, chapters, onStart }: { questions: SiteQuestion[]; ch
           </div>
         </div>
         <p className="muted text-xs">Marking as in JEE Main 2027: +4 correct, −1 incorrect (both MCQ and numerical), 0 unattempted. Only JEE Main formats are used (no multiple-correct or matching questions). The timer keeps running if you refresh or close the tab, and the test is submitted automatically at time-up.</p>
+        <CandidateForm />
         <button className="btn-primary" disabled={n < 3} onClick={start}>Start test ({n} questions, {fmtDuration(Math.round(n * mpq * 60))})</button>
         {n < 3 && <p className="text-sm text-rose-500">Choose a wider selection: at least 3 questions are needed.</p>}
       </div>
@@ -128,40 +135,6 @@ function Setup({ questions, chapters, onStart }: { questions: SiteQuestion[]; ch
       </div>
     </div>
   );
-}
-
-function score(active: Active, byId: Map<string, SiteQuestion>, usedSec: number): TestRec {
-  const rec: TestRec = { id: active.id, t: Date.now(), title: active.title, durationSec: active.durationSec, usedSec, score: 0, max: 0, correct: 0, incorrect: 0, unattempted: 0, perSubject: {}, answers: {}, qTime: active.qTime ?? {}, kind: active.kind };
-  const cap = active.numericalCap ?? null;
-  const numCount: Record<string, number> = {};
-  const numAnswered: Record<string, number> = {};
-  for (const id of active.ids) { const q = byId.get(id)!; if (q.type === "NUMERICAL") numCount[q.subject] = (numCount[q.subject] ?? 0) + 1; }
-  for (const id of active.ids) {
-    const q = byId.get(id)!;
-    const r = active.resp[id];
-    let num = r?.num?.trim() ? Number(r.num) : null;
-    if (cap && q.type === "NUMERICAL" && num !== null) {
-      numAnswered[q.subject] = (numAnswered[q.subject] ?? 0) + 1;
-      if (numAnswered[q.subject] > cap) num = null; // only the first `cap` answered numericals are evaluated
-    }
-    const res = marksFor(
-      { type: q.type, numericalAnswer: q.answer ?? null, numericalTolerance: q.tolerance ?? 0.01, options: (q.options ?? []).map((o, i) => ({ id: String(i), isCorrect: !!o.correct })) },
-      { selectedOptionId: r?.opt !== null && r?.opt !== undefined ? String(r.opt) : null, numericalResponse: num !== null && !Number.isNaN(num) ? num : null },
-      SCHEME,
-    );
-    const s = (rec.perSubject[q.subject] ??= { score: 0, max: 0, correct: 0, incorrect: 0, unattempted: 0 });
-    rec.score += res.marks; s.score += res.marks;
-    if (!res.attempted) { rec.unattempted++; s.unattempted++; rec.answers[id] = null; }
-    else if (res.isCorrect) { rec.correct++; s.correct++; rec.answers[id] = true; }
-    else { rec.incorrect++; s.incorrect++; rec.answers[id] = false; }
-  }
-  for (const [subj, s] of Object.entries(rec.perSubject)) {
-    const counted = active.ids.filter((id) => { const q = byId.get(id)!; return q.subject === subj && q.type !== "NUMERICAL"; }).length + (cap ? Math.min(cap, numCount[subj] ?? 0) : (numCount[subj] ?? 0));
-    s.max = counted * 4; rec.max += s.max;
-    if (cap) s.unattempted = Math.max(0, counted - s.correct - s.incorrect);
-  }
-  if (cap) rec.unattempted = Object.values(rec.perSubject).reduce((a, s) => a + s.unattempted, 0);
-  return rec;
 }
 
 function Runner({ active, byId, onChange, onSubmit }: { active: Active; byId: Map<string, SiteQuestion>; onChange: (a: Active) => void; onSubmit: (r: TestRec) => void }) {
@@ -185,7 +158,7 @@ function Runner({ active, byId, onChange, onSubmit }: { active: Active; byId: Ma
     if (submitted.current) return;
     submitted.current = true;
     const a = activeRef.current;
-    onSubmit(score(a, byId, Math.min(a.durationSec, Math.round((Date.now() - a.startedAt) / 1000))));
+    onSubmit(scoreTest(a, byId, Math.min(a.durationSec, Math.round((Date.now() - a.startedAt) / 1000))));
   }, [byId, onSubmit]);
 
   // 1 s tick: clock + time spent on the open question
@@ -337,7 +310,7 @@ function Result({ rec, byId, onAgain, againLabel }: { rec: TestRec; byId: Map<st
             <div key={s} className="rounded-xl border border-[var(--border)] p-3 text-sm"><div className="font-semibold" style={{ color: SUBJECT_META[s]?.color }}>{SUBJECT_META[s]?.name}</div>{v.score}/{v.max} · {v.correct}✓ {v.incorrect}✗ {v.unattempted}–</div>
           ))}
         </div>
-        <div className="mt-4 flex flex-wrap gap-2"><button className="btn-primary" onClick={onAgain}><RotateCcw size={15} /> {againLabel}</button><Link href="/mistakes" className="btn-ghost">Mistake Notebook</Link><Link href="/target" className="btn-ghost">Target Tracker</Link></div>
+        <div className="mt-4 flex flex-wrap gap-2"><MarksheetButton rec={rec} meta={byId} className="btn-primary" /><button className="btn-ghost" onClick={onAgain}><RotateCcw size={15} /> {againLabel}</button><Link href="/mistakes" className="btn-ghost">Mistake Notebook</Link><Link href="/target" className="btn-ghost">Target Tracker</Link></div>
       </div>
       <Analyzer rec={rec} byId={byId} />
       <div className="space-y-3">

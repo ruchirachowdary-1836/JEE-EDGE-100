@@ -6,6 +6,8 @@ import { settleIfExpired, type ExamSummary } from "@/lib/exam";
 import { Card, PageHeader, Stat } from "@/components/ui";
 import { BarSeries } from "@/components/charts";
 import { SUBJECT_META, fmtDuration, fmtDate, MISTAKE_LABELS } from "@/lib/utils";
+import { DownloadMarksheet } from "@/components/DownloadMarksheet";
+import { appReport } from "@/lib/site-results";
 import { ResultReview } from "./ResultReview";
 
 export const metadata = { title: "Test analysis" };
@@ -25,6 +27,7 @@ export default async function ResultPage({ params }: { params: { id: string } })
   const s = attempt.summary as ExamSummary | null;
   if (!s) return <Card>Scoring in progress — refresh in a moment.</Card>;
   const resp = new Map(attempt.responses.map((r) => [r.questionId, r]));
+  const report = await appReport(attempt.id, user.id);
   const subjects = Object.entries(s.perSubject);
   const catCounts: Record<string, number> = {};
   attempt.responses.forEach((r) => { if (r.mistakeCategory) catCounts[r.mistakeCategory] = (catCounts[r.mistakeCategory] ?? 0) + 1; });
@@ -33,7 +36,7 @@ export default async function ResultPage({ params }: { params: { id: string } })
   return (
     <div>
       <PageHeader eyebrow={`Submitted ${attempt.submittedAt ? fmtDate(attempt.submittedAt) : ""}`} title={attempt.mockExam.title} subtitle="Every mark, every minute and every mistake — read the analysis before taking the next test."
-        actions={<><Link href="/mistakes" className="btn-ghost">Mistake notebook</Link><Link href="/exams" className="btn-ghost">All tests</Link></>} />
+        actions={<>{report && <DownloadMarksheet report={report} />}<Link href="/mistakes" className="btn-ghost">Mistake notebook</Link><Link href="/exams" className="btn-ghost">All tests</Link></>} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat label="Total marks" value={`${s.score} / ${s.max}`} />
