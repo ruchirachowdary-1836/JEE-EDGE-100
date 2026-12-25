@@ -396,7 +396,10 @@ async function main() {
     expect((await db.siteResult.count({ where: { studentId: id } })) === 0 && (await db.siteSession.count({ where: { studentId: id } })) === 0, "data kept after delete");
     expect((await post("/api/results", body)).status === 401, "deleted student can still send");
     const sample = await db.siteStudent.findFirst({ where: { id: { startsWith: "sample-" } } });
-    if (sample) expect((await admin.req("PATCH", "/api/admin/students", { ...edit, id: sample.id, email: "x@example.com" })).status === 400, "a sample student can be renamed");
+    if (sample) {
+      expect((await admin.req("PATCH", "/api/admin/students", { ...edit, id: sample.id, email: sample.email, phone: sample.phone, name: "Sample Edited" })).status === 200, "a sample student can be edited");
+      await admin.req("PATCH", "/api/admin/students", { ...edit, id: sample.id, email: sample.email, phone: sample.phone, name: sample.name });
+    }
     const me = await db.user.findFirstOrThrow({ where: { role: "ADMIN" } });
     expect((await admin.req("DELETE", `/api/admin/students?source=app&id=${me.id}`)).status === 404, "an admin account can be deleted here");
     return "35/300 marked on the server";

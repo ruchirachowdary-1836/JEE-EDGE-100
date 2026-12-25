@@ -16,6 +16,7 @@ export default async function StudentRecord({ params }: { params: { source: stri
   if (!s) notFound();
   const exams = (await allResults()).rows.filter((r) => r.source === s.source && r.studentRef === s.id);
   const site = s.source === "site" ? await db.siteStudent.findUnique({ where: { id: s.id } }) : null;
+  const profile = s.source === "app" ? await db.studentProfile.findUnique({ where: { userId: s.id } }) : null;
   // chapter marks across the latest exams
   const recent = exams.slice(0, RECENT);
   const items = s.source === "site"
@@ -35,7 +36,26 @@ export default async function StudentRecord({ params }: { params: { source: stri
         <Stat label="Exams finished" value={s.exams} /><Stat label="Average marks" value={s.average === null ? "—" : `${s.average}%`} /><Stat label="Best marks" value={s.best === null ? "—" : `${s.best}%`} /><Stat label="Last exam" value={s.lastExamAt ? fmtDate(s.lastExamAt) : "—"} />
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
-        <StudentEditor source={s.source} id={s.id} initial={{ name: s.name, email: s.email, phone: s.phone, className: s.className, school: s.school, city: site?.city ?? "", state: site?.state ?? "" }} />
+        <StudentEditor
+          source={s.source}
+          id={s.id}
+          initial={{
+            name: s.name,
+            email: s.email,
+            phone: s.phone,
+            className: s.className,
+            school: s.school,
+            city: site?.city ?? "",
+            state: site?.state ?? "",
+            joinedAt: s.joinedAt.toISOString().slice(0, 10),
+            lastSeenAt: site ? site.lastSeenAt.toISOString().slice(0, 10) : "",
+            examDate: profile?.examDate ? profile.examDate.toISOString().slice(0, 10) : "",
+            dailyHours: String(profile?.dailyHours ?? 6),
+            dailyQuestionTarget: String(profile?.dailyQuestionTarget ?? 60),
+            streak: String(profile?.streak ?? 0),
+            longestStreak: String(profile?.longestStreak ?? 0),
+          }}
+        />
         <div className="space-y-6 lg:col-span-2">
           <Card>
             <h2 className="h2 mb-3">All exams and marks</h2>
