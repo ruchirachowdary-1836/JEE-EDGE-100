@@ -2,10 +2,16 @@ import type { Metadata, Viewport } from "next";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { Interactions } from "@/components/Interactions";
+import { SITE_URL } from "@/lib/site";
+
+const about = "Free JEE Main and Advanced 2027 preparation: notes, practice, mock tests, labs and revision.";
 
 export const metadata: Metadata = {
+  ...(SITE_URL && { metadataBase: new URL(SITE_URL), alternates: { canonical: "./" } }),
+  openGraph: { type: "website", siteName: "JEE EDGE 100", locale: "en_IN", title: "JEE EDGE 100", description: about },
+  twitter: { card: "summary" },
   title: { default: "JEE EDGE 100", template: "%s · JEE EDGE 100" },
-  description: "Free JEE Main and Advanced 2027 preparation: notes, practice, mock tests, labs and revision.",
+  description: about,
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg" },
 };

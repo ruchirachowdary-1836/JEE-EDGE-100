@@ -1,7 +1,7 @@
 import { getCurrentUser } from "@/lib/auth";
 import { ContactForm } from "./ContactForm";
 
-export const metadata = { title: "Contact" };
+export const metadata = { title: "Contact", description: "Send a message to the JEE EDGE 100 team." };
 
 export default async function ContactPage() {
   const user = await getCurrentUser();

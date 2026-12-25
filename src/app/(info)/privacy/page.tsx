@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Legal } from "../Legal";
 
-export const metadata = { title: "Privacy Policy" };
+export const metadata = { title: "Privacy Policy", description: "What JEE EDGE 100 stores about you, why, and who can see it." };
 
 export default function Privacy() {
   return <Legal title="Privacy Policy" updated="26 December 2026" sections={[

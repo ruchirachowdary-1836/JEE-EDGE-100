@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Legal } from "../Legal";
 
-export const metadata = { title: "Terms and Conditions" };
+export const metadata = { title: "Terms and Conditions", description: "The rules for using JEE EDGE 100." };
 
 export default function Terms() {
   return <Legal title="Terms and Conditions" updated="26 December 2026" sections={[

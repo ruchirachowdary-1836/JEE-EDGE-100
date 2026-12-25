@@ -175,3 +175,13 @@ html:not(.dark) .wall-orb { opacity: 0.7; }
   .wall { display: none; }
   .fold { display: block; visibility: visible; opacity: 1; }
 }
+
+/* Phones: blurring what is behind a card while the background moves keeps the processor busy all the time. */
+@media (max-width: 767px) {
+  .glass { background: var(--surface); backdrop-filter: none; }
+  .wall-orb, .wall-dot { animation: none; }
+  .wall-dot { opacity: 0.4; }
+  .wall-sym { display: none; }
+  /* the long home page: sections further down are laid out only when they come near */
+  #home main > section:not(:first-child) { content-visibility: auto; contain-intrinsic-size: auto 700px; }
+}

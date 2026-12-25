@@ -5,6 +5,7 @@ import type { CSSProperties } from "react";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { noteCards } from "@/lib/note-cards";
+import { SITE_ABOUT, siteBase } from "@/lib/site";
 import { SUBJECT_META } from "@/lib/utils";
 import { CountUp, Reveal } from "@/components/motion";
 import { HeroArt } from "@/components/landing/HeroArt";
@@ -49,12 +50,19 @@ const library = unstable_cache(async () => {
 const ICON = { physics: Sparkles, chemistry: FileText, mathematics: Sigma } as Record<string, typeof Sigma>;
 
 export default async function Home() {
-  const [user, lib] = await Promise.all([getCurrentUser(), library()]);
+  // a visitor can still read this page while the database is down
+  const [user, lib] = await Promise.all([getCurrentUser(), library()]).catch((e) => { console.error("Home page without the database:", e); return [null, null] as const; });
+  const base = siteBase();
+  const facts = { "@context": "https://schema.org", "@graph": [
+    { "@type": "WebSite", "@id": `${base}/#site`, url: `${base}/`, name: "JEE EDGE 100", description: SITE_ABOUT, inLanguage: "en-IN", publisher: { "@id": `${base}/#org` } },
+    { "@type": "EducationalOrganization", "@id": `${base}/#org`, name: "JEE EDGE", url: `${base}/`, logo: `${base}/icon.svg` },
+  ] };
   const home = user ? (user.role === "ADMIN" ? "/admin" : "/dashboard") : null;
-  const stats = [[lib.questions, "practice questions with solutions"], [lib.notes, "topics with full notes"], [lib.cards, "flashcards"], [lib.lessons, "interactive lessons"]] as const;
+  const stats = lib && ([[lib.questions, "practice questions with solutions"], [lib.notes, "topics with full notes"], [lib.cards, "flashcards"], [lib.lessons, "interactive lessons"]] as const);
   const word = (t: string, i: number) => <span key={t} className="fade-up inline-block" style={{ "--i": i } as CSSProperties}>{t}&nbsp;</span>;
   return (
     <div id="home" className="overflow-x-clip">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(facts).replace(/</g, "\\u003c") }} />
       <Wallpaper variant="landing" />
       <SiteNav home={home} />
       <main>
@@ -73,11 +81,11 @@ export default async function Home() {
           <HeroArt />
         </section>
 
-        <section aria-label="What is in the library" className="mx-auto max-w-7xl px-4 sm:px-6">
+        {stats && <section aria-label="What is in the library" className="mx-auto max-w-7xl px-4 sm:px-6">
           <dl className="glass grid grid-cols-2 gap-6 p-6 text-center lg:grid-cols-4">
             {stats.map(([n, label]) => <div key={label} className="flex flex-col-reverse"><dt className="muted text-sm">{label}</dt><dd className="font-display text-3xl font-bold sm:text-4xl"><CountUp value={n} /></dd></div>)}
           </dl>
-        </section>
+        </section>}
 
         <section id="features" className="mx-auto max-w-7xl scroll-mt-20 px-4 pt-24 sm:px-6">
           <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Everything between today and exam day</h2>
@@ -94,7 +102,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="resources" className="mx-auto max-w-7xl scroll-mt-20 px-4 pt-24 sm:px-6">
+        {lib && <section id="resources" className="mx-auto max-w-7xl scroll-mt-20 px-4 pt-24 sm:px-6">
           <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Study Resources</h2>
           <p className="muted mt-3 max-w-2xl">The library follows the official JEE Main 2027 syllabus, and marks anything that goes beyond it.</p>
           <div className="mt-10 grid gap-4 md:grid-cols-3">
@@ -109,7 +117,7 @@ export default async function Home() {
               </Reveal>
             ); })}
           </div>
-        </section>
+        </section>}
 
         <section id="how" className="mx-auto max-w-7xl scroll-mt-20 px-4 pt-24 sm:px-6">
           <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">How it works</h2>
