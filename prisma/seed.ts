@@ -1,5 +1,6 @@
 /* Idempotent seed: loads the structured content library from /content into PostgreSQL.
  * Run with `npm run db:seed`. Safe to re-run — rows are upserted by slug or deterministic id. */
+import { addSamples, removeSamples } from "@/lib/sample-data";
 import { PrismaClient, Prisma, type QuestionType, type Difficulty } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { SYLLABUS } from "../content/syllabus";
@@ -35,6 +36,19 @@ async function syncAdmin(email: string, password: string, created: boolean) {
     console.log("  admin login updated from SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD");
   }
   await db.appConfig.upsert({ where: { key }, create: { key, value: { email, hash } }, update: { value: { email, hash } } });
+}
+
+/** Adds the sample students once, so ones the admin deletes stay deleted. SAMPLE_STUDENTS=off removes them all. */
+async function seedSamples() {
+  const key = "sampleStudents";
+  if (process.env.SAMPLE_STUDENTS?.trim().toLowerCase() === "off") {
+    await removeSamples(db);
+    await db.appConfig.deleteMany({ where: { key } });
+  } else if (!(await db.appConfig.findUnique({ where: { key } }))) {
+    const r = await addSamples(db);
+    await db.appConfig.create({ data: { key, value: r } });
+    console.log(`  added ${r.students} sample students with ${r.exams} exams`);
+  }
 }
 
 async function main() {
@@ -268,6 +282,8 @@ async function main() {
     }
     if (role === "ADMIN") await syncAdmin(email, password, !existing);
   }
+
+  await seedSamples();
 
   const counts = await Promise.all([db.chapter.count(), db.topic.count(), db.note.count(), db.formula.count(), db.question.count(), db.animation.count()]);
   console.log(`Done: ${counts[0]} chapters, ${counts[1]} topics, ${counts[2]} notes, ${counts[3]} formulas, ${counts[4]} questions, ${counts[5]} animated lessons.`);

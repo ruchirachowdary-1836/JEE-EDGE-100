@@ -3,7 +3,6 @@ import { Download, Users, FileCheck2, Percent, CalendarDays } from "lucide-react
 import { Card, Empty, PageHeader, Stat } from "@/components/ui";
 import { BarSeries } from "@/components/charts";
 import { fmtDate, istDay, pct } from "@/lib/utils";
-import { SampleTag } from "@/components/SampleTag";
 import { allResults, filterResults, LIST_CAP, type ResultFilter } from "@/lib/site-results";
 
 export const metadata = { title: "Exam marks" };
@@ -47,7 +46,7 @@ export default async function ResultsAdmin({ searchParams }: { searchParams: Res
               <thead><tr className="muted border-b border-[var(--border)] text-left text-xs uppercase"><th className="p-3">Student</th><th className="p-3">Details</th><th className="p-3">Exam</th><th className="p-3 text-right">Marks</th><th className="p-3">Right / wrong / blank</th><th className="p-3">Date</th></tr></thead>
               <tbody>{list.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((r) => (
                 <tr key={`${r.source}${r.id}`} className="border-b border-[var(--border)] last:border-0">
-                  <td className="p-3"><Link href={`/admin/results/${r.source}/${r.id}`} className="link font-semibold">{r.name}</Link><SampleTag id={r.id} /><div className="muted text-xs">{r.source === "app" ? "Study app" : r.className || "Public site"}</div></td>
+                  <td className="p-3"><Link href={`/admin/results/${r.source}/${r.id}`} className="link font-semibold">{r.name}</Link><div className="muted text-xs">{r.source === "app" ? "Study app" : r.className || "Public site"}</div></td>
                   <td className="p-3 text-xs"><div>{[r.school, r.place].filter(Boolean).join(" · ") || "—"}</div><div className="muted">{[r.email, r.phone].filter(Boolean).join(" · ")}</div></td>
                   <td className="p-3">{r.title}</td>
                   <td className="whitespace-nowrap p-3 text-right font-semibold">{r.score} / {r.max}</td>

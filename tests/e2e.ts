@@ -395,14 +395,8 @@ async function main() {
     expect((await admin.req("DELETE", `/api/admin/students?${q}`)).status === 200, "delete failed");
     expect((await db.siteResult.count({ where: { studentId: id } })) === 0 && (await db.siteSession.count({ where: { studentId: id } })) === 0, "data kept after delete");
     expect((await post("/api/results", body)).status === 401, "deleted student can still send");
-    // sample students: admin only, labelled, and removing them leaves real students alone
-    const samples = () => db.siteStudent.count({ where: { id: { startsWith: "sample-" } } });
-    const had = await samples(), real = (await db.siteStudent.count()) - had;
-    expect([401, 403].includes((await B.req("POST", "/api/admin/sample")).status), "a student can add samples");
-    expect((await admin.req("POST", "/api/admin/sample")).status === 200 && (await samples()) === 15, "samples not added");
-    expect(String((await admin.req("GET", "/admin/students")).body).includes("Sample</span>"), "samples not labelled");
-    expect((await admin.req("DELETE", "/api/admin/sample")).status === 200 && (await samples()) === 0 && (await db.siteStudent.count()) === real, "remove touched the wrong records");
-    if (had) await admin.req("POST", "/api/admin/sample");
+    const sample = await db.siteStudent.findFirst({ where: { id: { startsWith: "sample-" } } });
+    if (sample) expect((await admin.req("PATCH", "/api/admin/students", { ...edit, id: sample.id, email: "x@example.com" })).status === 400, "a sample student can be renamed");
     const me = await db.user.findFirstOrThrow({ where: { role: "ADMIN" } });
     expect((await admin.req("DELETE", `/api/admin/students?source=app&id=${me.id}`)).status === 404, "an admin account can be deleted here");
     return "35/300 marked on the server";

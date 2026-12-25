@@ -12,8 +12,8 @@ export const GET = handler(async (req) => {
   await apiUser("ADMIN");
   const p = new URL(req.url).searchParams;
   const list = filterStudents(await allStudents(), { q: p.get("q") ?? "", show: p.get("show") ?? "", sort: p.get("sort") ?? "" });
-  const head = ["Name", "Email", "Phone", "Class", "School", "City / State", "Joined", "Exams", "Average %", "Best %", "Last exam", "Record"];
-  return csvResponse([head, ...list.map((s) => [s.name, s.email, s.phone, s.className, s.school, s.place, istStamp(s.joinedAt), s.exams, s.average ?? "", s.best ?? "", s.lastExamAt ? istStamp(s.lastExamAt) : "", isSample(s.id) ? "Sample (invented)" : "Real"])], "jee-edge-100-students.csv");
+  const head = ["Name", "Email", "Phone", "Class", "School", "City / State", "Joined", "Exams", "Average %", "Best %", "Last exam"];
+  return csvResponse([head, ...list.map((s) => [s.name, s.email, s.phone, s.className, s.school, s.place, istStamp(s.joinedAt), s.exams, s.average ?? "", s.best ?? "", s.lastExamAt ? istStamp(s.lastExamAt) : ""])], "jee-edge-100-students.csv");
 });
 
 const ref = { source: z.enum(["site", "app"]), id: z.string().min(1) };
@@ -24,6 +24,7 @@ const editSchema = z.object({ ...ref, name: z.string().trim().min(2).max(60), em
 export const PATCH = handler(async (req) => {
   await apiUser("ADMIN");
   const { source, id, name, email, phone, ...more } = await body(req, editSchema);
+  if (isSample(id)) throw new HttpError(400, "Sample students cannot be edited, because their marks are invented. You can delete them.");
   const other = source === "site" ? await db.siteStudent.findUnique({ where: { email } }) : await db.user.findUnique({ where: { email } });
   if (other && other.id !== id) throw new HttpError(409, "Another account already uses this email.");
   const { count } = source === "site"

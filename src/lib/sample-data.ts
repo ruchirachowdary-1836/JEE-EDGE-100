@@ -4,7 +4,7 @@ import { PAPERS_2027 } from "@site/lib/mocks";
 import { scoreTest, toMeta, toReport } from "@site/lib/score";
 import { SAMPLE_PREFIX } from "./sample";
 
-/** Invented students for demonstrations. Their ids start with "sample-", so the dashboard, CSV files and marksheets label them. */
+/** Invented students for demonstrations. Their ids start with "sample-", and their names say "Sample Student", so they cannot be mistaken for real ones. */
 const byId = new Map(ALL_QUESTIONS_WITH_MOCKS.map((q) => [q.id, q]));
 const metaById = new Map(ALL_QUESTIONS_WITH_MOCKS.map((q) => [q.id, toMeta(q)]));
 const DAY = 86400_000;

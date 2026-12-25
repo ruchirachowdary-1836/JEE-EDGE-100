@@ -1,6 +1,6 @@
 /* Adds or removes the invented students of src/lib/sample-data.ts in the LOCAL database.
  *   npm run sample:add / npm run sample:remove
- * On a hosted app, use the button on the admin Students page instead. */
+ * On a hosted app the seed adds them once; set SAMPLE_STUDENTS=off and deploy to remove them. */
 import { PrismaClient } from "@prisma/client";
 import { addSamples, removeSamples } from "@/lib/sample-data";
 
