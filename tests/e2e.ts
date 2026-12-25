@@ -229,7 +229,7 @@ async function main() {
   });
   await check("re-seeding content mid-mock keeps option ids (saved answers stay valid)", async () => {
     const before = await db.questionOption.findMany({ where: { questionId: { in: mockQs.map((q) => q.id) } }, select: { id: true } });
-    execSync("npx tsx prisma/seed.ts", { stdio: "ignore", env: { ...process.env } });
+    execSync("npx tsx prisma/seed.ts", { stdio: "pipe", env: { ...process.env } });
     const after = new Set((await db.questionOption.findMany({ where: { questionId: { in: mockQs.map((q) => q.id) } }, select: { id: true } })).map((o) => o.id));
     expect(before.length > 0 && before.every((o) => after.has(o.id)), `${before.filter((o) => !after.has(o.id)).length} option ids changed`);
     const stillLinked = await db.mockAttempt.findUnique({ where: { id: attemptId } });
@@ -395,6 +395,14 @@ async function main() {
     expect((await admin.req("DELETE", `/api/admin/students?${q}`)).status === 200, "delete failed");
     expect((await db.siteResult.count({ where: { studentId: id } })) === 0 && (await db.siteSession.count({ where: { studentId: id } })) === 0, "data kept after delete");
     expect((await post("/api/results", body)).status === 401, "deleted student can still send");
+    // sample students: admin only, labelled, and removing them leaves real students alone
+    const samples = () => db.siteStudent.count({ where: { id: { startsWith: "sample-" } } });
+    const had = await samples(), real = (await db.siteStudent.count()) - had;
+    expect([401, 403].includes((await B.req("POST", "/api/admin/sample")).status), "a student can add samples");
+    expect((await admin.req("POST", "/api/admin/sample")).status === 200 && (await samples()) === 15, "samples not added");
+    expect(String((await admin.req("GET", "/admin/students")).body).includes("Sample</span>"), "samples not labelled");
+    expect((await admin.req("DELETE", "/api/admin/sample")).status === 200 && (await samples()) === 0 && (await db.siteStudent.count()) === real, "remove touched the wrong records");
+    if (had) await admin.req("POST", "/api/admin/sample");
     const me = await db.user.findFirstOrThrow({ where: { role: "ADMIN" } });
     expect((await admin.req("DELETE", `/api/admin/students?source=app&id=${me.id}`)).status === 404, "an admin account can be deleted here");
     return "35/300 marked on the server";
