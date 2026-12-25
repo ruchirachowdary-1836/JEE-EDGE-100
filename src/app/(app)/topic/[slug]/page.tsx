@@ -8,6 +8,9 @@ import { TeX } from "@/components/Rich";
 import { NotesReader } from "./NotesReader";
 import { TopicActions } from "./TopicActions";
 import { SyllabusScope } from "@/components/SyllabusScope";
+import { MATERIAL } from "@/lib/materials";
+import { MaterialList } from "@/components/MaterialList";
+import { Layers } from "lucide-react";
 
 export default async function TopicPage({ params }: { params: { slug: string } }) {
   const user = await requireUser();
@@ -30,6 +33,8 @@ export default async function TopicPage({ params }: { params: { slug: string } }
     topicStats(user.id, [topic.id]),
     db.question.count({ where: { topicId: topic.id, publishStatus: "PUBLISHED", source: "PRACTICE" } }),
   ]);
+  const materials = await db.studyMaterial.findMany({ where: { publishStatus: "PUBLISHED", OR: [{ topicId: topic.id }, { topicId: null, chapterId: topic.chapterId }] }, select: MATERIAL, orderBy: { createdAt: "desc" } });
+  const hasCards = note?.publishStatus === "PUBLISHED";
   await logEvent(user.id, "NOTES", topic.name, `/topic/${topic.slug}`);
   const stat = stats.get(topic.id) ?? emptyStat(topic.id);
   const sections = (note?.sections ?? []) as { key: string; title: string; body: string; animationKey?: string }[];
@@ -40,7 +45,7 @@ export default async function TopicPage({ params }: { params: { slug: string } }
         eyebrow={`${topic.chapter.subject.name} · ${topic.chapter.name}`}
         title={topic.name}
         subtitle={<span className="flex flex-wrap items-center gap-2"><SubjectChip slug={topic.chapter.subject.slug} /><StageBadge stage={stat.stage} />{note && <ReviewBadge status={note.reviewStatus} />}</span>}
-        actions={<Link href={`/chapter/${topic.chapter.slug}`} className="btn-ghost">Chapter overview</Link>}
+        actions={<>{hasCards && <Link href={`/flashcards/${topic.chapter.slug}?topic=${topic.slug}`} className="btn-ghost"><Layers size={16} /> Flashcards</Link>}<Link href={`/chapter/${topic.chapter.slug}`} className="btn-ghost">Chapter overview</Link></>}
       />
       <TopicActions
         topicId={topic.id}
@@ -72,6 +77,7 @@ export default async function TopicPage({ params }: { params: { slug: string } }
           <NotesReader topicId={topic.id} sections={[]} initialHighlights={[]} initialPersonal={personal?.body ?? ""} />
         </div>
       )}
+      {materials.length > 0 && <Card className="mt-6"><h2 className="h2 mb-3">Study materials</h2><MaterialList items={materials} /></Card>}
       {(topic.formulas.length > 0 || topic.animations.length > 0) && (
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           {topic.formulas.length > 0 && (

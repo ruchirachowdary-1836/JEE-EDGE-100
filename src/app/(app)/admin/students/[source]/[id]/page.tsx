@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -7,11 +8,15 @@ import { fmtDate, pct } from "@/lib/utils";
 import { SUBJECT_NAME, type ReportInput } from "@/lib/report";
 import { allResults, allStudents, appReport } from "@/lib/site-results";
 import { StudentEditor } from "./StudentEditor";
+import { activityFor } from "@/lib/study";
+import { xpTotal } from "@/lib/xp";
+import { hours } from "@/components/focus/format";
 
 export const metadata = { title: "Student record" };
 const RECENT = 10;
 
 export default async function StudentRecord({ params }: { params: { source: string; id: string } }) {
+  await requireUser("ADMIN");
   const s = (await allStudents()).find((x) => x.source === params.source && x.id === params.id);
   if (!s) notFound();
   const exams = (await allResults()).rows.filter((r) => r.source === s.source && r.studentRef === s.id);
@@ -29,6 +34,11 @@ export default async function StudentRecord({ params }: { params: { source: stri
     v.n++; if (i.ok === true) v.right++; if (i.ok === false) v.wrong++; ch.set(k, v);
   }
   const weak = [...ch.values()].filter((v) => v.right < v.n).sort((a, b) => (b.n - b.right) * 4 + b.wrong - ((a.n - a.right) * 4 + a.wrong)).slice(0, 8);
+  const study = s.source === "app" ? await Promise.all([
+    activityFor(s.id), db.attempt.groupBy({ by: ["isCorrect"], where: { userId: s.id }, _count: true }),
+    db.studyEvent.findMany({ where: { userId: s.id }, orderBy: { createdAt: "desc" }, take: 8 }),
+  ]) : null;
+  const answers = study?.[1].reduce((a, x) => a + x._count, 0) ?? 0, right = study?.[1].find((x) => x.isCorrect)?._count ?? 0;
   const trend = [...recent].reverse().map((r) => ({ exam: fmtDate(r.takenAt), Marks: pct(r.score, r.max) }));
   return (
     <div>
@@ -58,6 +68,15 @@ export default async function StudentRecord({ params }: { params: { source: stri
           }}
         />
         <div className="space-y-6 lg:col-span-2">
+          {study && (
+            <Card>
+              <h2 className="h2 mb-3">Study activity</h2>
+              <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                {([["XP", xpTotal(study[0]).toLocaleString("en-IN")], ["Answers", answers ? `${answers} (${Math.round((right / answers) * 100)}% right)` : "0"], ["Topics studied", study[0].notesDone], ["Focus time", hours(study[0].focusSec)], ["Flashcards mastered", study[0].mastered], ["Streak", `${profile?.streak ?? 0} days`]] as const).map(([l, v]) => <div key={l}><dt className="muted text-xs">{l}</dt><dd className="font-display text-lg font-bold">{v}</dd></div>)}
+              </dl>
+              {study[2].length > 0 && <ul className="mt-4 space-y-1 border-t border-[var(--border)] pt-3 text-sm">{study[2].map((e) => <li key={e.id} className="flex justify-between gap-3"><span className="truncate">{e.label}</span><span className="muted shrink-0 text-xs">{fmtDate(e.createdAt)}</span></li>)}</ul>}
+            </Card>
+          )}
           <Card>
             <h2 className="h2 mb-3">All exams and marks</h2>
             {!exams.length ? <Empty title="No exam yet">Marks appear here after the first finished exam.</Empty> : (

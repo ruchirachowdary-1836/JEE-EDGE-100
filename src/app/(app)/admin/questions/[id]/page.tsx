@@ -1,9 +1,11 @@
+import { requireUser } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { QuestionEditor, type QForm } from "./QuestionEditor";
 
 export default async function QuestionAdmin({ params }: { params: { id: string } }) {
+  await requireUser("ADMIN");
   const isNew = params.id === "new";
   const q = isNew ? null : await db.question.findUnique({ where: { id: params.id }, include: { options: { orderBy: { order: "asc" } }, chapter: true, topic: true } });
   if (!isNew && !q) notFound();

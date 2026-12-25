@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { SIM_KEYS } from "@/lib/sim-keys";
@@ -6,6 +7,7 @@ import { AnimationAdmin } from "./AnimationAdmin";
 export const metadata = { title: "Admin · Animated lessons" };
 
 export default async function AdminAnimations() {
+  await requireUser("ADMIN");
   const [anims, chapters] = await Promise.all([
     db.animation.findMany({ include: { subject: true, chapter: true, topic: true }, orderBy: { title: "asc" } }),
     db.chapter.findMany({ orderBy: [{ subject: { order: "asc" } }, { order: "asc" }], select: { slug: true, name: true, subject: { select: { slug: true } }, topics: { select: { slug: true, name: true } } } }),

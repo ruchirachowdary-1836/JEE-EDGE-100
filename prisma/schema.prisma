@@ -110,42 +110,87 @@ enum CardType {
   FORMULA
   CONCEPT
   REACTION
+  /// built from a published note: "topic-slug~section~hash"
+  NOTE
+}
+
+enum CardMark {
+  MASTERED
+  REVISION
+}
+
+enum FocusMode {
+  FOCUS
+  SHORT
+  LONG
+}
+
+enum TimerStatus {
+  IDLE
+  RUNNING
+  PAUSED
+}
+
+enum MaterialKind {
+  FILE
+  LINK
 }
 
 // ───────────────────────────── Identity ─────────────────────────────
 
 model User {
-  id           String          @id @default(cuid())
-  email        String          @unique
-  name         String
-  phone        String          @default("")
-  className    String          @default("")
-  school       String          @default("")
-  city         String          @default("")
-  state        String          @default("")
-  passwordHash String
-  role         Role            @default(STUDENT)
-  createdAt    DateTime        @default(now())
-  profile      StudentProfile?
-  sessions     Session[]
-  attempts     Attempt[]
-  mockAttempts MockAttempt[]
-  bookmarks    Bookmark[]
-  highlights   Highlight[]
-  notes        PersonalNote[]
-  mistakes     MistakeEntry[]
-  progress     TopicProgress[]
-  plans        StudyPlan[]
-  reviewCards  ReviewCard[]
-  events       StudyEvent[]
+  id            String            @id @default(cuid())
+  email         String            @unique
+  name          String
+  phone         String            @default("")
+  className     String            @default("")
+  school        String            @default("")
+  city          String            @default("")
+  state         String            @default("")
+  passwordHash  String
+  role          Role              @default(STUDENT)
+  createdAt     DateTime          @default(now())
+  profile       StudentProfile?
+  sessions      Session[]
+  attempts      Attempt[]
+  mockAttempts  MockAttempt[]
+  bookmarks     Bookmark[]
+  highlights    Highlight[]
+  notes         PersonalNote[]
+  mistakes      MistakeEntry[]
+  progress      TopicProgress[]
+  plans         StudyPlan[]
+  reviewCards   ReviewCard[]
+  events        StudyEvent[]
+  resets        PasswordReset[]
+  focusTimer    FocusTimer?
+  focusSessions FocusSession[]
+  achievements  UserAchievement[]
 }
 
 model Session {
-  id        String   @id // SHA-256 of the cookie token; the raw token is never stored
+  id         String   @id // SHA-256 of the cookie token; the raw token is never stored
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  /// "Remember me": the cookie survives closing the browser
+  persistent Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// A forgotten password. An admin issues the link; only the SHA-256 of its token is stored.
+model PasswordReset {
+  id        String    @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// true when the user asked for it, false when an admin started it
+  requested Boolean   @default(true)
+  tokenHash String?   @unique
+  expiresAt DateTime?
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId])
 }
@@ -171,28 +216,28 @@ model AppConfig {
 // ───────────────────────────── Syllabus ─────────────────────────────
 
 model Subject {
-  id        String     @id @default(cuid())
-  slug      String     @unique
-  name      String
-  order     Int
-  chapters  Chapter[]
-  questions Question[]
+  id         String      @id @default(cuid())
+  slug       String      @unique
+  name       String
+  order      Int
+  chapters   Chapter[]
+  questions  Question[]
   animations Animation[]
 }
 
 model Chapter {
-  id             String         @id @default(cuid())
+  id             String               @id @default(cuid())
   subjectId      String
-  subject        Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  slug           String         @unique
+  subject        Subject              @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  slug           String               @unique
   name           String
   unit           String? // e.g. "Physical Chemistry"
   order          Int
-  planWeight     Int            @default(3) // 1-5 planning priority set by content team, not an exam statistic
-  syllabusStatus SyllabusStatus @default(EXAMINABLE)
-  summary        String         @default("")
-  publishStatus  PublishStatus  @default(PUBLISHED)
-  reviewStatus   ReviewStatus   @default(PENDING)
+  planWeight     Int                  @default(3) // 1-5 planning priority set by content team, not an exam statistic
+  syllabusStatus SyllabusStatus       @default(EXAMINABLE)
+  summary        String               @default("")
+  publishStatus  PublishStatus        @default(PUBLISHED)
+  reviewStatus   ReviewStatus         @default(PENDING)
   topics         Topic[]
   formulas       Formula[]
   comparisons    FormulaComparison[]
@@ -202,23 +247,24 @@ model Chapter {
   reactions      NamedReaction[]
   exceptions     InorganicException[]
   planTasks      PlanTask[]
+  materials      StudyMaterial[]
 
   @@index([subjectId, order])
 }
 
 model Topic {
-  id            String        @id @default(cuid())
+  id            String          @id @default(cuid())
   chapterId     String
-  chapter       Chapter       @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  slug          String        @unique
+  chapter       Chapter         @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  slug          String          @unique
   name          String
   order         Int
-  subtopics     String[]      @default([])
+  subtopics     String[]        @default([])
   /// taught on the platform but not listed in the JEE Main 2027 syllabus
-  beyondMain    String[]      @default([])
-  summary       String        @default("")
-  publishStatus PublishStatus @default(PUBLISHED)
-  reviewStatus  ReviewStatus  @default(PENDING)
+  beyondMain    String[]        @default([])
+  summary       String          @default("")
+  publishStatus PublishStatus   @default(PUBLISHED)
+  reviewStatus  ReviewStatus    @default(PENDING)
   note          Note?
   formulas      Formula[]
   questions     Question[]
@@ -226,6 +272,8 @@ model Topic {
   progress      TopicProgress[]
   highlights    Highlight[]
   personalNotes PersonalNote[]
+  conceptCards  ConceptCard[]
+  materials     StudyMaterial[]
 
   @@index([chapterId, order])
 }
@@ -245,12 +293,12 @@ model Note {
 }
 
 model Formula {
-  id                String                 @id @default(cuid())
-  slug              String                 @unique
+  id                String                  @id @default(cuid())
+  slug              String                  @unique
   chapterId         String
-  chapter           Chapter                @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  chapter           Chapter                 @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   topicId           String?
-  topic             Topic?                 @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  topic             Topic?                  @relation(fields: [topicId], references: [id], onDelete: SetNull)
   name              String
   expression        String // LaTeX
   variables         Json // [{ symbol, meaning, unit }]
@@ -273,11 +321,11 @@ model Formula {
   commonMistakes    String
   shortcuts         String
   limitations       String
-  publishStatus     PublishStatus          @default(DRAFT)
-  reviewStatus      ReviewStatus           @default(PENDING)
+  publishStatus     PublishStatus           @default(DRAFT)
+  reviewStatus      ReviewStatus            @default(PENDING)
   reviewNote        String?
   reviewedAt        DateTime?
-  updatedAt         DateTime               @updatedAt
+  updatedAt         DateTime                @updatedAt
   derivation        FormulaDerivationStep[]
 
   @@index([chapterId])
@@ -309,28 +357,30 @@ model FormulaComparison {
 }
 
 model Animation {
-  id             String        @id @default(cuid())
-  key            String        @unique // maps to a registered interactive component
-  title          String
-  subjectId      String
-  subject        Subject       @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  chapterId      String?
-  chapter        Chapter?      @relation(fields: [chapterId], references: [id], onDelete: SetNull)
-  topicId        String?
-  topic          Topic?        @relation(fields: [topicId], references: [id], onDelete: SetNull)
-  intro          String
-  steps          Json // [{ title, body }] shown in step-by-step mode
+  id              String        @id @default(cuid())
+  key             String        @unique // maps to a registered interactive component
+  title           String
+  subjectId       String
+  subject         Subject       @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  chapterId       String?
+  chapter         Chapter?      @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  topicId         String?
+  topic           Topic?        @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  intro           String
+  steps           Json // [{ title, body }] shown in step-by-step mode
   mathExplanation String
-  realLife       String
-  jeeApplication String
-  publishStatus  PublishStatus @default(DRAFT)
-  reviewStatus   ReviewStatus  @default(PENDING)
+  realLife        String
+  jeeApplication  String
+  publishStatus   PublishStatus @default(DRAFT)
+  reviewStatus    ReviewStatus  @default(PENDING)
 }
 
 model ConceptCard {
   id            String        @id @default(cuid())
   chapterId     String
   chapter       Chapter       @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  topicId       String?
+  topic         Topic?        @relation(fields: [topicId], references: [id], onDelete: SetNull)
   front         String
   back          String
   publishStatus PublishStatus @default(DRAFT)
@@ -367,20 +417,20 @@ model InorganicException {
 // ───────────────────────────── Questions ─────────────────────────────
 
 model Question {
-  id                 String           @id @default(cuid())
-  source             QuestionSource   @default(PRACTICE)
-  type               QuestionType     @default(MCQ)
+  id                 String             @id @default(cuid())
+  source             QuestionSource     @default(PRACTICE)
+  type               QuestionType       @default(MCQ)
   subjectId          String
-  subject            Subject          @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subject            Subject            @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   chapterId          String
-  chapter            Chapter          @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  chapter            Chapter            @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   topicId            String?
-  topic              Topic?           @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  topic              Topic?             @relation(fields: [topicId], references: [id], onDelete: SetNull)
   level              Int? // Question Gym level 1-5
-  difficulty         Difficulty       @default(MEDIUM)
+  difficulty         Difficulty         @default(MEDIUM)
   statement          String
   numericalAnswer    Float?
-  numericalTolerance Float            @default(0.01)
+  numericalTolerance Float              @default(0.01)
   /// for MATCH questions: { left: string[], right: string[] }
   matchLists         Json?
   solution           String
@@ -389,18 +439,18 @@ model Question {
   whyFormula         String
   altMethod          String?
   commonMistakes     String
-  approxTimeSec      Int              @default(120)
+  approxTimeSec      Int                @default(120)
   // PYQ attribution — required by the importer whenever source = PYQ
   pyqYear            Int?
   pyqSession         String?
   pyqShift           String?
   pyqDate            DateTime?
   sourceAttribution  String?
-  relatedIds         String[]         @default([])
-  publishStatus      PublishStatus    @default(DRAFT)
-  reviewStatus       ReviewStatus     @default(PENDING)
+  relatedIds         String[]           @default([])
+  publishStatus      PublishStatus      @default(DRAFT)
+  reviewStatus       ReviewStatus       @default(PENDING)
   reviewNote         String?
-  createdAt          DateTime         @default(now())
+  createdAt          DateTime           @default(now())
   options            QuestionOption[]
   attempts           Attempt[]
   mockItems          MockExamQuestion[]
@@ -493,12 +543,12 @@ model MockAttempt {
 
 model MockResponse {
   mockAttemptId     String
-  mockAttempt       MockAttempt     @relation(fields: [mockAttemptId], references: [id], onDelete: Cascade)
+  mockAttempt       MockAttempt      @relation(fields: [mockAttemptId], references: [id], onDelete: Cascade)
   questionId        String
   selectedOptionId  String?
   numericalResponse Float?
-  state             ResponseState   @default(NOT_VISITED)
-  timeSpentSec      Int             @default(0)
+  state             ResponseState    @default(NOT_VISITED)
+  timeSpentSec      Int              @default(0)
   isCorrect         Boolean?
   marks             Int?
   mistakeCategory   MistakeCategory?
@@ -624,6 +674,8 @@ model ReviewCard {
   lapses         Int       @default(0)
   dueAt          DateTime  @default(now())
   lastReviewedAt DateTime?
+  /// set by the student: MASTERED cards leave the queue, REVISION cards stay in it
+  mark           CardMark?
 
   @@unique([userId, cardType, itemId])
   @@index([userId, dueAt])
@@ -641,24 +693,104 @@ model StudyEvent {
   @@index([userId, createdAt])
 }
 
+/// The student's one live Pomodoro timer. Remaining time is always computed from the stored timestamps.
+model FocusTimer {
+  userId           String      @id
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode             FocusMode   @default(FOCUS)
+  status           TimerStatus @default(IDLE)
+  durationSec      Int         @default(1500)
+  /// seconds left at the last start, resume or pause
+  remainingSec     Int         @default(1500)
+  /// last start or resume; null unless running
+  startedAt        DateTime?
+  sessionStartedAt DateTime?
+  /// focus sessions finished in the current cycle
+  round            Int         @default(0)
+  focusMin         Int         @default(25)
+  shortMin         Int         @default(5)
+  longMin          Int         @default(15)
+  longEvery        Int         @default(4)
+  autoStart        Boolean     @default(true)
+  sound            Boolean     @default(true)
+  /// optimistic lock, so two open tabs cannot record one session twice
+  version          Int         @default(0)
+}
+
+model FocusSession {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode       FocusMode
+  plannedSec Int
+  /// time actually spent, without pauses
+  spentSec   Int
+  completed  Boolean
+  startedAt  DateTime
+  endedAt    DateTime
+
+  @@index([userId, endedAt])
+}
+
+model UserAchievement {
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key        String
+  unlockedAt DateTime  @default(now())
+  /// when the unlock animation was shown
+  seenAt     DateTime?
+
+  @@id([userId, key])
+}
+
+model ContactMessage {
+  id        String    @id @default(cuid())
+  name      String
+  email     String
+  message   String
+  createdAt DateTime  @default(now())
+  handledAt DateTime?
+}
+
+/// A file or link added by an admin. Files live in the database because the host's disk is not permanent.
+model StudyMaterial {
+  id            String        @id @default(cuid())
+  title         String
+  description   String        @default("")
+  kind          MaterialKind
+  chapterId     String
+  chapter       Chapter       @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  topicId       String?
+  topic         Topic?        @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  url           String?
+  fileName      String?
+  mime          String?
+  size          Int?
+  data          Bytes?
+  publishStatus PublishStatus @default(DRAFT)
+  createdAt     DateTime      @default(now())
+
+  @@index([chapterId])
+}
+
 /// A student of the public (static) site who agreed to share details and marks. No account or password.
 model SiteStudent {
-  id        String       @id @default(cuid())
-  name      String
-  className String       @default("")
-  school    String       @default("")
-  city      String       @default("")
-  state     String       @default("")
+  id         String        @id @default(cuid())
+  name       String
+  className  String        @default("")
+  school     String        @default("")
+  city       String        @default("")
+  state      String        @default("")
   /// lower case; the student enters with email and phone together
-  email     String       @unique
+  email      String        @unique
   /// +919876543210
-  phone     String
-  consentAt DateTime
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
-  lastSeenAt DateTime    @default(now())
-  results   SiteResult[]
-  sessions  SiteSession[]
+  phone      String
+  consentAt  DateTime
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  lastSeenAt DateTime      @default(now())
+  results    SiteResult[]
+  sessions   SiteSession[]
 }
 
 /// One signed-in browser of a public-site student. Only the SHA-256 of the token is stored.

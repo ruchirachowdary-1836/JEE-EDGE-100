@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/config";
 import { Card, PageHeader } from "@/components/ui";
@@ -7,6 +8,7 @@ import { MockBuilder, DeleteMock } from "./MockBuilder";
 export const metadata = { title: "Admin · Mock exams" };
 
 export default async function AdminMocks() {
+  await requireUser("ADMIN");
   const [mocks, settings, bank] = await Promise.all([
     db.mockExam.findMany({ where: { ownerId: null }, include: { _count: { select: { items: true, attempts: true } } }, orderBy: { createdAt: "desc" } }),
     getSettings(),

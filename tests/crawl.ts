@@ -9,8 +9,8 @@ async function login(email: string, password: string) {
 }
 
 async function crawl(cookie: string, label: string, limit = 1500) {
-  const seen = new Set<string>(["/dashboard"]);
-  const queue = ["/dashboard"];
+  const seen = new Set<string>(["/dashboard", "/"]);
+  const queue = ["/dashboard", "/"];
   const bad: string[] = [];
   const from = new Map<string, string>();
   while (queue.length && seen.size <= limit) {

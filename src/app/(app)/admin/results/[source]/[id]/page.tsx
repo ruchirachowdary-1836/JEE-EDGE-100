@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, PageHeader, Stat } from "@/components/ui";
@@ -9,6 +10,7 @@ import { fmtDate, SUBJECT_META } from "@/lib/utils";
 export const metadata = { title: "Student result" };
 
 export default async function ResultDetail({ params }: { params: { source: string; id: string } }) {
+  await requireUser("ADMIN");
   const site = params.source === "site" ? await siteReport(params.id) : null;
   const report = site?.report ?? (params.source === "app" ? await appReport(params.id) : null);
   if (!report) notFound();

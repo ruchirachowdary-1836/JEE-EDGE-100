@@ -1,175 +1,208 @@
 import Link from "next/link";
-import { Flame, Target, CheckCircle2, Timer, ArrowRight, CalendarClock, NotebookPen, Repeat, PlayCircle, TrendingDown, TrendingUp } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
+import { ArrowRight, CalendarClock, CheckCircle2, Dumbbell, Flame, Hourglass, Layers, Lock, NotebookPen, PlayCircle, Repeat, Sigma, Target, TrendingDown, TrendingUp, Trophy, Zap } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { syllabusWithStats, examDateFor, weakStrong } from "@/lib/queries";
-import { Card, PageHeader, ProgressRing, ProgressBar, Stat, SubjectChip } from "@/components/ui";
-import { LineSeries } from "@/components/charts";
-import { SUBJECT_META, startOfIstDay, daysBetween, fmtDate } from "@/lib/utils";
+import { achievementsFor, activityFor, chaptersDone, weekFor } from "@/lib/study";
+import { levelFor, xpTotal } from "@/lib/xp";
+import { focusView, loadTimer, settle } from "@/lib/focus-server";
+import { Card, ProgressRing, ProgressBar, SubjectChip } from "@/components/ui";
+import { BarSeries, LineSeries } from "@/components/charts";
+import { CountUp } from "@/components/motion";
+import { FocusWidget } from "@/components/focus/FocusWidget";
+import { hours } from "@/components/focus/format";
+import { SUBJECT_META, startOfIstDay, daysBetween, fmtDate, istDay, cn } from "@/lib/utils";
+import { AchievementToast } from "./AchievementToast";
+import { TaskList } from "./TaskList";
 
 export const metadata = { title: "Dashboard" };
 
+const KIND: Record<string, string> = { NOTES: "Notes", GYM: "Practice", PYQ: "PYQ", MOCK: "Mock test", REVISION: "Revision", FOCUS: "Focus", STUDIO: "Lesson" };
+
+function Tile({ icon, label, children, foot, i }: { icon: ReactNode; label: string; children: ReactNode; foot?: ReactNode; i: number }) {
+  return (
+    <div className="card fade-up min-w-0 p-4" style={{ "--i": i } as CSSProperties}>
+      <div className="muted flex items-center gap-1.5 text-xs font-semibold">{icon}{label}</div>
+      <div className="mt-1 font-display text-2xl font-bold">{children}</div>
+      {foot && <div className="muted mt-1.5 text-xs">{foot}</div>}
+    </div>
+  );
+}
+
 export default async function Dashboard() {
   const user = await requireUser();
-  const todayStart = startOfIstDay();
-  const [subjects, exam, todayAttempts, totals, mocks, dueCards, dueMistakes, events, plan] = await Promise.all([
-    syllabusWithStats(user.id),
-    examDateFor(user.id),
-    db.attempt.count({ where: { userId: user.id, createdAt: { gte: todayStart } } }),
-    db.attempt.groupBy({ by: ["isCorrect"], where: { userId: user.id }, _count: true }),
-    db.mockAttempt.findMany({ where: { userId: user.id, status: "SUBMITTED" }, orderBy: { submittedAt: "asc" }, take: 10, include: { mockExam: { select: { title: true } } } }),
-    db.reviewCard.count({ where: { userId: user.id, dueAt: { lte: new Date() } } }),
-    db.mistakeEntry.count({ where: { userId: user.id, resolved: false, nextReviewAt: { lte: new Date() } } }),
-    db.studyEvent.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 30 }),
-    db.studyPlan.findFirst({ where: { userId: user.id, active: true }, include: { tasks: { orderBy: [{ day: "asc" }] } } }),
+  const uid = user.id, now = new Date(), todayStart = startOfIstDay();
+  const { timer } = await settle(await loadTimer(uid));
+  const [subjects, exam, todayAttempts, totals, mocks, marks, dueCards, dueMistakes, events, plan, activity, week, focus, subjectRows, about] = await Promise.all([
+    syllabusWithStats(uid),
+    examDateFor(uid),
+    db.attempt.count({ where: { userId: uid, createdAt: { gte: todayStart } } }),
+    db.attempt.groupBy({ by: ["isCorrect"], where: { userId: uid }, _count: true }),
+    db.mockAttempt.findMany({ where: { userId: uid, status: "SUBMITTED" }, orderBy: { submittedAt: "desc" }, take: 10, select: { score: true } }),
+    db.reviewCard.groupBy({ by: ["mark"], where: { userId: uid }, _count: true }),
+    db.reviewCard.count({ where: { userId: uid, dueAt: { lte: now }, OR: [{ mark: null }, { mark: "REVISION" }] } }),
+    db.mistakeEntry.count({ where: { userId: uid, resolved: false, nextReviewAt: { lte: now } } }),
+    db.studyEvent.findMany({ where: { userId: uid }, orderBy: { createdAt: "desc" }, take: 40 }),
+    db.studyPlan.findFirst({ where: { userId: uid, active: true }, include: { tasks: { orderBy: [{ day: "asc" }] } } }),
+    activityFor(uid),
+    weekFor(uid),
+    focusView(timer),
+    db.subject.findMany({ select: { id: true, slug: true } }),
+    db.user.findUnique({ where: { id: uid }, select: { className: true, school: true } }),
   ]);
+  const lastBySubject = Object.fromEntries(await Promise.all(subjectRows.map(async (s) => [s.slug, (await db.attempt.findFirst({ where: { userId: uid, question: { subjectId: s.id } }, orderBy: { createdAt: "desc" }, select: { createdAt: true, question: { select: { chapter: { select: { name: true } } } } } }))] as const)));
 
-  const solved = totals.reduce((a, t) => a + t._count, 0);
-  const correct = totals.find((t) => t.isCorrect)?._count ?? 0;
-  const accuracy = solved ? Math.round((correct / solved) * 100) : 0;
-  const daysLeft = Math.max(0, daysBetween(new Date(), exam.date));
-  const overall = Math.round(subjects.reduce((a, s) => a + s.studiedPct, 0) / Math.max(1, subjects.length));
+  const answered = totals.reduce((a, t) => a + t._count, 0), correct = totals.find((t) => t.isCorrect)?._count ?? 0;
+  const daysLeft = Math.max(0, daysBetween(now, exam.date));
+  const allTopics = subjects.flatMap((s) => s.chapters.flatMap((c) => c.topics));
+  const overall = Math.round((allTopics.filter((t) => t.stat.notesDone).length / Math.max(1, allTopics.length)) * 100);
   const { weak, strong, rated } = weakStrong(subjects);
   const target = exam.profile?.dailyQuestionTarget ?? 60;
+  // the stored streak is only updated by study, so a broken one must not be shown as alive
+  const yesterday = istDay(new Date(Date.now() - 86400_000));
+  const streak = exam.profile && (exam.profile.lastActiveDay === istDay() || exam.profile.lastActiveDay === yesterday) ? exam.profile.streak : 0;
+  const longest = exam.profile?.longestStreak ?? 0;
 
-  // unique recent items
+  const xp = xpTotal(activity), level = levelFor(xp);
+  const awards = await achievementsFor(uid, { ...activity, longestStreak: longest, chaptersDone: chaptersDone(subjects) });
+  const nextAwards = awards.filter((a) => !a.unlocked).sort((a, b) => b.value / b.goal - a.value / a.goal).slice(0, 2);
+  const mark = (m: string) => marks.find((x) => x.mark === m)?._count ?? 0;
+
   const seen = new Set<string>();
-  const recent = events.filter((e) => (seen.has(e.href) ? false : (seen.add(e.href), true))).slice(0, 6);
-  const cont = recent.find((e) => e.kind === "NOTES" || e.kind === "GYM") ?? recent[0];
+  const recent = events.filter((e) => (seen.has(e.href) ? false : (seen.add(e.href), true)));
+  const resume = recent.filter((e) => ["NOTES", "GYM", "STUDIO"].includes(e.kind)).slice(0, 3);
+  const cont = resume[0] ?? recent[0];
 
-  let todayTasks: NonNullable<typeof plan>["tasks"] = [];
-  let planDay = 0;
-  if (plan) {
-    planDay = daysBetween(startOfIstDay(plan.startDate), todayStart) + 1;
-    todayTasks = plan.tasks.filter((t) => t.day === planDay);
-  }
-
-  const mockData = mocks.map((m, i) => ({ name: `#${i + 1}`, score: m.score ?? 0 }));
-  const maxScore = Math.max(300, ...mockData.map((m) => m.score));
+  const planDay = plan ? daysBetween(startOfIstDay(plan.startDate), todayStart) + 1 : 0;
+  const todayTasks = plan?.tasks.filter((t) => t.day === planDay) ?? [];
+  const nextTasks = plan?.tasks.filter((t) => t.day > planDay && !t.completedAt && t.kind !== "BUFFER").slice(0, 3) ?? [];
+  const mockData = [...mocks].reverse().map((m, i) => ({ name: `#${i + 1}`, score: m.score ?? 0 }));
 
   return (
     <div className="space-y-6">
-      <div className="card bg-hero relative overflow-hidden card-pad">
-        <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+      <AchievementToast items={awards.filter((a) => a.isNew)} />
+
+      <div className="card bg-hero card-pad flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-start gap-4">
+          <Link href="/settings" className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-electric-500 to-violet-600 font-display text-xl font-bold text-white" aria-label="Your profile">{user.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")}</Link>
           <div>
-            <div className="text-xs font-bold uppercase tracking-[0.2em] text-electric-500">Welcome back</div>
-            <h1 className="h1 mt-1">{user.name.split(" ")[0]}, let's make today count.</h1>
-            <p className="muted mt-2 max-w-xl text-sm">
-              {cont ? <>Pick up where you left off: <Link href={cont.href} className="link">{cont.label}</Link>.</> : <>Start with the <Link className="link" href="/syllabus">syllabus</Link> or generate your <Link className="link" href="/plan">60-day plan</Link>.</>}
-            </p>
+            <h1 className="h1">Welcome back, {user.name.split(" ")[0]}</h1>
+            <p className="muted mt-1 text-sm">{[about?.className, about?.school].filter(Boolean).join(" · ") || <Link href="/settings" className="link">Complete your profile</Link>}</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              {cont && <Link href={cont.href} className="btn-primary"><PlayCircle size={16} /> Continue learning</Link>}
-              <Link href="/plan" className="btn-ghost"><CalendarClock size={16} /> Today's plan</Link>
+              <Link href={cont?.href ?? "/syllabus"} className="btn-primary"><PlayCircle size={16} /> {cont ? "Continue learning" : "Start learning"}</Link>
+              <Link href="/plan" className="btn-ghost"><CalendarClock size={16} /> Study plan</Link>
             </div>
           </div>
-          <div className="flex items-center gap-6">
-            <div className="text-center">
-              <div className="font-display text-5xl font-bold tabular-nums text-electric-500">{daysLeft}</div>
-              <div className="muted text-xs font-semibold uppercase tracking-wide">days to exam</div>
-              <div className="muted text-xs">{fmtDate(exam.date)} · <Link href="/settings" className="link">change</Link></div>
-            </div>
-            <ProgressRing value={overall} size={110} sub="studied" />
+        </div>
+        <div className="flex items-center gap-6">
+          <div className="text-center">
+            <div className="font-display text-5xl font-bold text-electric-600 dark:text-electric-300"><CountUp value={daysLeft} /></div>
+            <div className="muted text-xs font-semibold">days to exam</div>
+            <div className="muted text-xs">{fmtDate(exam.date)} · <Link href="/settings" className="link">change</Link></div>
           </div>
+          <ProgressRing value={overall} size={110} label={<CountUp value={overall} suffix="%" />} sub="studied" />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Daily streak" value={<span className="flex items-center gap-1">{exam.profile?.streak ?? 0}<Flame size={20} className="text-orange-500" /></span>} hint={`Best: ${exam.profile?.longestStreak ?? 0} days`} />
-        <Stat label="Questions today" value={`${todayAttempts}/${target}`} hint={<ProgressBar value={Math.round((todayAttempts / Math.max(1, target)) * 100)} className="mt-1 w-full max-w-[7rem]" />} icon={<Target size={18} />} />
-        <Stat label="Questions solved" value={solved} hint="all practice and tests" icon={<CheckCircle2 size={18} />} />
-        <Stat label="Accuracy" value={`${accuracy}%`} hint={solved ? `${correct} correct` : "no attempts yet"} icon={<Timer size={18} />} />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <Tile i={0} icon={<Target size={14} />} label="Daily goal, questions" foot={<ProgressBar value={Math.min(100, Math.round((todayAttempts / Math.max(1, target)) * 100))} />}><CountUp value={todayAttempts} /><span className="muted text-base font-medium"> / {target}</span></Tile>
+        <Tile i={1} icon={<Flame size={14} className="text-orange-500" />} label="Streak" foot={`Best: ${longest} ${longest === 1 ? "day" : "days"}`}><CountUp value={streak} /> {streak === 1 ? "day" : "days"}</Tile>
+        <Tile i={2} icon={<Hourglass size={14} />} label="Focus time" foot={`Today: ${hours(focus.today.seconds)}`}>{hours(focus.total.seconds)}</Tile>
+        <Tile i={3} icon={<Zap size={14} className="text-violet-500" />} label={`Level ${level.level}`} foot={<ProgressBar value={level.pct} color="bg-violet-500" />}><CountUp value={xp} suffix=" XP" /></Tile>
+        <div className="col-span-2 lg:col-span-1"><Tile i={4} icon={<CheckCircle2 size={14} />} label="Accuracy" foot={answered ? `${correct} of ${answered} answers correct` : "No answers yet"}>{answered ? <CountUp value={Math.round((correct / answered) * 100)} suffix="%" /> : "—"}</Tile></div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="h2">Syllabus completion</h2>
-            <Link href="/syllabus" className="link text-sm">Open syllabus</Link>
-          </div>
-          <div className="grid gap-5 sm:grid-cols-3">
-            {subjects.map((s) => (
-              <Link key={s.slug} href={`/syllabus/${s.slug}`} className="rounded-xl border border-[var(--border)] p-4 transition hover:border-electric-400">
-                <div className="flex flex-wrap items-center justify-between gap-1">
-                  <SubjectChip slug={s.slug} />
-                  <span className="muted whitespace-nowrap text-xs">{s.chapters.length} chapters</span>
-                </div>
-                <div className="mt-3 flex flex-col items-center gap-3 text-center 2xl:flex-row 2xl:text-left">
-                  <ProgressRing value={s.studiedPct} size={72} stroke={7} color={SUBJECT_META[s.slug].color} />
-                  <div className="text-xs">
-                    <div><span className="font-semibold">{s.progressScore}</span> <span className="muted">progress score</span></div>
-                    <div><span className="font-semibold">{s.attempts}</span> <span className="muted">attempts</span></div>
-                    <div><span className="font-semibold">{s.attempts ? `${s.accuracy}%` : "—"}</span> <span className="muted">accuracy</span></div>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-          <p className="muted mt-3 text-xs">Completion = topics whose notes you have finished. Progress score weighs each topic by stage: studied 25, practised 50, revised 75, mastered 100.</p>
-        </Card>
-
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card>
-          <h2 className="h2 mb-3">Today</h2>
-          {plan ? (
-            todayTasks.length ? (
-              <ul className="space-y-2">
-                {todayTasks.map((t) => (
-                  <li key={t.id} className="flex items-start gap-2 text-sm">
-                    <CheckCircle2 size={16} className={t.completedAt ? "mt-0.5 text-emerald-500" : "muted mt-0.5"} />
-                    <span className={t.completedAt ? "muted line-through" : ""}>{t.title} <span className="muted">· {t.minutes} min</span></span>
-                  </li>
+          <h2 className="h2 mb-3">Continue Learning</h2>
+          {resume.length ? <div className="space-y-2">{resume.map((e) => (
+            <Link key={e.id} href={e.href} className="card-lift flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] px-3 py-3 text-sm"><span className="min-w-0"><span className="muted block text-xs">{KIND[e.kind] ?? e.kind}</span><span className="block truncate font-semibold">{e.label}</span></span><ArrowRight size={15} className="shrink-0" /></Link>
+          ))}</div> : <p className="muted text-sm">Open a topic in the <Link href="/syllabus" className="link">syllabus</Link> and it will be waiting here next time.</p>}
+        </Card>
+        <Card>
+          <div className="mb-3 flex items-center justify-between"><h2 className="h2">Daily Tasks</h2><Link href="/plan" className="link shrink-0 whitespace-nowrap text-sm">Plan</Link></div>
+          {!plan ? <p className="muted text-sm">No plan yet. <Link href="/plan" className="link">Generate your 60-day plan</Link>.</p>
+            : todayTasks.length ? <TaskList tasks={todayTasks.map((t) => ({ id: t.id, title: t.title, minutes: t.minutes, done: !!t.completedAt }))} />
+            : <p className="muted text-sm">Nothing is scheduled for today.</p>}
+        </Card>
+        <FocusWidget initial={focus} />
+      </div>
+
+      <section>
+        <div className="mb-3 flex items-center justify-between"><h2 className="h2">Subject Progress</h2><Link href="/syllabus" className="link shrink-0 whitespace-nowrap text-sm">Open syllabus</Link></div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {subjects.map((s) => {
+            const done = s.chapters.filter((c) => c.topics.length && c.studiedPct === 100).length, last = lastBySubject[s.slug];
+            return (
+              <Link key={s.slug} href={`/syllabus/${s.slug}`} className="card card-lift block p-5">
+                <div className="flex items-center gap-4">
+                  <ProgressRing value={s.studiedPct} size={76} stroke={7} color={SUBJECT_META[s.slug]?.color} />
+                  <div className="min-w-0 text-sm"><SubjectChip slug={s.slug} /><div className="mt-2"><strong>{done}</strong> <span className="muted">{done === 1 ? "chapter" : "chapters"} completed</span></div><div><strong>{s.chapters.length - done}</strong> <span className="muted">remaining</span></div></div>
+                </div>
+                <p className="muted mt-3 truncate border-t border-[var(--border)] pt-3 text-xs">{last ? `Last practised ${last.question.chapter.name}, ${fmtDate(last.createdAt)}` : "No practice yet"}</p>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card>
+          <div className="mb-3 flex items-center justify-between"><h2 className="h2">Flashcard Decks</h2><Link href="/flashcards" className="link shrink-0 whitespace-nowrap text-sm">All decks</Link></div>
+          <div className="mb-4 grid grid-cols-3 text-center">
+            {([[mark("MASTERED"), "mastered"], [mark("REVISION"), "for revision"], [dueCards, "due now"]] as const).map(([n, l]) => <div key={l}><div className="font-display text-2xl font-bold"><CountUp value={n} /></div><div className="muted text-xs">{l}</div></div>)}
+          </div>
+          <div className="flex flex-wrap gap-2">{subjects.map((s) => <Link key={s.slug} href={`/flashcards?subject=${s.slug}`} className="btn-ghost flex-1 !px-3 !text-xs"><Layers size={14} style={{ color: SUBJECT_META[s.slug]?.color }} /> {s.name}</Link>)}</div>
+        </Card>
+        <Card>
+          <h2 className="h2 mb-3">Quick Revision</h2>
+          <div className="space-y-1 text-sm">
+            {([["/revision", "Flashcards due", Repeat, dueCards], ["/mistakes", "Mistakes to re-attempt", NotebookPen, dueMistakes], ["/formulas", "Formula sheet", Sigma, null], ["/pyq", "Previous-year questions", Dumbbell, null]] as const).map(([href, l, Icon, n]) => <Link key={href} href={href} className="flex items-center justify-between rounded-lg px-2 py-2 transition hover:bg-[var(--surface-2)]"><span className="flex items-center gap-2"><Icon size={15} /> {l}</span>{n === null ? <ArrowRight size={14} /> : <strong>{n}</strong>}</Link>)}
+          </div>
+        </Card>
+        <Card>
+          <h2 className="h2 mb-3">Upcoming Study Goals</h2>
+          <ul className="space-y-3 text-sm">
+            {nextTasks.map((t) => <li key={t.id} className="flex items-start gap-2"><CalendarClock size={15} className="mt-0.5 shrink-0 text-electric-500" /><span>{t.title}<span className="muted block text-xs">{t.day - planDay === 1 ? "Tomorrow" : `In ${t.day - planDay} days`}</span></span></li>)}
+            {nextAwards.map((a) => <li key={a.key}><div className="mb-1 flex justify-between gap-2"><span className="flex items-center gap-2"><Trophy size={15} className="text-violet-500" /> {a.text}</span><span className="muted whitespace-nowrap text-xs">{a.value} / {a.goal}</span></div><ProgressBar value={Math.round((a.value / a.goal) * 100)} color="bg-violet-500" /></li>)}
+          </ul>
+        </Card>
+      </div>
+
+      <section>
+        <div className="mb-3 flex items-center justify-between"><h2 className="h2">Performance Analytics</h2><Link href="/analytics" className="link shrink-0 whitespace-nowrap text-sm">Full analytics</Link></div>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Card><h3 className="mb-2 font-semibold">This week</h3>{week.some((d) => d.questions || d.minutes) ? <BarSeries data={week} xKey="day" bars={[{ key: "questions", name: "Questions", color: "#2b8cff" }, { key: "minutes", name: "Focus minutes", color: "#8b5cf6" }]} height={220} /> : <p className="muted py-10 text-center text-sm">No study recorded in the last 7 days.</p>}</Card>
+          <Card><div className="mb-2 flex justify-between"><h3 className="font-semibold">Mock test scores</h3><Link href="/exams" className="link shrink-0 whitespace-nowrap text-sm">Tests</Link></div>{mockData.length ? <LineSeries data={mockData} xKey="name" lines={[{ key: "score", color: "#2b8cff", name: "Score" }]} yMax={Math.max(300, ...mockData.map((m) => m.score))} height={220} /> : <p className="muted py-10 text-center text-sm">Take your first mock test to see your scores.</p>}</Card>
+          <Card>
+            <h3 className="mb-2 font-semibold">Weak and strong chapters</h3>
+            {rated === 0 ? <p className="muted text-sm">Answer at least 4 questions in a chapter to see it rated here.</p> : (
+              <div className="space-y-4">
+                {([["Needs work", weak, TrendingDown, "text-rose-600 dark:text-rose-400", "No chapter below 70%."], ["Strong", strong, TrendingUp, "text-emerald-600 dark:text-emerald-400", "None yet."]] as const).map(([l, list, Icon, cls, none]) => (
+                  <div key={l}><div className={cn("mb-1 flex items-center gap-1 text-xs font-bold", cls)}><Icon size={14} /> {l}</div>{list.length ? list.slice(0, 4).map((c) => <Link key={c.id} href={`/chapter/${c.slug}`} className="flex justify-between py-1 text-sm hover:underline"><span>{c.name}</span><span className="font-semibold">{c.accuracy}%</span></Link>) : <p className="muted text-sm">{none}</p>}</div>
                 ))}
-              </ul>
-            ) : <p className="muted text-sm">No tasks scheduled for day {planDay} of your plan.</p>
-          ) : (
-            <p className="muted text-sm">No plan yet. <Link href="/plan" className="link">Generate your 60-day plan</Link>.</p>
-          )}
-          <div className="mt-4 space-y-2 border-t border-[var(--border)] pt-4 text-sm">
-            <Link href="/revision" className="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-[var(--surface-2)]"><span className="flex items-center gap-2"><Repeat size={15} /> Flashcards due</span><span className="font-bold">{dueCards}</span></Link>
-            <Link href="/mistakes" className="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-[var(--surface-2)]"><span className="flex items-center gap-2"><NotebookPen size={15} /> Mistakes due for review</span><span className="font-bold">{dueMistakes}</span></Link>
-          </div>
-        </Card>
-      </div>
+              </div>
+            )}
+          </Card>
+        </div>
+      </section>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="h2">Mock test performance</h2>
-            <Link href="/exams" className="link text-sm">Exam simulator</Link>
-          </div>
-          {mockData.length ? <LineSeries data={mockData} xKey="name" lines={[{ key: "score", color: "#2b8cff", name: "Score" }]} yMax={maxScore} /> : <p className="muted py-10 text-center text-sm">Take your first mock test to see your score trend.</p>}
+          <h2 className="h2 mb-3">Achievements</h2>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5">{awards.map((a) => (
+            <li key={a.key} className={cn("flex flex-col items-center text-center", !a.unlocked && "opacity-60")}>
+              <span className={cn("mb-1.5 grid h-12 w-12 place-items-center rounded-full", a.unlocked ? "bg-gradient-to-br from-electric-500 to-violet-600 text-white shadow-lg shadow-violet-500/30" : "border border-dashed border-[var(--border)]")}>{a.unlocked ? <Trophy size={20} /> : <Lock size={16} />}</span>
+              <span className="text-xs font-semibold">{a.title}</span><span className="muted text-[11px] leading-tight">{a.text}</span><span className="sr-only">{a.unlocked ? "unlocked" : "locked"}</span>
+            </li>
+          ))}</ul>
         </Card>
         <Card>
-          <h2 className="h2 mb-3">Weak & strong chapters</h2>
-          {rated === 0 ? (
-            <p className="muted text-sm">Based on recorded performance only. Attempt at least 4 questions in a chapter to see it rated here.</p>
-          ) : (
-            <div className="space-y-4">
-              <div>
-                <div className="mb-1 flex items-center gap-1 text-xs font-bold uppercase text-rose-500"><TrendingDown size={14} /> Needs work</div>
-                {weak.length ? weak.map((c) => <Link key={c.id} href={`/chapter/${c.slug}`} className="flex justify-between py-1 text-sm hover:underline"><span>{c.name}</span><span className="font-semibold">{c.accuracy}%</span></Link>) : <p className="muted text-sm">No chapter below 70%.</p>}
-              </div>
-              <div>
-                <div className="mb-1 flex items-center gap-1 text-xs font-bold uppercase text-emerald-500"><TrendingUp size={14} /> Strong</div>
-                {strong.length ? strong.map((c) => <Link key={c.id} href={`/chapter/${c.slug}`} className="flex justify-between py-1 text-sm hover:underline"><span>{c.name}</span><span className="font-semibold">{c.accuracy}%</span></Link>) : <p className="muted text-sm">None yet.</p>}
-              </div>
-            </div>
-          )}
+          <h2 className="h2 mb-3">Recent Activity</h2>
+          {recent.length ? <ul className="space-y-1">{recent.slice(0, 7).map((e) => <li key={e.id}><Link href={e.href} className="flex justify-between gap-2 rounded-lg px-2 py-1.5 text-sm transition hover:bg-[var(--surface-2)]"><span className="truncate">{e.label}</span><span className="muted shrink-0 text-xs">{KIND[e.kind] ?? e.kind}</span></Link></li>)}</ul> : <p className="muted text-sm">Your notes, practice, focus sessions and tests will appear here.</p>}
         </Card>
       </div>
-
-      <Card>
-        <h2 className="h2 mb-3">Recently studied</h2>
-        {recent.length ? (
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {recent.map((e) => (
-              <Link key={e.id} href={e.href} className="flex items-center justify-between rounded-xl border border-[var(--border)] px-3 py-2 text-sm transition hover:border-electric-400">
-                <span className="truncate"><span className="muted mr-2 text-[10px] font-bold uppercase">{e.kind}</span>{e.label}</span>
-                <ArrowRight size={14} className="shrink-0" />
-              </Link>
-            ))}
-          </div>
-        ) : <p className="muted text-sm">Your recent notes, practice and tests will appear here.</p>}
-      </Card>
     </div>
   );
 }

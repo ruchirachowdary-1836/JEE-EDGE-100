@@ -1,5 +1,16 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
+import { HttpError } from "./auth";
+import { db } from "./db";
+
+/** Solutions and hints stay closed while the same question sits in the student's live mock. */
+export async function blockDuringMock(userId: string, questionId: string) {
+  const live = await db.mockAttempt.findFirst({
+    where: { userId, status: "IN_PROGRESS", endsAt: { gt: new Date() }, mockExam: { items: { some: { questionId } } } },
+    select: { id: true },
+  });
+  if (live) throw new HttpError(409, "This question is in the mock test you are taking. Finish or submit the mock first.");
+}
 
 /** Fields safe to send before the student answers: no correctness flags, explanations or solutions. */
 export const QUESTION_PUBLIC_SELECT = {

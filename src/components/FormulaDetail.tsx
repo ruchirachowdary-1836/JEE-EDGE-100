@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/ui";
 import { Rich, TeX } from "@/components/Rich";
 import { Player } from "@/components/studio/Player";
+import { Disclosure } from "@/components/Disclosure";
+import { SolutionSteps, StepReveal } from "@/components/StepReveal";
 
 type Worked = { problem: string; solution: string };
 
@@ -35,10 +37,7 @@ function WorkedBlock({ w }: { w: Worked }) {
   return (
     <div className="space-y-2">
       <div className="rounded-xl bg-[var(--surface-2)] p-3"><Rich text={w.problem} /></div>
-      <details open>
-        <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide text-electric-500">Solution</summary>
-        <div className="mt-2"><Rich text={w.solution} /></div>
-      </details>
+      <Disclosure title="Solution" defaultOpen><SolutionSteps text={w.solution} /></Disclosure>
     </div>
   );
 }
@@ -67,15 +66,15 @@ export function FormulaDetail({ f, relName }: { f: FormulaView; relName: Record<
         </div>
         <div className="lg:col-span-2">
           <Field n={7} title="Step-by-step derivation">
-            <ol className="space-y-3">
-              {f.derivation.map((d, i) => (
-                <li key={i} className="grid gap-1 rounded-xl border border-[var(--border)] p-3 md:grid-cols-[3.5rem_1fr_1fr] md:items-center">
+            <StepReveal
+              steps={f.derivation.map((d, i) => (
+                <div key={i} className="grid gap-1 rounded-xl border border-[var(--border)] p-3 md:grid-cols-[3.5rem_1fr_1fr] md:items-center">
                   <span className="muted text-xs font-bold">Step {i + 1}</span>
                   <div className="overflow-x-auto"><TeX display>{d.statement}</TeX></div>
                   <div className="muted text-sm"><Rich text={d.justification} /></div>
-                </li>
+                </div>
               ))}
-            </ol>
+            />
           </Field>
         </div>
         <Field n={8} title="Physical / mathematical interpretation"><Rich text={f.interpretation} /></Field>

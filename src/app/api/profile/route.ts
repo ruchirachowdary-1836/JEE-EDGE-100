@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { apiUser, hashPassword, verifyPassword, HttpError } from "@/lib/auth";
+import { apiUser, createSession, hashPassword, verifyPassword, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
 import { phoneSchema } from "@/lib/phone";
 
@@ -43,5 +43,8 @@ export const POST = handler(async (req) => {
   const row = await db.user.findUniqueOrThrow({ where: { id: user.id } });
   if (!(await verifyPassword(input.current, row.passwordHash))) throw new HttpError(400, "Current password is incorrect.");
   await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(input.next) } });
+  // a new password signs every device out; this one gets a fresh session
+  await db.session.deleteMany({ where: { userId: user.id } });
+  await createSession(user.id);
   return { ok: true };
 });

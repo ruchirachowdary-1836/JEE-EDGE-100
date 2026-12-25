@@ -2,6 +2,7 @@
  * Run: npm run build && npm run start   (in another terminal), then npm run test:e2e
  * Creates throwaway users e2e-*@test.local and deletes them at the end. */
 import { execSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 
 const BASE = process.env.E2E_BASE ?? "http://localhost:3100";
@@ -423,7 +424,146 @@ async function main() {
     return "35/300 marked on the server";
   });
 
-  // cleanup
+  // ───── study platform ─────
+  const adminLogin = { email: process.env.SEED_ADMIN_EMAIL ?? "admin@jee-edge.local", password: process.env.SEED_ADMIN_PASSWORD ?? "Admin@JeeEdge2027" };
+  const mail = (n: string) => `e2e-${n}-${tag}@test.local`;
+  const idA = (await db.user.findUniqueOrThrow({ where: { email: mail("a") } })).id;
+
+  // the logout check above signed A out
+  expect((await A.req("POST", "/api/auth/login", { email: mail("a"), password: pw, as: "STUDENT" })).status === 200, "A could not sign in again");
+
+  await check("two sign-ins: each accepts only its own role; pages send people to the right one", async () => {
+    const c = new Client("x");
+    expect((await c.req("POST", "/api/auth/login", { email: mail("a"), password: pw, as: "ADMIN" })).status === 401 && !c.cookie, "student entered through the admin sign-in");
+    expect((await c.req("POST", "/api/auth/login", { ...adminLogin, as: "STUDENT" })).status === 403 && !c.cookie, "admin entered through the student sign-in");
+    expect((await c.req("POST", "/api/auth/login", { ...adminLogin, as: "ADMIN" })).status === 200, "admin refused");
+    const loc = async (p: string) => decodeURIComponent((await anon.req("GET", p)).location ?? "");
+    expect((await loc("/admin/students")).endsWith("/admin/login?next=/admin/students"), await loc("/admin/students"));
+    expect((await loc("/focus")).endsWith("/login?next=/focus"), await loc("/focus"));
+    for (const p of ["/", "/login", "/admin/login", "/forgot-password", "/reset-password", "/contact", "/privacy", "/terms"]) expect((await anon.req("GET", p)).status === 200, p);
+  });
+  await check("sessions: remember me, refresh, expiry and logout", async () => {
+    const raw = async (remember: boolean) => (await fetch(BASE + "/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: mail("a"), password: pw, as: "STUDENT", remember }) })).headers.getSetCookie().find((x) => x.startsWith("jee_session="))!;
+    expect(/Expires=/i.test(await raw(true)), "remembered cookie has no expiry");
+    const brief = await raw(false);
+    expect(!/Expires=|Max-Age=/i.test(brief), "unremembered cookie outlives the browser");
+    const c = new Client("s"); c.cookie = brief.split(";")[0];
+    const id = createHash("sha256").update(c.cookie.split("=")[1]).digest("hex");
+    await db.session.update({ where: { id }, data: { persistent: true, expiresAt: new Date(Date.now() + 5 * DAY) } });
+    expect((await c.req("POST", "/api/auth/refresh")).body.active === true, "refresh failed");
+    expect((await db.session.findUniqueOrThrow({ where: { id } })).expiresAt.getTime() > Date.now() + 29 * DAY, "expiry not moved");
+    await db.session.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect((await c.req("GET", "/api/focus")).status === 401, "expired session accepted");
+    expect(((await c.req("GET", "/dashboard")).location ?? "").includes("expired=1"), "expired session not explained");
+    expect((await c.req("POST", "/api/auth/refresh")).body.active === false, "expired session revived");
+    const d = new Client("d"); d.cookie = (await raw(true)).split(";")[0]; const old = d.cookie;
+    await d.req("POST", "/api/auth/logout"); d.cookie = old;
+    expect((await d.req("GET", "/api/focus")).status === 401, "session works after logout");
+  });
+  await check("students and visitors cannot use the new admin APIs or pages", async () => {
+    for (const [m, p] of [["PATCH", "/api/admin/accounts"], ["POST", "/api/admin/accounts"], ["PUT", "/api/admin/cards"], ["DELETE", "/api/admin/cards?id=x"], ["POST", "/api/admin/materials"], ["PATCH", "/api/admin/materials"], ["DELETE", "/api/admin/materials?id=x"], ["PATCH", "/api/admin/messages"], ["DELETE", "/api/admin/messages?id=x"]] as const) {
+      expect((await A.req(m, p, m === "DELETE" ? undefined : {})).status === 403, `student ${m} ${p}`);
+      expect((await anon.req(m, p, m === "DELETE" ? undefined : {})).status === 401, `visitor ${m} ${p}`);
+    }
+    for (const p of ["", "/content", "/flashcards", "/materials", "/accounts", "/messages"]) { const r = await A.req("GET", "/admin" + p); expect(r.status >= 300 && r.status < 400 && !String(r.body).includes("Registered"), `page /admin${p}: ${r.status}`); }
+  });
+  await check("focus timer: counts while closed, records once, keeps partial sessions apart, refuses bad settings", async () => {
+    const act = (body: unknown) => A.req("POST", "/api/focus", body);
+    expect((await act({ action: "start" })).body.timer.status === "RUNNING", "not running");
+    // as if it was started 40 minutes ago and every tab was closed
+    const ago = new Date(Date.now() - 40 * 60_000);
+    await db.focusTimer.update({ where: { userId: idA }, data: { startedAt: ago, sessionStartedAt: ago } });
+    const both = await Promise.all([A.req("GET", "/api/focus"), A.req("GET", "/api/focus")]);
+    const rows = await db.focusSession.findMany({ where: { userId: idA } });
+    expect(rows.length === 1 && rows[0].completed && rows[0].spentSec === 1500, `${rows.length} sessions stored`);
+    expect(Math.abs(rows[0].endedAt.getTime() - ago.getTime() - 1500_000) < 1000, "wrong end time");
+    expect(both.filter((r) => r.body.finished === "FOCUS").length === 1 && both[0].body.timer.mode === "SHORT", "break did not follow");
+    await act({ action: "mode", mode: "FOCUS" }); await act({ action: "start" });
+    await db.focusTimer.update({ where: { userId: idA }, data: { startedAt: new Date(Date.now() - 300_000) } });
+    expect((await act({ action: "pause" })).body.timer.status === "PAUSED", "not paused");
+    const r = (await act({ action: "reset" })).body;
+    expect(r.total.sessions === 1 && r.total.seconds >= 1799 && r.timer.status === "IDLE", JSON.stringify(r.total));
+    const s = { action: "settings", focusMin: 50, shortMin: 10, longMin: 20, longEvery: 3, autoStart: true, sound: false };
+    expect((await act(s)).body.timer.durationSec === 3000, "length not applied");
+    expect((await act({ ...s, focusMin: 0 })).status === 400, "zero minutes accepted");
+  });
+  await check("flashcards: decks open, marks are saved and counted, unknown cards refused", async () => {
+    const f = await db.formula.findFirstOrThrow({ where: { publishStatus: "PUBLISHED" }, include: { chapter: true } });
+    const put = (cardType: string, itemId: string, mark: string | null) => A.req("PATCH", "/api/revision/review", { cardType, itemId, mark });
+    expect((await put("FORMULA", f.slug, "MASTERED")).status === 200, "mark refused");
+    expect((await db.reviewCard.findFirstOrThrow({ where: { userId: idA, itemId: f.slug } })).mark === "MASTERED", "mark not stored");
+    expect((await put("NOTE", "no-topic~x~1", "MASTERED")).status === 404, "unknown card accepted");
+    for (const p of ["/flashcards", `/flashcards/${f.chapter.slug}`, "/revision?deck=FORMULA", "/focus", "/materials"]) expect((await A.req("GET", p)).status === 200, p);
+    expect((await db.reviewCard.count({ where: { mark: { not: null }, user: { email: mail("b") } } })) === 0, "another student's cards changed");
+  });
+  await check("hints do not give the answer away; XP is awarded once per question", async () => {
+    const q = await db.question.findFirstOrThrow({ where: { publishStatus: "PUBLISHED", source: "PRACTICE", type: "MCQ", level: 1, attempts: { none: { user: { email: mail("b") } } } }, include: { options: true } });
+    const h = await B.req("GET", `/api/questions/${q.id}/hints`);
+    expect(h.status === 200 && Array.isArray(h.body.hints) && !("solution" in h.body), `hints ${h.status}`);
+    expect((await anon.req("GET", `/api/questions/${q.id}/hints`)).status === 401, "visitor read hints");
+    const send = async (right: boolean) => (await B.req("POST", "/api/attempts", { questionId: q.id, context: "GYM", selectedOptionId: q.options.find((o) => o.isCorrect === right)!.id, timeTakenSec: 5 })).body.xpGained;
+    const got = [await send(false), await send(true), await send(true)];
+    expect(got.join() === "2,8,0", got.join());
+  });
+  await check("forgot password: uniform reply, one-time link, every session ended", async () => {
+    const ask = (email: string) => anon.req("POST", "/api/auth/forgot", { email });
+    const [known, unknown] = [await ask(mail("b")), await ask(`nobody-${tag}@test.local`)];
+    expect(known.status === 200 && JSON.stringify(known.body) === JSON.stringify(unknown.body), "reply reveals accounts");
+    const admin = new Client("admin"); await admin.req("POST", "/api/auth/login", adminLogin);
+    const u = await db.user.findUniqueOrThrow({ where: { email: mail("b") } });
+    expect(String((await admin.req("GET", "/admin/accounts")).body).includes(mail("b")), "request not shown to the admin");
+    const link = (await admin.req("POST", "/api/admin/accounts", { userId: u.id })).body.path as string, token = link.split("#")[1];
+    expect(!(await db.passwordReset.findFirst({ where: { tokenHash: token } })), "token stored in readable form");
+    const reset = () => anon.req("POST", "/api/auth/reset", { token, password: "New-Passw0rd-1" });
+    expect((await reset()).status === 200, "reset failed");
+    expect((await reset()).status === 400, "link worked twice");
+    expect((await B.req("GET", "/api/focus")).status === 401, "old session survived");
+    expect((await B.req("POST", "/api/auth/login", { email: mail("b"), password: "New-Passw0rd-1", as: "STUDENT" })).status === 200, "new password refused");
+  });
+  await check("admin: dashboard, cards, materials, roles and messages work", async () => {
+    const admin = new Client("admin"); await admin.req("POST", "/api/auth/login", adminLogin);
+    const home = await admin.req("GET", "/admin"); expect(home.status === 200 && String(home.body).includes("Subject engagement"), `/admin ${home.status}`);
+    const chapter = await db.chapter.findFirstOrThrow({ where: { publishStatus: "PUBLISHED" } });
+    const card = (await admin.req("PUT", "/api/admin/cards", { chapterId: chapter.id, front: `E2E card ${tag}`, back: "Answer" })).body.id;
+    const deck = async () => String((await A.req("GET", `/flashcards/${chapter.slug}`)).body).includes(`E2E card ${tag}`);
+    expect(card && !(await deck()), "draft card shown to students");
+    await admin.req("POST", "/api/admin/review", { model: "conceptCard", id: card, publishStatus: "PUBLISHED" });
+    expect(await deck(), "published card missing");
+    expect((await admin.req("DELETE", `/api/admin/cards?id=${card}`)).status === 200, "card not deleted");
+    const upload = async (text: string) => {
+      const form = new FormData(); form.set("title", `E2E sheet ${tag}`); form.set("chapterId", chapter.id); form.set("file", new File([text], '../a"b.html', { type: "application/pdf" }));
+      const r = await fetch(BASE + "/api/admin/materials", { method: "POST", headers: { cookie: admin.cookie }, body: form }); return { status: r.status, id: ((await r.json()) as { id?: string }).id };
+    };
+    expect((await upload("<script>alert(1)</script>")).status === 400, "HTML accepted as a PDF");
+    const m = await upload("%PDF-1.4 test"); expect(m.status === 200, `upload ${m.status}`);
+    const get = (cookie: string) => fetch(`${BASE}/api/materials/${m.id}`, { headers: { cookie } });
+    expect((await get(A.cookie)).status === 404, "draft file readable");
+    await admin.req("PATCH", "/api/admin/materials", { id: m.id, publishStatus: "PUBLISHED" });
+    const file = await get(A.cookie);
+    expect(file.status === 200 && file.headers.get("content-type") === "application/pdf" && /^attachment; filename="[\w -]+\.pdf"$/.test(file.headers.get("content-disposition")!), String(file.headers.get("content-disposition")));
+    expect((await get("")).status === 401, "visitor read the file");
+    expect(String((await A.req("GET", "/materials")).body).includes(`E2E sheet ${tag}`), "not listed");
+    expect((await admin.req("DELETE", `/api/admin/materials?id=${m.id}`)).status === 200, "not deleted");
+    const me = await db.user.findUniqueOrThrow({ where: { email: adminLogin.email } }), b = await db.user.findUniqueOrThrow({ where: { email: mail("b") } });
+    expect((await admin.req("PATCH", "/api/admin/accounts", { userId: me.id, role: "STUDENT" })).status === 400, "admin demoted themself");
+    expect((await admin.req("PATCH", "/api/admin/accounts", { userId: b.id, role: "ADMIN" })).status === 200 && (await db.user.findUniqueOrThrow({ where: { id: b.id } })).role === "ADMIN", "role not changed");
+    await admin.req("PATCH", "/api/admin/accounts", { userId: b.id, role: "STUDENT" });
+    await B.req("POST", "/api/auth/login", { email: mail("b"), password: "New-Passw0rd-1" });
+    expect((await anon.req("POST", "/api/contact", { name: "E2E", email: mail("c"), message: `Contact test ${tag}` })).status === 200, "contact form failed");
+    expect(String((await admin.req("GET", "/admin/messages")).body).includes(`Contact test ${tag}`), "message not shown");
+    await db.contactMessage.deleteMany({ where: { email: mail("c") } });
+  });
+  await check("dashboard shows this student's own figures", async () => {
+    const html = String((await A.req("GET", "/dashboard")).body);
+    for (const t of ["Continue Learning", "Subject Progress", "Pomodoro Timer", "Flashcard Decks", "Daily Tasks", "Recent Activity", "Upcoming Study Goals", "Performance Analytics", "Quick Revision"]) expect(html.includes(t), `missing ${t}`);
+    const got = (await db.userAchievement.findMany({ where: { userId: idA } })).map((a) => a.key);
+    expect(got.includes("focus-1") && !got.includes("mock-1") === !(await db.mockAttempt.count({ where: { userId: idA, status: "SUBMITTED" } })), got.join());
+  });
+
+  // cleanup, also when a check stopped halfway
+  await db.conceptCard.deleteMany({ where: { front: { startsWith: "E2E card " } } });
+  await db.studyMaterial.deleteMany({ where: { title: { startsWith: "E2E sheet " } } });
+  await db.contactMessage.deleteMany({ where: { email: { endsWith: `-${tag}@test.local` } } });
   await db.user.deleteMany({ where: { email: { endsWith: `-${tag}@test.local` } } });
   await db.mockExam.deleteMany({ where: { ownerId: null, id: { notIn: ["seed-full-mock-1", "seed-starter-mock-1"] }, attempts: { none: {} }, publishStatus: "DRAFT", title: { startsWith: "E2E" } } });
 

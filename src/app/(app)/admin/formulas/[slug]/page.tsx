@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
@@ -5,6 +6,7 @@ import { SIM_KEYS } from "@/lib/sim-keys";
 import { FormulaEditor } from "./FormulaEditor";
 
 export default async function FormulaAdmin({ params }: { params: { slug: string } }) {
+  await requireUser("ADMIN");
   const isNew = params.slug === "new";
   const f = isNew ? null : await db.formula.findUnique({ where: { slug: params.slug }, include: { chapter: true, topic: true, derivation: { orderBy: { order: "asc" } } } });
   if (!isNew && !f) notFound();

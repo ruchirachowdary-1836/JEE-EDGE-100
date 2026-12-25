@@ -51,3 +51,8 @@ export const REVIEW_LABELS: Record<string, string> = {
   CHANGES_REQUESTED: "Changes requested",
   VERIFIED: "Expert verified",
 };
+
+/** A "return to" address from the URL, only when it is a path on this site. */
+export function safeNext(next: string | null | undefined) {
+  return next && /^\/(?![/\\])[^\s\\]*$/.test(next) ? next : null;
+}

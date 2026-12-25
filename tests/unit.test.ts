@@ -6,6 +6,12 @@ import { generatePlan, type PlanChapter } from "../src/lib/plan";
 import { levelStatus, unlockedLevel, isMastered, stageFor } from "../src/lib/progress";
 import { hit, blocked } from "../src/lib/rate-limit";
 import { DEFAULT_SETTINGS } from "../src/lib/config";
+import { advance, finished, partial, pause, remainingMs, start, type TimerCore } from "../src/lib/focus";
+import { levelFor, xpTotal } from "../src/lib/xp";
+import { noteCards } from "../src/lib/note-cards";
+import { splitSteps } from "../src/lib/steps";
+import { sniff } from "../src/lib/materials";
+import { safeNext } from "../src/lib/utils";
 
 const scheme = { correct: 4, incorrectMcq: -1, incorrectNumerical: -1, unattempted: 0 };
 const mcq = { type: "MCQ" as const, numericalAnswer: null, numericalTolerance: 0, options: [{ id: "a", isCorrect: false }, { id: "b", isCorrect: true }] };
@@ -171,4 +177,57 @@ test("JEE Advanced multiple-correct marking follows the published partial rule",
   assert.equal(matchMarks("x", "x").marks, 3);
   assert.equal(matchMarks("y", "x").marks, -1);
   assert.equal(matchMarks(null, "x").marks, 0);
+});
+
+const T0 = new Date("2026-12-26T06:00:00Z"), after = (sec: number) => new Date(T0.getTime() + sec * 1000);
+const idleTimer: TimerCore = { mode: "FOCUS", status: "IDLE", durationSec: 1500, remainingSec: 1500, startedAt: null, sessionStartedAt: null, round: 0, focusMin: 25, shortMin: 5, longMin: 15, longEvery: 4 };
+
+test("focus timer: time left comes from timestamps, through pause, resume and a closed browser", () => {
+  const run = { ...idleTimer, ...start(idleTimer, T0) } as TimerCore;
+  assert.equal(remainingMs(run, after(600)), 900_000);
+  const held = { ...run, ...pause(run, after(600)) } as TimerCore;
+  assert.equal(remainingMs(held, after(9999)), 900_000);
+  const again = { ...held, ...start(held, after(2000)) } as TimerCore;
+  assert.equal(finished(again, after(2899)), null);
+  const end = finished(again, after(50_000))!;
+  assert.equal(end.endedAt.getTime(), after(2900).getTime(), "it ended when the clock ran out, not when the page was reopened");
+  assert.equal(end.spentSec, 1500);
+  assert.equal(end.startedAt.getTime(), T0.getTime());
+});
+test("focus timer: short breaks, a long one after four sessions, skipping does not count", () => {
+  let t = idleTimer;
+  const seen: string[] = [];
+  for (let i = 0; i < 8; i++) { t = { ...t, ...advance(t, true) } as TimerCore; seen.push(t.mode); }
+  assert.deepEqual(seen, ["SHORT", "FOCUS", "SHORT", "FOCUS", "SHORT", "FOCUS", "LONG", "FOCUS"]);
+  assert.equal(t.round, 0);
+  assert.equal(advance(idleTimer, false).round, 0);
+  const run = { ...idleTimer, ...start(idleTimer, T0) } as TimerCore;
+  assert.equal(partial(run, after(30)), null);
+  assert.equal(partial(run, after(300))!.spentSec, 300);
+});
+test("XP levels start at 0, 100, 300 and 600", () => {
+  assert.deepEqual([0, 99, 100, 299, 300, 600].map((x) => levelFor(x).level), [1, 1, 2, 2, 3, 4]);
+  assert.equal(levelFor(200).pct, 50);
+  assert.equal(xpTotal({ solved: 2, triedOnly: 1, notesDone: 1, revisions: 1, mastered: 1, focusMinutes: 25, mocks: 1 }), 20 + 2 + 20 + 10 + 5 + 25 + 50);
+});
+test("note cards: definitions, labelled formulas and misconceptions; ids survive edits elsewhere", () => {
+  const sections = [
+    { key: "definitions", body: "Intro\n- **Impulse** is force multiplied by time.\n- **Bare**" },
+    { key: "formulas", body: "- Newton's second law: $F = ma$\n- $v = u + at$" },
+    { key: "misconceptions", body: '- "Heavier bodies fall faster." In vacuum all bodies fall together.' },
+  ];
+  const cards = noteCards("nlm", sections);
+  assert.deepEqual(cards.map((c) => [c.kind, c.front]), [["Definition", "Impulse"], ["Formula", "Newton's second law"], ["True or false", "True or false? “Heavier bodies fall faster.”"]]);
+  sections[0].body = "- **New** term goes first here.\n" + sections[0].body;
+  assert.ok(noteCards("nlm", sections).some((c) => c.key === cards[0].key));
+});
+test("solutions split into steps without cutting formulas", () => {
+  assert.deepEqual(splitSteps("Start with energy conservation here. Then $a = 1. B$ follows from the second law. Done."), ["Start with energy conservation here.", "Then $a = 1. B$ follows from the second law.", "Done."]);
+  assert.deepEqual(splitSteps("One\n\n1. a\n2. b"), ["One", "1. a", "2. b"]);
+});
+test("uploads are recognised by content; return addresses stay on this site", () => {
+  assert.equal(sniff(Buffer.from("%PDF-1.7"))?.ext, "pdf");
+  assert.equal(sniff(Buffer.from("<script>")), null);
+  assert.equal(safeNext("/topic/x?y=1"), "/topic/x?y=1");
+  for (const bad of ["//evil.example", "/\\evil.example", "https://evil.example", "javascript:alert(1)", "", null]) assert.equal(safeNext(bad), null);
 });

@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { Download, Users, FileCheck2, UserPlus, UserX } from "lucide-react";
 import { Card, Empty, PageHeader, Stat } from "@/components/ui";
@@ -8,6 +9,7 @@ export const metadata = { title: "Students" };
 const PER_PAGE = 50;
 
 export default async function StudentsAdmin({ searchParams }: { searchParams: StudentFilter & { page?: string } }) {
+  await requireUser("ADMIN");
   const all = await allStudents();
   const list = filterStudents(all, searchParams);
   const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));

@@ -1,9 +1,11 @@
+import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { SyllabusEditor } from "./SyllabusEditor";
 
 export const metadata = { title: "Admin · Syllabus" };
 
 export default async function AdminSyllabus() {
+  await requireUser("ADMIN");
   const subjects = await db.subject.findMany({
     orderBy: { order: "asc" },
     include: { chapters: { orderBy: { order: "asc" }, include: { topics: { orderBy: { order: "asc" }, include: { note: { select: { id: true, publishStatus: true, reviewStatus: true } } } } } } },

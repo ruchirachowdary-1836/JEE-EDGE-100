@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -14,6 +15,7 @@ const TEMPLATE: [string, string][] = [
 ];
 
 export default async function NoteAdmin({ params }: { params: { topicId: string } }) {
+  await requireUser("ADMIN");
   const topic = await db.topic.findUnique({ where: { id: params.topicId }, include: { note: true, chapter: true } });
   if (!topic) notFound();
   const sections = (topic.note?.sections as { key: string; title: string; body: string; animationKey?: string }[] | undefined) ?? TEMPLATE.map(([key, title]) => ({ key, title, body: "" }));

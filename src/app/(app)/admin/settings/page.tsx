@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import { getSettings } from "@/lib/config";
 import { PageHeader } from "@/components/ui";
 import { SettingsEditor } from "./SettingsEditor";
@@ -5,6 +6,7 @@ import { SettingsEditor } from "./SettingsEditor";
 export const metadata = { title: "Admin · Exam configuration" };
 
 export default async function AdminSettings() {
+  await requireUser("ADMIN");
   const settings = await getSettings();
   return (
     <div>

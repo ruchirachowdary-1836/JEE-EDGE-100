@@ -3,17 +3,19 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import {
   LayoutDashboard, CalendarRange, BarChart3, BookOpen, Clapperboard, Sigma, FlaskConical, Dumbbell,
-  Archive, Users, ClipboardList, Timer, NotebookPen, Repeat, Settings, ShieldCheck, LogOut, Menu, X, Sun, Moon, Target, Trophy,
+  Archive, Users, ClipboardList, Timer, NotebookPen, Repeat, Settings, ShieldCheck, LogOut, Menu, X, Sun, Moon, Target, Trophy, Hourglass, Layers, FolderOpen, FileQuestion, SlidersHorizontal, UserCog, Mail, Library, GraduationCap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Wallpaper } from "@/components/Wallpaper";
 
 const NAV = [
   { group: "Overview", items: [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/plan", label: "60-Day Plan", icon: CalendarRange },
+    { href: "/focus", label: "Focus Timer", icon: Hourglass },
     { href: "/analytics", label: "Analytics", icon: BarChart3 },
     { href: "/strategy", label: "Exam Playbook", icon: Trophy },
   ]},
@@ -22,6 +24,7 @@ const NAV = [
     { href: "/studio", label: "Concept Studio", icon: Clapperboard },
     { href: "/formulas", label: "Formula Lab", icon: Sigma },
     { href: "/chemistry", label: "Chemistry Lab", icon: FlaskConical },
+    { href: "/materials", label: "Study Materials", icon: FolderOpen },
   ]},
   { group: "Practise", items: [
     { href: "/gym", label: "Question Gym", icon: Dumbbell },
@@ -29,7 +32,31 @@ const NAV = [
     { href: "/exams", label: "Exam Simulator", icon: Timer },
     { href: "/mistakes", label: "Mistake Notebook", icon: NotebookPen },
   ]},
-  { group: "Revise", items: [{ href: "/revision", label: "Revision Centre", icon: Repeat }] },
+  { group: "Revise", items: [
+    { href: "/flashcards", label: "Flashcards", icon: Layers },
+    { href: "/revision", label: "Revision Centre", icon: Repeat },
+  ]},
+];
+
+const ADMIN_NAV = [
+  { group: "Admin", items: [
+    { href: "/admin", label: "Overview", icon: LayoutDashboard },
+    { href: "/admin/students", label: "Students", icon: Users },
+    { href: "/admin/results", label: "Exam marks", icon: ClipboardList },
+    { href: "/admin/accounts", label: "Accounts & roles", icon: UserCog },
+    { href: "/admin/messages", label: "Messages", icon: Mail },
+  ]},
+  { group: "Content", items: [
+    { href: "/admin/content", label: "Review queue", icon: Library },
+    { href: "/admin/syllabus", label: "Subjects & chapters", icon: BookOpen },
+    { href: "/admin/materials", label: "Study materials", icon: FolderOpen },
+    { href: "/admin/flashcards", label: "Flashcards", icon: Layers },
+    { href: "/admin/formulas", label: "Formulas", icon: Sigma },
+    { href: "/admin/questions", label: "Questions & PYQs", icon: FileQuestion },
+    { href: "/admin/animations", label: "Interactive lessons", icon: Clapperboard },
+    { href: "/admin/mocks", label: "Mock exams", icon: Timer },
+    { href: "/admin/settings", label: "Exam configuration", icon: SlidersHorizontal },
+  ]},
 ];
 
 export function ThemeToggle({ className }: { className?: string }) {
@@ -65,7 +92,10 @@ export function Logo({ compact = false }: { compact?: boolean }) {
 
 function NavLinks({ isAdmin, onNavigate }: { isAdmin: boolean; onNavigate?: () => void }) {
   const path = usePathname();
-  const groups = isAdmin ? [...NAV, { group: "Admin", items: [{ href: "/admin/students", label: "Students", icon: Users }, { href: "/admin/results", label: "Exam marks", icon: ClipboardList }, { href: "/admin", label: "Content CMS", icon: ShieldCheck }] }] : NAV;
+  // admins get their own workspace, and a way across to the student side to check how things look there
+  const inAdmin = isAdmin && (path === "/admin" || path.startsWith("/admin/"));
+  const groups = inAdmin ? [...ADMIN_NAV, { group: "Preview", items: [{ href: "/dashboard", label: "Student view", icon: GraduationCap }] }]
+    : isAdmin ? [{ group: "Admin", items: [{ href: "/admin", label: "Admin dashboard", icon: ShieldCheck }] }, ...NAV] : NAV;
   return (
     <nav className="space-y-5">
       {groups.map((g) => (
@@ -73,7 +103,7 @@ function NavLinks({ isAdmin, onNavigate }: { isAdmin: boolean; onNavigate?: () =
           <div className="muted mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.2em]">{g.group}</div>
           <div className="space-y-0.5">
             {g.items.map((it) => {
-              const active = path === it.href || path.startsWith(it.href + "/");
+              const active = path === it.href || (it.href !== "/admin" && path.startsWith(it.href + "/"));
               const Icon = it.icon;
               return (
                 <Link key={it.href} href={it.href} onClick={onNavigate}
@@ -96,9 +126,15 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const isAdmin = user.role === "ADMIN";
+  const path = usePathname();
+  // keeps "stay signed in" true: each visit moves the session's expiry forward
+  useEffect(() => { void fetch("/api/auth/refresh", { method: "POST" }).catch(() => {}); }, []);
+  const [logoutFailed, setLogoutFailed] = useState(false);
   const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
+    const ok = await fetch("/api/auth/logout", { method: "POST" }).then((r) => r.ok, () => false);
+    setLogoutFailed(!ok);
+    if (!ok) return;
+    router.push(isAdmin ? "/admin/login" : "/login");
     router.refresh();
   };
   const footer = (
@@ -113,13 +149,17 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
           <div className="muted truncate text-xs">{isAdmin ? "Administrator" : "Student"}</div>
         </div>
         <ThemeToggle />
-        <button onClick={logout} className="btn-ghost !px-2.5" aria-label="Sign out" title="Sign out"><LogOut size={16} /></button>
       </div>
+      <button onClick={logout} className="btn-ghost w-full"><LogOut size={16} /> Log out</button>
+      {logoutFailed && <p className="text-xs text-rose-500" role="alert">Could not log out. Check your connection and try again.</p>}
     </div>
   );
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen">
+      <Wallpaper variant="quiet" />
+      <a href="#content" className="btn-primary fixed left-3 top-3 z-50 -translate-y-20 focus:translate-y-0">Skip to content</a>
       {/* desktop sidebar */}
       <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[var(--border)] bg-[var(--surface)] px-3 py-5 lg:flex">
         <div className="mb-6 px-2"><Logo /></div>
@@ -149,9 +189,10 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
         )}
       </AnimatePresence>
 
-      <main className="lg:pl-64">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
+      <main id="content" className="lg:pl-64">
+        <div key={path} className="fade-up mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
       </main>
     </div>
+    </MotionConfig>
   );
 }

@@ -3,7 +3,8 @@ import { Layers, Brain, FlaskConical, NotebookPen, Flame, Bookmark, FileText, Li
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { Card, PageHeader } from "@/components/ui";
-import { Flashcards, type Card as FCard } from "./Flashcards";
+import { allCards, type DeckCard } from "@/lib/cards";
+import { Flashcards } from "./Flashcards";
 import { SUBJECT_META } from "@/lib/utils";
 
 export const metadata = { title: "Revision Centre" };
@@ -11,34 +12,29 @@ export const metadata = { title: "Revision Centre" };
 export default async function RevisionPage({ searchParams }: { searchParams: { deck?: string; track?: string } }) {
   const user = await requireUser();
   const now = new Date();
-  const [formulas, concepts, reactions, cards, mistakesDue, hardWrong, bookmarks, notes, animations, chapters] = await Promise.all([
-    db.formula.findMany({ where: { publishStatus: "PUBLISHED" }, include: { chapter: { include: { subject: true } } } }),
-    db.conceptCard.findMany({ where: { publishStatus: "PUBLISHED" }, include: { chapter: { include: { subject: true } } } }),
-    db.namedReaction.findMany({ where: { publishStatus: "PUBLISHED" } }),
-    db.reviewCard.findMany({ where: { userId: user.id } }),
+  const [formulas, reactions, cards, mistakesDue, hardWrong, bookmarks, animations, chapters] = await Promise.all([
+    db.formula.findMany({ where: { publishStatus: "PUBLISHED" }, select: { slug: true, name: true } }),
+    db.namedReaction.findMany({ where: { publishStatus: "PUBLISHED" }, select: { slug: true, name: true } }),
+    allCards(user.id),
     db.mistakeEntry.count({ where: { userId: user.id, resolved: false, nextReviewAt: { lte: now } } }),
     db.mistakeEntry.findMany({ where: { userId: user.id, resolved: false, question: { OR: [{ level: { gte: 4 } }, { difficulty: "HARD" }] } }, include: { question: { select: { id: true, topic: { select: { name: true } } } } }, take: 8 }),
     db.bookmark.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 30 }),
-    db.note.findMany({ where: { publishStatus: "PUBLISHED" }, include: { topic: { include: { chapter: { include: { subject: true } } } } } }),
     db.animation.findMany({ where: { publishStatus: "PUBLISHED" }, select: { key: true, title: true } }),
     db.chapter.findMany({ where: { publishStatus: "PUBLISHED", syllabusStatus: "EXAMINABLE" }, orderBy: [{ planWeight: "desc" }, { order: "asc" }], include: { subject: true, topics: { select: { slug: true, name: true, note: { select: { publishStatus: true } } }, orderBy: { order: "asc" } } } }),
   ]);
   const bmTopics = await db.topic.findMany({ where: { id: { in: bookmarks.filter((b) => b.itemType === "TOPIC").map((b) => b.itemId) } }, select: { id: true, slug: true, name: true } });
   const topicById = new Map(bmTopics.map((t) => [t.id, t]));
-  const state = new Map(cards.map((c) => [`${c.cardType}:${c.itemId}`, c]));
-  const isDue = (type: string, id: string) => { const c = state.get(`${type}:${id}`); return !c || c.dueAt <= now; };
-
-  const deckCards: Record<string, FCard[]> = {
-    FORMULA: formulas.map((f) => ({ type: "FORMULA", id: f.slug, front: f.name, frontSub: f.chapter.name, back: `$$${f.expression}$$\n\n**Use when:** ${f.whenToUse}\n\n**Not when:** ${f.whenNotToUse}`, subject: f.chapter.subject.slug, due: isDue("FORMULA", f.slug), isNew: !state.has(`FORMULA:${f.slug}`) })),
-    CONCEPT: concepts.map((c) => ({ type: "CONCEPT", id: c.id, front: c.front, frontSub: c.chapter.name, back: c.back, subject: c.chapter.subject.slug, due: isDue("CONCEPT", c.id), isNew: !state.has(`CONCEPT:${c.id}`) })),
-    REACTION: reactions.map((r) => ({ type: "REACTION", id: r.slug, front: r.name, frontSub: `${r.reactant} → ?`, back: `$$${r.equation}$$\n\n**Reagents:** ${r.reagents}\n\n**Product:** ${r.product}\n\n${r.notes}`, subject: "chemistry", due: isDue("REACTION", r.slug), isNew: !state.has(`REACTION:${r.slug}`) })),
+  const deckCards: Record<string, DeckCard[]> = {
+    FORMULA: cards.filter((c) => c.type === "FORMULA"), CONCEPT: cards.filter((c) => c.type === "CONCEPT"), REACTION: cards.filter((c) => c.type === "REACTION"),
+    // cards from the notes join the review queue once the student has met them in a deck
+    NOTE: cards.filter((c) => c.type === "NOTE" && !c.isNew),
   };
   const deck = searchParams.deck && deckCards[searchParams.deck] ? searchParams.deck : null;
 
   if (deck) {
     return (
       <div>
-        <PageHeader eyebrow="Spaced repetition" title={`${deck === "FORMULA" ? "Formula" : deck === "CONCEPT" ? "Concept" : "Reaction"} flashcards`} subtitle="Grade yourself honestly: cards you find hard come back sooner; easy ones are spaced out further." actions={<Link className="btn-ghost" href="/revision">Revision Centre</Link>} />
+        <PageHeader eyebrow="Spaced repetition" title={`${deck === "FORMULA" ? "Formula" : deck === "CONCEPT" ? "Concept" : deck === "NOTE" ? "Notes" : "Reaction"} flashcards`} subtitle="Grade yourself honestly: cards you find hard come back sooner; easy ones are spaced out further." actions={<Link className="btn-ghost" href="/revision">Revision Centre</Link>} />
         <Flashcards cards={deckCards[deck]} />
       </div>
     );
@@ -58,14 +54,15 @@ export default async function RevisionPage({ searchParams }: { searchParams: { d
     { key: "FORMULA", label: "Formula flashcards", icon: Layers, n: deckCards.FORMULA.length, due: deckCards.FORMULA.filter((c) => c.due).length },
     { key: "CONCEPT", label: "Concept flashcards", icon: Brain, n: deckCards.CONCEPT.length, due: deckCards.CONCEPT.filter((c) => c.due).length },
     { key: "REACTION", label: "Reaction flashcards", icon: FlaskConical, n: deckCards.REACTION.length, due: deckCards.REACTION.filter((c) => c.due).length },
+    { key: "NOTE", label: "Started from decks", icon: NotebookPen, n: deckCards.NOTE.length, due: deckCards.NOTE.filter((c) => c.due).length },
   ];
 
   return (
     <div>
-      <PageHeader eyebrow="Revision Command Centre" title="Revise what matters, when it matters" subtitle="Flashcards are scheduled by a spaced-repetition algorithm using your own grades. Intervals are configurable by administrators." />
-      <div className="grid gap-4 md:grid-cols-3">
+      <PageHeader eyebrow="Revision Command Centre" title="Revise what matters, when it matters" subtitle="Cards come back when you are about to forget them, based on the grades you give yourself." actions={<Link href="/flashcards" className="btn-primary"><Layers size={16} /> Browse all decks</Link>} />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {deckTiles.map((d) => (
-          <Link key={d.key} href={`/revision?deck=${d.key}`} className="card card-pad block transition hover:-translate-y-0.5 hover:border-electric-400">
+          <Link key={d.key} href={`/revision?deck=${d.key}`} className="card card-pad card-lift block">
             <d.icon className="mb-2 text-electric-500" />
             <div className="font-display font-semibold">{d.label}</div>
             <div className="muted text-sm">{d.n} cards · <span className="font-semibold text-amber-500">{d.due} due</span></div>

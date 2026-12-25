@@ -5,7 +5,8 @@ import { body, handler } from "@/lib/api";
 import { getSettings } from "@/lib/config";
 import { isNumericalCorrect } from "@/lib/scoring";
 import { logEvent, syncMastery, topicStats } from "@/lib/progress";
-import type { Reveal } from "@/lib/questions";
+import { blockDuringMock, type Reveal } from "@/lib/questions";
+import { XP } from "@/lib/xp";
 import { ADVANCED_SCHEME, matchMarks, multipleMarks } from "@/lib/advanced";
 
 const schema = z.object({
@@ -28,11 +29,7 @@ export const POST = handler(async (req) => {
   if (!q || q.publishStatus !== "PUBLISHED") throw new HttpError(404, "Question not found.");
 
   // Practising a question here reveals its solution, so block it while the same question sits in a live mock.
-  const liveMock = await db.mockAttempt.findFirst({
-    where: { userId: user.id, status: "IN_PROGRESS", endsAt: { gt: new Date() }, mockExam: { items: { some: { questionId: q.id } } } },
-    select: { id: true },
-  });
-  if (liveMock) throw new HttpError(409, "This question is in the mock test you are taking. Finish or submit the mock first.");
+  await blockDuringMock(user.id, q.id);
 
   // Enforce Gym level locks on the server, not just in the UI.
   if (input.context === "GYM" && q.topicId && q.level && q.level > 1) {
@@ -70,6 +67,11 @@ export const POST = handler(async (req) => {
     ? q.options.filter((o) => o.isCorrect).map((o) => `(${o.label})`).join(", ")
     : q.type === "NUMERICAL" ? String(q.numericalAnswer) : correct ? `(${correct.label}) ${correct.text}` : "";
 
+  // XP comes from the first try and the first correct answer; see lib/xp.ts
+  const before = await db.attempt.groupBy({ by: ["isCorrect"], where: { userId: user.id, questionId: q.id } });
+  const solvedBefore = before.some((b) => b.isCorrect);
+  const xpGained = solvedBefore ? 0 : isCorrect ? XP.question - (before.length ? XP.tried : 0) : before.length ? 0 : XP.tried;
+
   await db.attempt.create({
     data: {
       userId: user.id, questionId: q.id, context: input.context, isCorrect, timeTakenSec: input.timeTakenSec,
@@ -100,8 +102,8 @@ export const POST = handler(async (req) => {
 
   const levelUnlocked = q.topicId ? (await topicStats(user.id, [q.topicId])).get(q.topicId)?.levelUnlocked ?? 1 : null;
 
-  const reveal: Reveal & { levelUnlocked: number | null } = {
-    isCorrect, marks, markScheme: q.type === "MULTIPLE" ? ADVANCED_SCHEME.multiple.note : q.type === "MATCH" ? ADVANCED_SCHEME.match.note : null, correctOptionId: correct?.id ?? null, correctAnswerText, numericalAnswer: q.numericalAnswer,
+  const reveal: Reveal & { levelUnlocked: number | null; xpGained: number } = {
+    isCorrect, xpGained, marks, markScheme: q.type === "MULTIPLE" ? ADVANCED_SCHEME.multiple.note : q.type === "MATCH" ? ADVANCED_SCHEME.match.note : null, correctOptionId: correct?.id ?? null, correctAnswerText, numericalAnswer: q.numericalAnswer,
     solution: q.solution, conceptTested: q.conceptTested, formulaUsed: q.formulaUsed, whyFormula: q.whyFormula,
     altMethod: q.altMethod, commonMistakes: q.commonMistakes, approxTimeSec: q.approxTimeSec,
     options: q.options.map((o) => ({ id: o.id, label: o.label, isCorrect: o.isCorrect, explanation: o.explanation })),

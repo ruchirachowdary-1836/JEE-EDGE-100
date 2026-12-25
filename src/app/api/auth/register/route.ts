@@ -3,18 +3,14 @@ import { db } from "@/lib/db";
 import { createSession, hashPassword, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
 import { phoneSchema } from "@/lib/phone";
+import { passwordSchema } from "@/lib/password";
 import { getSettings } from "@/lib/config";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
   email: z.string().trim().toLowerCase().email("Enter a valid email address"),
   phone: phoneSchema,
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .max(128)
-    .regex(/[A-Za-z]/, "Password needs a letter")
-    .regex(/[0-9]/, "Password needs a number"),
+  password: passwordSchema,
 });
 
 export const POST = handler(async (req) => {

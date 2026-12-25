@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { Plus, Upload } from "lucide-react";
@@ -9,6 +10,7 @@ import { DeleteQuestion } from "./DeleteQuestion";
 export const metadata = { title: "Admin · Questions" };
 
 export default async function AdminQuestions({ searchParams }: { searchParams: { source?: string; chapter?: string; review?: string; page?: string } }) {
+  await requireUser("ADMIN");
   const where: Prisma.QuestionWhereInput = {};
   if (searchParams.source === "PYQ" || searchParams.source === "PRACTICE") where.source = searchParams.source;
   if (searchParams.chapter) where.chapter = { slug: searchParams.chapter };

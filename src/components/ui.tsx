@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { ShieldCheck, ShieldAlert, Clock3, Inbox } from "lucide-react";
 import { cn, REVIEW_LABELS, SUBJECT_META } from "@/lib/utils";
 
@@ -31,7 +31,7 @@ export function ProgressBar({ value, color = "bg-electric-500", className, label
         </div>
       )}
       <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10" role="progressbar" aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
-        <div className={cn("h-full rounded-full transition-all duration-700", color)} style={{ width: `${v}%` }} />
+        <div className={cn("bar-in h-full rounded-full transition-all duration-700", color, v === 100 && "bar-full")} style={{ width: `${v}%` }} />
       </div>
     </div>
   );
@@ -45,7 +45,7 @@ export function ProgressRing({ value, size = 96, stroke = 9, color = "#2b8cff", 
     <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-slate-200 dark:stroke-white/10" />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} stroke={color} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c - (v / 100) * c} style={{ transition: "stroke-dashoffset 900ms ease" }} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} stroke={color} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c - (v / 100) * c} className="ring-in" style={{ "--ring": c, ...(v === 100 ? { filter: `drop-shadow(0 0 5px ${color})` } : {}) } as CSSProperties} />
       </svg>
       <div className="absolute text-center">
         <div className="font-display text-xl font-bold">{label ?? `${v}%`}</div>

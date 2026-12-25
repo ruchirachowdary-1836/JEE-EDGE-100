@@ -9,6 +9,8 @@ import { api } from "@/lib/client";
 import { cn, fmtDuration, MISTAKE_LABELS } from "@/lib/utils";
 import { TYPE_LABEL, type QType } from "@/lib/advanced";
 import { MatchTable } from "@/components/MatchTable";
+import { Check } from "@/components/motion";
+import { SolutionSteps } from "@/components/StepReveal";
 
 export type CardQuestion = {
   id: string; type: QType; statement: string; matchLists?: unknown; level: number | null; difficulty: string; approxTimeSec: number;
@@ -23,6 +25,7 @@ type Reveal = {
   options: { id: string; label: string; isCorrect: boolean; explanation: string }[];
   related: { id: string; statement: string; topicSlug: string | null }[];
   levelUnlocked: number | null;
+  xpGained: number;
 };
 
 export function QuestionCard({ q, index, context, bookmarked, lastResult, onAnswered }: {
@@ -40,7 +43,18 @@ export function QuestionCard({ q, index, context, bookmarked, lastResult, onAnsw
   const [category, setCategory] = useState<string>("");
   const [obs, setObs] = useState("");
   const [savedMsg, setSavedMsg] = useState("");
+  const [hints, setHints] = useState<{ title: string; body: string }[] | null>(null);
+  const [hintsShown, setHintsShown] = useState(0);
   const start = useRef(Date.now());
+
+  const nextHint = async () => {
+    setError("");
+    try {
+      const list = hints ?? (await api<{ hints: { title: string; body: string }[] }>(`/api/questions/${q.id}/hints`)).hints;
+      setHints(list);
+      setHintsShown((n) => Math.min(list.length, n + 1));
+    } catch (e) { setError((e as Error).message); }
+  };
 
   useEffect(() => {
     if (reveal) return;
@@ -63,7 +77,7 @@ export function QuestionCard({ q, index, context, bookmarked, lastResult, onAnsw
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
 
-  const retry = () => { setReveal(null); setSelected(null); setMulti([]); setNum(""); setElapsed(0); start.current = Date.now(); setSavedMsg(""); };
+  const retry = () => { setReveal(null); setSelected(null); setMulti([]); setNum(""); setElapsed(0); start.current = Date.now(); setSavedMsg(""); setHintsShown(0); };
 
   const saveMistake = async (add = false) => {
     try {
@@ -107,15 +121,15 @@ export function QuestionCard({ q, index, context, bookmarked, lastResult, onAnsw
                 className={cn("rounded-xl border px-4 py-3 text-left text-sm transition",
                   st === "idle" && "border-[var(--border)] hover:border-electric-400",
                   st === "selected" && "border-electric-500 bg-electric-500/10",
-                  st === "correct" && "border-emerald-500 bg-emerald-500/10",
-                  st === "wrong" && "border-rose-500 bg-rose-500/10")}>
+                  st === "correct" && "glow-ok border-emerald-500 bg-emerald-500/10",
+                  st === "wrong" && "shake border-rose-500 bg-rose-500/10")}>
                 <div className="flex items-start gap-3">
                   <span className={cn("grid h-6 w-6 shrink-0 place-items-center border text-xs font-bold", q.type === "MULTIPLE" ? "rounded-md" : "rounded-full", st === "correct" ? "border-emerald-500 text-emerald-600" : st === "wrong" ? "border-rose-500 text-rose-600" : "border-[var(--border)]")}>{o.label}</span>
                   <div className="min-w-0 flex-1">
                     <Inline text={o.text} />
                     {reveal && exp && <div className={cn("mt-1 text-xs", st === "correct" ? "text-emerald-700 dark:text-emerald-300" : "muted")}><Inline text={exp} /></div>}
                   </div>
-                  {st === "correct" && <CheckCircle2 size={18} className="text-emerald-500" />}
+                  {st === "correct" && <Check size={20} className="text-emerald-500" />}
                   {st === "wrong" && <XCircle size={18} className="text-rose-500" />}
                 </div>
               </button>
@@ -124,24 +138,34 @@ export function QuestionCard({ q, index, context, bookmarked, lastResult, onAnsw
         </div>
       ) : (
         <div className="mt-4 flex max-w-xs items-center gap-2">
-          <input className="input" inputMode="decimal" placeholder="Your answer" value={num} disabled={!!reveal} onChange={(e) => setNum(e.target.value)} aria-label="Numerical answer"
+          <input className={cn("input", reveal && (reveal.isCorrect ? "glow-ok !border-emerald-500" : "shake !border-rose-500"))} inputMode="decimal" placeholder="Your answer" value={num} disabled={!!reveal} onChange={(e) => setNum(e.target.value)} aria-label="Numerical answer"
             onKeyDown={(e) => e.key === "Enter" && submit()} />
         </div>
       )}
 
       {error && <p className="mt-2 text-sm text-rose-500">{error}</p>}
 
+      {!reveal && hintsShown > 0 && (
+        <div className="mt-4 space-y-2" aria-live="polite">
+          {hints!.slice(0, hintsShown).map((h) => <div key={h.title} className="fade-up rounded-xl border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm"><strong className="mr-1">{h.title}:</strong><Rich text={h.body} className="inline-block align-top" /></div>)}
+        </div>
+      )}
+      {!reveal && hints?.length === 0 && <p className="muted mt-3 text-sm">There are no hints for this question.</p>}
+
       {!reveal ? (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <button className="btn-primary" onClick={submit} disabled={busy}>{busy && <Loader2 size={16} className="animate-spin" />} Submit answer</button>
+          {(!hints || hintsShown < hints.length) && <button type="button" className="btn-ghost" onClick={nextHint}><Lightbulb size={15} /> {hintsShown ? "Next hint" : "Hint"}</button>}
           <BookmarkButton itemType="QUESTION" itemId={q.id} initial={bookmarked} small />
         </div>
       ) : (
         <div className="mt-5 space-y-4 border-t border-[var(--border)] pt-4">
-          <div className={cn("flex flex-wrap items-center gap-2 rounded-xl px-4 py-3 font-semibold", reveal.isCorrect ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-rose-500/10 text-rose-700 dark:text-rose-300")}>
+          <div role="status" className={cn("relative flex flex-wrap items-center gap-2 rounded-xl px-4 py-3 font-semibold", reveal.isCorrect ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-rose-500/10 text-rose-700 dark:text-rose-300")}>
             {reveal.isCorrect ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
+            {reveal.xpGained > 0 && <span className="xp-up pointer-events-none absolute -top-5 right-6 font-display text-xl font-bold text-violet-600 dark:text-violet-300" aria-hidden>+{reveal.xpGained} XP</span>}
             {reveal.isCorrect ? "Correct" : reveal.marks !== null && reveal.marks > 0 ? "Partially correct" : "Incorrect"} · Correct answer: <Inline text={reveal.correctAnswerText} />
             {reveal.marks !== null && <span className="chip bg-[var(--surface)]">{reveal.marks > 0 ? "+" : ""}{reveal.marks} marks</span>}
+            {reveal.xpGained > 0 && <span className="chip bg-violet-500/15 text-violet-700 dark:text-violet-300">+{reveal.xpGained} XP</span>}
             <span className="muted ml-auto text-xs font-normal">you took {fmtDuration(elapsed)} · target ~{fmtDuration(reveal.approxTimeSec)}</span>
           </div>
 
@@ -153,7 +177,7 @@ export function QuestionCard({ q, index, context, bookmarked, lastResult, onAnsw
 
           <div>
             <div className="mb-1 text-xs font-bold uppercase tracking-wide">Step-by-step solution</div>
-            <Rich text={reveal.solution} className="text-sm" />
+            <SolutionSteps text={reveal.solution} className="text-sm" />
           </div>
           {reveal.altMethod && <div className="rounded-xl bg-[var(--surface-2)] p-3 text-sm"><div className="mb-1 text-xs font-bold uppercase">Alternative method</div><Rich text={reveal.altMethod} /></div>}
           <div className="rounded-xl border-l-4 border-amber-500 bg-amber-500/5 p-3 text-sm"><div className="mb-1 flex items-center gap-1 text-xs font-bold uppercase text-amber-600"><AlertTriangle size={13} /> Common mistakes</div><Rich text={reveal.commonMistakes} /></div>

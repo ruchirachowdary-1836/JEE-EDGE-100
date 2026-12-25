@@ -74,7 +74,7 @@ export function Rich({ text, className }: { text: string | null | undefined; cla
         }
         if (lines.every((l) => /^\s*\d+\.\s+/.test(l))) {
           return (
-            <ol key={bi} className="ml-5 list-decimal space-y-1 marker:font-semibold marker:text-violet-500">
+            <ol key={bi} start={parseInt(lines[0], 10) || 1} className="ml-5 list-decimal space-y-1 marker:font-semibold marker:text-violet-500">
               {lines.map((l, li) => <li key={li}>{inline(l.replace(/^\s*\d+\.\s+/, ""), `${bi}-${li}`)}</li>)}
             </ol>
           );

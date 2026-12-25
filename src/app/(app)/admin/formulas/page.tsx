@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
@@ -8,6 +9,7 @@ import { StatusControl } from "../StatusControl";
 export const metadata = { title: "Admin · Formulas" };
 
 export default async function AdminFormulas() {
+  await requireUser("ADMIN");
   const formulas = await db.formula.findMany({ include: { chapter: { include: { subject: true } } }, orderBy: [{ chapter: { subject: { order: "asc" } } }, { chapter: { order: "asc" } }, { name: "asc" }] });
   return (
     <div>
