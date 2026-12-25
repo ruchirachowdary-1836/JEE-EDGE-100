@@ -4,10 +4,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { api } from "@/lib/client";
+import { normalizePhone } from "@/lib/phone";
 
-export function SettingsForms(p: { name: string; email: string; examDate: string; presets: { label: string; date: string }[]; dailyHours: number; dailyQuestionTarget: number }) {
+type Details = { phone: string; className: string; school: string; city: string; state: string };
+const CLASSES = ["Class 11", "Class 12", "Class 12 passed (repeater)", "Other"];
+
+export function SettingsForms(p: { name: string; email: string; details: Details; examDate: string; presets: { label: string; date: string }[]; dailyHours: number; dailyQuestionTarget: number }) {
   const router = useRouter();
-  const [f, setF] = useState({ name: p.name, examDate: p.examDate, dailyHours: p.dailyHours, dailyQuestionTarget: p.dailyQuestionTarget });
+  const [f, setF] = useState({ name: p.name, ...p.details, examDate: p.examDate, dailyHours: p.dailyHours, dailyQuestionTarget: p.dailyQuestionTarget });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [pw, setPw] = useState({ current: "", next: "" });
@@ -17,10 +21,11 @@ export function SettingsForms(p: { name: string; email: string; examDate: string
     e.preventDefault();
     setMsg("");
     if (f.name.trim().length < 2) return setMsg("Name must be at least 2 characters.");
+    if ((f.phone.trim() || p.details.phone) && !normalizePhone(f.phone)) return setMsg("Enter a valid phone number, for example 98765 43210.");
     if (!f.examDate) return setMsg("Choose your exam date.");
     if (f.dailyHours < 1 || f.dailyHours > 14) return setMsg("Daily hours must be between 1 and 14.");
     setBusy(true);
-    try { await api("/api/profile", { method: "PATCH", body: f }); setMsg("Saved."); router.refresh(); }
+    try { await api("/api/profile", { method: "PATCH", body: { ...f, phone: f.phone.trim() } }); setMsg("Saved."); router.refresh(); }
     catch (err) { setMsg((err as Error).message); } finally { setBusy(false); }
   };
   const changePw = async (e: React.FormEvent) => {
@@ -31,12 +36,32 @@ export function SettingsForms(p: { name: string; email: string; examDate: string
     catch (err) { setPwMsg((err as Error).message); }
   };
 
+  const text = (k: keyof Details, label: string, max: number, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div><label className="label" htmlFor={`set-${k}`}>{label}</label><input id={`set-${k}`} className="input" maxLength={max} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} {...extra} /></div>
+  );
+
   return (
     <div className="space-y-6">
       <form onSubmit={save} className="card card-pad space-y-4" noValidate>
         <h2 className="h2">Profile & targets</h2>
         <div><label className="label">Name</label><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} /></div>
         <div><label className="label">Email</label><input className="input opacity-70" value={p.email} disabled /></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {text("phone", "Phone", 20, { type: "tel", autoComplete: "tel" })}
+          <div>
+            <label className="label" htmlFor="set-className">Class</label>
+            <select id="set-className" className="input" value={f.className} onChange={(e) => setF({ ...f, className: e.target.value })}>
+              <option value="">Choose…</option>
+              {(!f.className || CLASSES.includes(f.className) ? CLASSES : [f.className, ...CLASSES]).map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </div>
+        </div>
+        {text("school", "School or coaching", 100)}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {text("city", "City", 60, { autoComplete: "address-level2" })}
+          {text("state", "State", 60, { autoComplete: "address-level1" })}
+        </div>
+        <p className="muted text-xs">Class, school, city and state are printed on your marksheet.</p>
         <div>
           <label className="label">Exam date</label>
           <div className="mb-2 flex flex-wrap gap-2">

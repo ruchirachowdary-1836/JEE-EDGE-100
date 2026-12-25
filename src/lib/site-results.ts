@@ -63,17 +63,19 @@ export async function storeSubmission(s: Submission) {
 // ───────── Admin views: public-site results and signed-in exam attempts in one list ─────────
 export type ResultRow = { source: "site" | "app"; id: string; studentRef: string; name: string; className: string; school: string; place: string; email: string; phone: string; title: string; score: number; max: number; correct: number; incorrect: number; unattempted: number; usedSec: number; takenAt: Date };
 export const LIST_CAP = 5000;
+const APP_STUDENT = { id: true, name: true, email: true, phone: true, className: true, school: true, city: true, state: true } as const;
+const place = (s: { city: string; state: string }) => [s.city, s.state].filter(Boolean).join(", ");
 
 export async function allResults(): Promise<{ rows: ResultRow[]; capped: boolean }> {
   const [site, app] = await Promise.all([
     db.siteResult.findMany({ orderBy: { takenAt: "desc" }, take: LIST_CAP, select: { id: true, title: true, score: true, max: true, correct: true, incorrect: true, unattempted: true, usedSec: true, takenAt: true, student: true } }),
-    db.mockAttempt.findMany({ where: { status: "SUBMITTED", score: { not: null } }, orderBy: { startedAt: "desc" }, take: LIST_CAP, select: { id: true, submittedAt: true, startedAt: true, score: true, summary: true, mockExam: { select: { title: true } }, user: { select: { id: true, name: true, email: true, phone: true } } } }),
+    db.mockAttempt.findMany({ where: { status: "SUBMITTED", score: { not: null } }, orderBy: { startedAt: "desc" }, take: LIST_CAP, select: { id: true, submittedAt: true, startedAt: true, score: true, summary: true, mockExam: { select: { title: true } }, user: { select: APP_STUDENT } } }),
   ]);
-  const rows: ResultRow[] = site.map(({ student: s, ...r }) => ({ ...r, source: "site", studentRef: s.id, name: s.name, className: s.className, school: s.school, place: [s.city, s.state].filter(Boolean).join(", "), email: s.email, phone: s.phone }));
+  const rows: ResultRow[] = site.map(({ student: s, ...r }) => ({ ...r, source: "site", studentRef: s.id, name: s.name, className: s.className, school: s.school, place: place(s), email: s.email, phone: s.phone }));
   for (const a of app) {
     const s = a.summary as unknown as ExamSummary | null;
     if (!s) continue;
-    rows.push({ source: "app", id: a.id, studentRef: a.user.id, name: a.user.name, className: "", school: "", place: "", email: a.user.email, phone: a.user.phone, title: a.mockExam.title, score: s.score, max: s.max, correct: s.correct, incorrect: s.incorrect, unattempted: s.unattempted, usedSec: s.timeSec, takenAt: a.submittedAt ?? a.startedAt });
+    rows.push({ source: "app", id: a.id, studentRef: a.user.id, name: a.user.name, className: a.user.className, school: a.user.school, place: place(a.user), email: a.user.email, phone: a.user.phone, title: a.mockExam.title, score: s.score, max: s.max, correct: s.correct, incorrect: s.incorrect, unattempted: s.unattempted, usedSec: s.timeSec, takenAt: a.submittedAt ?? a.startedAt });
   }
   rows.sort((a, b) => b.takenAt.getTime() - a.takenAt.getTime());
   return { rows, capped: site.length === LIST_CAP || app.length === LIST_CAP };
@@ -94,14 +96,14 @@ export function filterResults(rows: ResultRow[], f: ResultFilter) {
 export async function appReport(attemptId: string, userId?: string): Promise<ReportInput | null> {
   const a = await db.mockAttempt.findUnique({
     where: { id: attemptId },
-    include: { user: { select: { id: true, name: true, email: true, phone: true } }, responses: true, mockExam: { include: { items: { orderBy: { order: "asc" }, include: { question: { include: { chapter: { select: { name: true } }, topic: { select: { name: true } } } } } } } } },
+    include: { user: { select: APP_STUDENT }, responses: true, mockExam: { include: { items: { orderBy: { order: "asc" }, include: { question: { include: { chapter: { select: { name: true } }, topic: { select: { name: true } } } } } } } } },
   });
   const s = a?.summary as unknown as ExamSummary | null;
   if (!a || !s || (userId && a.user.id !== userId)) return null;
   const resp = new Map(a.responses.map((r) => [r.questionId, r]));
   return {
     id: a.id, title: a.mockExam.title, takenAt: (a.submittedAt ?? a.startedAt).getTime(), durationSec: a.mockExam.durationMin * 60, usedSec: Math.min(a.mockExam.durationMin * 60, Math.round(((a.submittedAt ?? a.endsAt).getTime() - a.startedAt.getTime()) / 1000)),
-    candidate: { name: a.user.name, email: a.user.email, phone: a.user.phone }, score: s.score, max: s.max, correct: s.correct, incorrect: s.incorrect, unattempted: s.unattempted, perSubject: s.perSubject,
+    candidate: { name: a.user.name, className: a.user.className, school: a.user.school, city: a.user.city, state: a.user.state, email: a.user.email, phone: a.user.phone }, score: s.score, max: s.max, correct: s.correct, incorrect: s.incorrect, unattempted: s.unattempted, perSubject: s.perSubject,
     items: a.mockExam.items.map((it, i) => { const r = resp.get(it.questionId); return { n: i + 1, subject: it.section, chapter: it.question.chapter.name, topic: it.question.topic?.name ?? it.question.chapter.name, numerical: it.question.type === "NUMERICAL", difficulty: it.question.difficulty, ok: r?.isCorrect ?? null, sec: r?.timeSpentSec ?? 0 }; }),
   };
 }
@@ -112,7 +114,7 @@ export type StudentRow = { source: "site" | "app"; id: string; name: string; ema
 export async function allStudents(): Promise<StudentRow[]> {
   const [site, app, { rows }] = await Promise.all([
     db.siteStudent.findMany(),
-    db.user.findMany({ where: { role: "STUDENT" }, select: { id: true, name: true, email: true, phone: true, createdAt: true } }),
+    db.user.findMany({ where: { role: "STUDENT" }, select: { ...APP_STUDENT, createdAt: true } }),
     allResults(),
   ]);
   const byStudent = new Map<string, ResultRow[]>();
@@ -122,8 +124,8 @@ export async function allStudents(): Promise<StudentRow[]> {
     return { exams: list.length, average: p.length ? Math.round(p.reduce((a, b) => a + b, 0) / p.length) : null, best: p.length ? Math.max(...p) : null, lastExamAt: list[0]?.takenAt ?? null };
   };
   return [
-    ...site.map((s): StudentRow => ({ source: "site", id: s.id, name: s.name, email: s.email, phone: s.phone, className: s.className, school: s.school, place: [s.city, s.state].filter(Boolean).join(", "), joinedAt: s.createdAt, ...marks(`site:${s.id}`) })),
-    ...app.map((u): StudentRow => ({ source: "app", id: u.id, name: u.name, email: u.email, phone: u.phone, className: "", school: "", place: "", joinedAt: u.createdAt, ...marks(`app:${u.id}`) })),
+    ...site.map((s): StudentRow => ({ source: "site", id: s.id, name: s.name, email: s.email, phone: s.phone, className: s.className, school: s.school, place: place(s), joinedAt: s.createdAt, ...marks(`site:${s.id}`) })),
+    ...app.map((u): StudentRow => ({ source: "app", id: u.id, name: u.name, email: u.email, phone: u.phone, className: u.className, school: u.school, place: place(u), joinedAt: u.createdAt, ...marks(`app:${u.id}`) })),
   ].sort((a, b) => b.joinedAt.getTime() - a.joinedAt.getTime());
 }
 

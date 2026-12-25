@@ -1,6 +1,6 @@
 import {
   Target, BookOpen, Clapperboard, Sigma, Dumbbell, FlaskConical, FileClock, Flame, Zap, Crosshair, Grid3x3, NotebookPen,
-  RotateCw, Hourglass, ListChecks, Home, Github, CheckCircle2, Megaphone, Award, ArrowRight,
+  RotateCw, Hourglass, ListChecks, Home, CheckCircle2, Megaphone, Award, ArrowRight,
 } from "lucide-react";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/AppShell";
@@ -30,7 +30,6 @@ export default function Landing() {
         <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-electric-500 to-violet-500 text-white"><Target size={18} /></span>
         <span className="font-display text-lg font-bold">JEE EDGE <span className="bg-gradient-to-r from-electric-400 to-violet-400 bg-clip-text text-transparent">100</span></span>
         <div className="ml-auto flex items-center gap-2">
-          <a href="https://github.com/ruchirachowdary-1836/JEE-EDGE-100" className="btn-ghost !px-2.5" aria-label="Source code"><Github size={17} /></a>
           <ThemeToggle />
         </div>
       </header>

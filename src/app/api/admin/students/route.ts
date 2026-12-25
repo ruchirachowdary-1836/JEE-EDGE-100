@@ -79,7 +79,7 @@ export const PATCH = handler(async (req) => {
     return { ok: true };
   }
 
-  const { count } = await db.user.updateMany({ where: { id, role: "STUDENT" }, data: { name, email, phone } });
+  const { count } = await db.user.updateMany({ where: { id, role: "STUDENT" }, data: { name, email, phone, className, school, city, state } });
   if (!count) throw new HttpError(404, "Student not found.");
 
   const hasProfileUpdate = examDate !== undefined || dailyHours !== undefined || dailyQuestionTarget !== undefined || streak !== undefined || longestStreak !== undefined;

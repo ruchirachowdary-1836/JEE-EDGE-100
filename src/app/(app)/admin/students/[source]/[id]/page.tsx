@@ -17,6 +17,7 @@ export default async function StudentRecord({ params }: { params: { source: stri
   const exams = (await allResults()).rows.filter((r) => r.source === s.source && r.studentRef === s.id);
   const site = s.source === "site" ? await db.siteStudent.findUnique({ where: { id: s.id } }) : null;
   const profile = s.source === "app" ? await db.studentProfile.findUnique({ where: { userId: s.id } }) : null;
+  const home = site ?? await db.user.findUnique({ where: { id: s.id }, select: { city: true, state: true } });
   // chapter marks across the latest exams
   const recent = exams.slice(0, RECENT);
   const items = s.source === "site"
@@ -45,8 +46,8 @@ export default async function StudentRecord({ params }: { params: { source: stri
             phone: s.phone,
             className: s.className,
             school: s.school,
-            city: site?.city ?? "",
-            state: site?.state ?? "",
+            city: home?.city ?? "",
+            state: home?.state ?? "",
             joinedAt: s.joinedAt.toISOString().slice(0, 10),
             lastSeenAt: site ? site.lastSeenAt.toISOString().slice(0, 10) : "",
             examDate: profile?.examDate ? profile.examDate.toISOString().slice(0, 10) : "",

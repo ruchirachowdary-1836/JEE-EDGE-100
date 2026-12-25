@@ -119,6 +119,10 @@ model User {
   email        String          @unique
   name         String
   phone        String          @default("")
+  className    String          @default("")
+  school       String          @default("")
+  city         String          @default("")
+  state        String          @default("")
   passwordHash String
   role         Role            @default(STUDENT)
   createdAt    DateTime        @default(now())

@@ -9,7 +9,7 @@ const INK: RGB = [24, 32, 74], RUST: RGB = [140, 47, 27], GREY: RGB = [95, 99, 1
 const GREEN: RGB = [22, 120, 82], RED: RGB = [176, 42, 48], AMBER: RGB = [196, 137, 34];
 const SUBJ: Record<string, RGB> = { physics: [32, 112, 168], chemistry: [30, 128, 92], mathematics: [168, 58, 116] };
 const W = 210, H = 297, M = 16, CW = W - 2 * M, BOTTOM = H - 22;
-const SITE = "https://ruchirachowdary-1836.github.io/JEE-EDGE-100/";
+const SITE = "https://jee-edge-100-sl1u.onrender.com/";
 
 /** The built-in PDF fonts cover Latin text only. */
 const clean = (s: string) => s.replace(/[−‐‑]/g, "-").replace(/₹/g, "Rs. ").replace(/[→⇒]/g, "to").replace(/[^\x20-\x7e\xa0-\xff–—‘’“”•…]/g, "");
@@ -175,7 +175,7 @@ export function buildMarksheet(r: ReportInput): jsPDF {
     font("helvetica", "normal", 6.9, GREY);
     text("Practice marksheet issued by JEE EDGE 100. Not an NTA, JEE (Main) or JEE (Advanced) document, and not a rank or percentile prediction.", W / 2, H - 15.5, { align: "center" });
     if (isSample(r.id)) { font("helvetica", "bold", 7.6, RUST); text(SAMPLE_NOTE, W / 2, H - 19, { align: "center" }); font("helvetica", "normal", 6.9); }
-    doc.setTextColor(...RUST); doc.textWithLink("ruchirachowdary-1836.github.io/JEE-EDGE-100", M, H - 11.8, { url: SITE });
+    doc.setTextColor(...RUST); doc.textWithLink("jee-edge-100-sl1u.onrender.com", M, H - 11.8, { url: SITE });
     font("helvetica", "normal", 6.9, GREY); text(`${serial}  |  Page ${p} of ${pages}`, W - M, H - 11.8, { align: "right" });
   }
   doc.setProperties({ title: `Marksheet - ${clean(r.title)}`, author: "JEE EDGE 100", subject: "Practice examination marksheet" });

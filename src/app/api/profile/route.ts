@@ -2,9 +2,14 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { apiUser, hashPassword, verifyPassword, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
+import { phoneSchema } from "@/lib/phone";
 
+const str = (max: number) => z.string().trim().max(max).optional();
 const profileSchema = z.object({
   name: z.string().trim().min(2).max(80),
+  // blank is accepted only while the account has no number yet
+  phone: z.union([z.literal(""), phoneSchema]).optional(),
+  className: str(30), school: str(100), city: str(60), state: str(60),
   examDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
   dailyHours: z.number().min(1).max(14),
   dailyQuestionTarget: z.number().int().min(5).max(400),
@@ -16,7 +21,9 @@ export const PATCH = handler(async (req) => {
   const examDate = new Date(`${input.examDate}T09:00:00+05:30`);
   if (Number.isNaN(examDate.getTime())) throw new HttpError(400, "Invalid exam date.");
   if (examDate.getTime() < Date.now() - 86400_000) throw new HttpError(400, "The exam date must be in the future.");
-  await db.user.update({ where: { id: user.id }, data: { name: input.name } });
+  const { name, phone, className, school, city, state } = input;
+  if (phone === "" && (await db.user.findUniqueOrThrow({ where: { id: user.id }, select: { phone: true } })).phone) throw new HttpError(400, "Enter a valid phone number.");
+  await db.user.update({ where: { id: user.id }, data: { name, phone, className, school, city, state } });
   await db.studentProfile.upsert({
     where: { userId: user.id },
     create: { userId: user.id, examDate, dailyHours: input.dailyHours, dailyQuestionTarget: input.dailyQuestionTarget },

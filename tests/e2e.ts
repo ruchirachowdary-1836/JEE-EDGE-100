@@ -60,6 +60,19 @@ async function main() {
       expect(c.cookie, "no session cookie set");
     }
   });
+  await check("student saves phone, class, school, city and state; blank or bad phone is refused", async () => {
+    const prof = await db.studentProfile.findFirstOrThrow({ where: { user: { email: `e2e-a-${tag}@test.local` } } });
+    const base = { name: "E2E a", examDate: prof.examDate!.toISOString().slice(0, 10), dailyHours: 6, dailyQuestionTarget: 60 };
+    const more = { className: "Class 12", school: "E2E School", city: "Hyderabad", state: "Telangana" };
+    const ok = await A.req("PATCH", "/api/profile", { ...base, ...more, phone: "91234 56789" });
+    expect(ok.status === 200, `save: ${ok.status} ${JSON.stringify(ok.body)}`);
+    for (const phone of ["", "123"]) expect((await A.req("PATCH", "/api/profile", { ...base, phone })).status === 400, `phone "${phone}" accepted`);
+    const u = await db.user.findUniqueOrThrow({ where: { email: `e2e-a-${tag}@test.local` } });
+    expect(u.phone === "+919123456789" && Object.entries(more).every(([k, v]) => u[k as keyof typeof more] === v), "details not stored");
+    const html = (await A.req("GET", "/settings")).body as string;
+    expect(html.includes("E2E School") && html.includes("Hyderabad"), "settings page does not show the saved details");
+  });
+
   await check("duplicate registration is rejected", async () => {
     const r = await anon.req("POST", "/api/auth/register", { name: "Dup", email: `e2e-a-${tag}@test.local`, phone: "9876543210", password: pw });
     expect(r.status >= 400 && r.status < 500, `got ${r.status}`);
@@ -400,6 +413,11 @@ async function main() {
       expect((await admin.req("PATCH", "/api/admin/students", { ...edit, id: sample.id, email: sample.email, phone: sample.phone, name: "Sample Edited" })).status === 200, "a sample student can be edited");
       await admin.req("PATCH", "/api/admin/students", { ...edit, id: sample.id, email: sample.email, phone: sample.phone, name: sample.name });
     }
+    const appB = await db.user.findUniqueOrThrow({ where: { email: `e2e-b-${tag}@test.local` } });
+    const details = { className: "Class 11", school: "Admin School", city: "Pune", state: "Maharashtra" };
+    expect((await admin.req("PATCH", "/api/admin/students", { source: "app", id: appB.id, name: appB.name, email: appB.email, phone: appB.phone, ...details })).status === 200, "admin cannot edit a study app student");
+    const editedB = await db.user.findUniqueOrThrow({ where: { id: appB.id } });
+    expect(Object.entries(details).every(([k, v]) => editedB[k as keyof typeof details] === v), "study app student's details not stored");
     const me = await db.user.findFirstOrThrow({ where: { role: "ADMIN" } });
     expect((await admin.req("DELETE", `/api/admin/students?source=app&id=${me.id}`)).status === 404, "an admin account can be deleted here");
     return "35/300 marked on the server";
