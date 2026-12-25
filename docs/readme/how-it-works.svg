@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 230" width="900" height="230" role="img" aria-label="How it works: 1 open the website, 2 enter your details, 3 land on your Command Centre, 4 learn and practise, 5 take a mock, 6 analyse and fix mistakes, then repeat.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 230" width="900" height="230" role="img" aria-label="How it works: 1 open the website, 2 create an account, 3 set your exam date and plan, 4 learn and practise, 5 take a mock test, 6 fix mistakes and revise, then repeat.">
   <style>
     .sans { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     .step { animation: pop 7.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
@@ -19,18 +19,18 @@
     <text x="75" y="166" font-size="14" font-weight="700" fill="#e2e8f0">1. Open site</text><text x="75" y="186" font-size="12" fill="#94a3b8">landing page</text>
 
     <g class="step s2"><circle cx="225" cy="110" r="30" fill="#6366f1"/><text x="225" y="118" font-size="22" fill="#fff">✍️</text></g>
-    <text x="225" y="166" font-size="14" font-weight="700" fill="#e2e8f0">2. Enter your details</text><text x="225" y="186" font-size="12" fill="#94a3b8">no sign-in</text>
+    <text x="225" y="166" font-size="14" font-weight="700" fill="#e2e8f0">2. Create account</text><text x="225" y="186" font-size="12" fill="#94a3b8">free</text>
 
     <g class="step s3"><circle cx="375" cy="110" r="30" fill="#8b5cf6"/><text x="375" y="118" font-size="22" fill="#fff">🎯</text></g>
-    <text x="375" y="166" font-size="14" font-weight="700" fill="#e2e8f0">3. Command Centre</text><text x="375" y="186" font-size="12" fill="#94a3b8">your daily dashboard</text>
+    <text x="375" y="166" font-size="14" font-weight="700" fill="#e2e8f0">3. Set your plan</text><text x="375" y="186" font-size="12" fill="#94a3b8">exam date · hours</text>
 
     <g class="step s4"><circle cx="525" cy="110" r="30" fill="#ec4899"/><text x="525" y="118" font-size="22" fill="#fff">📚</text></g>
-    <text x="525" y="166" font-size="14" font-weight="700" fill="#e2e8f0">4. Learn &amp; practise</text><text x="525" y="186" font-size="12" fill="#94a3b8">notes · gym · drills</text>
+    <text x="525" y="166" font-size="14" font-weight="700" fill="#e2e8f0">4. Learn &amp; practise</text><text x="525" y="186" font-size="12" fill="#94a3b8">notes · questions</text>
 
     <g class="step s5"><circle cx="675" cy="110" r="30" fill="#f59e0b"/><text x="675" y="118" font-size="22" fill="#fff">⏱️</text></g>
     <text x="675" y="166" font-size="14" font-weight="700" fill="#e2e8f0">5. Take a mock</text><text x="675" y="186" font-size="12" fill="#94a3b8">3 hours, real pattern</text>
 
     <g class="step s6"><circle cx="825" cy="110" r="30" fill="#10b981"/><text x="825" y="118" font-size="22" fill="#fff">📈</text></g>
-    <text x="825" y="166" font-size="14" font-weight="700" fill="#e2e8f0">6. Analyse &amp; fix</text><text x="825" y="186" font-size="12" fill="#94a3b8">then repeat ↺</text>
+    <text x="825" y="166" font-size="14" font-weight="700" fill="#e2e8f0">6. Fix &amp; revise</text><text x="825" y="186" font-size="12" fill="#94a3b8">then repeat ↺</text>
   </g>
 </svg>

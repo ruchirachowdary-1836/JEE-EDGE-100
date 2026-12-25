@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300" role="img" aria-label="JEE EDGE 100 — Train for AIR 100. Free, no sign-in.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300" role="img" aria-label="JEE EDGE 100 — Your edge to JEE excellence.">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#060a1c"/>
@@ -47,12 +47,12 @@
   <!-- title -->
   <text x="48" y="112" class="sans" font-size="64" font-weight="800" fill="#ffffff">JEE EDGE <tspan fill="url(#txt)">100</tspan></text>
   <g clip-path="url(#type)">
-    <text x="50" y="160" class="sans" font-size="26" font-weight="600" fill="#cbd5f5">Train for AIR 100 — free, no sign-in.</text>
+    <text x="50" y="160" class="sans" font-size="26" font-weight="600" fill="#cbd5f5">Your edge to JEE excellence. Free.</text>
   </g>
   <g class="sans" font-size="14" font-weight="600">
     <g class="chip"><rect x="48" y="200" width="150" height="34" rx="17" fill="#2b8cff22" stroke="#2b8cff"/><text x="123" y="222" text-anchor="middle" fill="#7cc0ff">JEE Main 2027</text></g>
     <g class="chip c2"><rect x="208" y="200" width="170" height="34" rx="17" fill="#a78bfa22" stroke="#a78bfa"/><text x="293" y="222" text-anchor="middle" fill="#c4b5fd">JEE Advanced 2027</text></g>
-    <g class="chip c3"><rect x="388" y="200" width="150" height="34" rx="17" fill="#34d39922" stroke="#34d399"/><text x="463" y="222" text-anchor="middle" fill="#6ee7b7">5 full mocks</text></g>
-    <g class="chip c4"><rect x="548" y="200" width="140" height="34" rx="17" fill="#f472b622" stroke="#f472b6"/><text x="618" y="222" text-anchor="middle" fill="#f9a8d4">10 AIR tools</text></g>
+    <g class="chip c3"><rect x="388" y="200" width="150" height="34" rx="17" fill="#34d39922" stroke="#34d399"/><text x="463" y="222" text-anchor="middle" fill="#6ee7b7">34 past papers</text></g>
+    <g class="chip c4"><rect x="548" y="200" width="140" height="34" rx="17" fill="#f472b622" stroke="#f472b6"/><text x="618" y="222" text-anchor="middle" fill="#f9a8d4">630 questions</text></g>
   </g>
 </svg>
