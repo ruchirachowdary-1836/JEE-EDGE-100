@@ -5,7 +5,6 @@ import { DownloadMarksheet } from "@/components/DownloadMarksheet";
 import { advice, analyse, chapterAction, mins, SUBJECT_NAME } from "@/lib/report";
 import { allResults, appReport, siteReport } from "@/lib/site-results";
 import { fmtDate, SUBJECT_META } from "@/lib/utils";
-import { DeleteStudent } from "./DeleteStudent";
 
 export const metadata = { title: "Student result" };
 
@@ -32,7 +31,7 @@ export default async function ResultDetail({ params }: { params: { source: strin
         <div className="space-y-6">
           <Card><h2 className="h2 mb-3">Details</h2>{details.length ? <dl className="space-y-2 text-sm">{details.map(([k, v]) => <div key={k}><dt className="muted text-xs">{k}</dt><dd className="break-words font-medium">{v}</dd></div>)}</dl> : <p className="muted text-sm">No extra details given.</p>}</Card>
           <Card><h2 className="h2 mb-3">All exams by this student</h2><ul className="space-y-2 text-sm">{history.map((h) => <li key={h.id} className="flex justify-between gap-3"><Link className={h.id === params.id ? "font-semibold" : "link"} href={`/admin/results/${h.source}/${h.id}`}>{h.title}</Link><span className="shrink-0 font-semibold">{h.score}/{h.max}</span></li>)}</ul></Card>
-          {site && <DeleteStudent id={site.studentId} name={c.name} />}
+          {ref && <Link className="btn-ghost" href={`/admin/students/${params.source}/${ref}`}>Open student record</Link>}
         </div>
         <div className="space-y-6 lg:col-span-2">
           <Card>

@@ -55,13 +55,13 @@ async function main() {
 
   await check("register two students", async () => {
     for (const [c, n] of [[A, "a"], [B, "b"]] as const) {
-      const r = await c.req("POST", "/api/auth/register", { name: `E2E ${n}`, email: `e2e-${n}-${tag}@test.local`, password: pw });
+      const r = await c.req("POST", "/api/auth/register", { name: `E2E ${n}`, email: `e2e-${n}-${tag}@test.local`, phone: "98765 43210", password: pw });
       expect(r.status === 200, `register ${n}: ${r.status} ${JSON.stringify(r.body)}`);
       expect(c.cookie, "no session cookie set");
     }
   });
   await check("duplicate registration is rejected", async () => {
-    const r = await anon.req("POST", "/api/auth/register", { name: "Dup", email: `e2e-a-${tag}@test.local`, password: pw });
+    const r = await anon.req("POST", "/api/auth/register", { name: "Dup", email: `e2e-a-${tag}@test.local`, phone: "9876543210", password: pw });
     expect(r.status >= 400 && r.status < 500, `got ${r.status}`);
   });
   await check("session cookie is HttpOnly, SameSite=Lax; DB stores only a hash", async () => {
@@ -349,34 +349,54 @@ async function main() {
     return String(bad.body.error).slice(0, 90);
   });
 
-  await check("shared results: only allowed sites, consent needed, server marks the paper, admin-only reading, CSV, delete", async () => {
+  await check("public-site accounts and marks: unknown goes to sign-up, returning student enters, admin sees everything", async () => {
     const { paperBySlug } = await import("../pages-site/lib/mocks");
     const { MOCK_2027_QUESTIONS } = await import("../pages-site/lib/data");
     const paper = paperBySlug("2027-1")!;
     const qs = new Map(MOCK_2027_QUESTIONS.map((q) => [q.id, q]));
     const origin = "https://ruchirachowdary-1836.github.io";
-    // first 10 right, next 5 wrong, rest blank: 40 - 5 = 35
+    const post = (p: string, b: unknown, o = origin) => anon.req("POST", p, b, { origin: o });
+    const who = { name: "E2E =Formula", email: `Site-${tag}@Test.local`, phone: "098765 43210" };
+    const full = { ...who, className: "Class 12", city: "Hyderabad", state: "", school: "", consent: true };
+    const data = (r: { body: unknown }) => r.body as { found?: boolean; token?: string };
+    // accounts
+    const unknown = await post("/api/site/login", who); expect(unknown.status === 200 && data(unknown).found === false, "unknown student let in");
+    expect((await post("/api/site/register", { ...full, consent: false })).status === 400, "account without consent");
+    expect((await post("/api/site/register", { ...full, phone: "12345" })).status === 400, "bad phone accepted");
+    expect((await post("/api/site/register", full, "https://evil.example")).status === 403, "foreign site accepted");
+    expect((await post("/api/site/register", full)).status === 200, "register failed");
+    expect((await post("/api/site/register", full)).status === 409, "duplicate email accepted");
+    expect((await post("/api/site/login", { ...who, phone: "9876543211" })).status === 401, "wrong phone let in");
+    const back = await post("/api/site/login", { ...who, phone: "+91-98765-43210" }); expect(data(back).found === true && !!data(back).token, "returning student refused");
+    expect(Object.keys(back.body as object).sort().join() === "found,name,ok,token", "sign-in returns more than it should");
+    const token = data(back).token!;
+    // marks: first 10 right, next 5 wrong, rest blank: 40 - 5 = 35
     const items = paper.ids.map((id, i) => ({ id, opt: i < 15 ? qs.get(id)!.options!.find((o) => o.correct === i < 10)!.text : null, num: "", sec: 60 }));
-    const body = { browserKey: `e2e-${tag}-0123456789abcdef`, consent: true, candidate: { name: "E2E =Formula", className: "12", school: "", city: "", state: "", email: "", phone: "" }, test: { id: `t-${tag}`, title: paper.title, kind: `mock-${paper.slug}`, takenAt: Date.now(), durationSec: 10800, usedSec: 4500, items } };
-    const post = (b: unknown, o = origin) => anon.req("POST", "/api/results", b, { origin: o });
-    expect((await post(body, "https://evil.example")).status === 403, "foreign site accepted");
-    expect((await post({ ...body, consent: false })).status === 400, "stored without consent");
-    expect((await post({ ...body, test: { ...body.test, items: items.slice(1) } })).status === 422, "short paper accepted");
-    const ok = await post(body);
-    expect(ok.status === 200, `submit ${ok.status} ${JSON.stringify(ok.body)}`);
-    expect((await post(body)).status === 200, "resend refused");
+    const body = { token, candidate: { className: "Class 12", school: "", city: "Hyderabad", state: "" }, test: { id: `t-${tag}`, title: paper.title, kind: `mock-${paper.slug}`, takenAt: Date.now(), durationSec: 10800, usedSec: 4500, items } };
+    expect((await post("/api/results", { ...body, token: "x".repeat(43) })).status === 401, "stored without an account");
+    expect((await post("/api/results", { ...body, test: { ...body.test, items: items.slice(1) } })).status === 422, "short paper accepted");
+    const ok = await post("/api/results", body); expect(ok.status === 200, `submit ${ok.status} ${JSON.stringify(ok.body)}`);
+    expect((await post("/api/results", body)).status === 200, "resend refused");
     const rows = await db.siteResult.findMany({ where: { testId: `t-${tag}` } });
-    expect(rows.length === 1, `resend stored ${rows.length} rows`);
-    expect(rows[0].score === 35, `score ${rows[0].score}, expected 35`);
-    const get = (c: Client, p: string) => c.req("GET", p);
-    for (const c of [anon, B]) { const r = await get(c, "/api/admin/results"); expect([401, 403, 307].includes(r.status), `${c.label} read results: ${r.status}`); }
+    expect(rows.length === 1 && rows[0].score === 35, `stored ${rows.length} rows, score ${rows[0]?.score}`);
+    // admin
+    const id = rows[0].studentId, q = `source=site&id=${id}`;
+    for (const c of [anon, B]) {
+      for (const p of ["/api/admin/results", "/api/admin/students"]) { const r = await c.req("GET", p); expect([401, 403].includes(r.status), `${c.label} read ${p}: ${r.status}`); }
+      expect([401, 403].includes((await c.req("DELETE", `/api/admin/students?${q}`)).status), `${c.label} can delete`);
+    }
     const admin = new Client("admin");
     await admin.req("POST", "/api/auth/login", { email: process.env.SEED_ADMIN_EMAIL ?? "admin@jee-edge.local", password: process.env.SEED_ADMIN_PASSWORD ?? "Admin@JeeEdge2027" });
-    const page = await get(admin, "/admin/results"); expect(page.status === 200 && String(page.body).includes("E2E =Formula"), `admin page ${page.status}`);
-    const csv = await get(admin, "/api/admin/results"); expect(csv.status === 200 && String(csv.body).includes("E2E =Formula") && !/(^|,)"?=/m.test(String(csv.body)), "CSV missing the student or open to formulas");
-    const detail = await get(admin, `/admin/results/site/${rows[0].id}`); expect(detail.status === 200, `detail ${detail.status}`);
-    const del = await admin.req("DELETE", `/api/admin/results?student=${rows[0].studentId}`); expect(del.status === 200, `delete ${del.status}`);
-    expect((await db.siteResult.count({ where: { id: rows[0].id } })) === 0, "result kept after delete");
+    for (const p of ["/admin/students", `/admin/students/site/${id}`, "/admin/results", `/admin/results/site/${rows[0].id}`]) { const r = await admin.req("GET", p); expect(r.status === 200 && String(r.body).includes("E2E =Formula"), `${p}: ${r.status}`); }
+    for (const p of ["/api/admin/results", "/api/admin/students"]) { const r = await admin.req("GET", p); expect(r.status === 200 && String(r.body).includes("+919876543210") && !/(^|,)"?=/m.test(String(r.body)), `${p}: missing the student or open to formulas`); }
+    const edit = { source: "site", id, name: "E2E Fixed", email: who.email, phone: "9876543299", className: "Class 12", school: "", city: "Hyderabad", state: "" };
+    expect((await admin.req("PATCH", "/api/admin/students", edit)).status === 200, "edit failed");
+    expect((await post("/api/site/login", { ...who, phone: "9876543299" })).status === 200, "corrected phone refused");
+    expect((await admin.req("DELETE", `/api/admin/students?${q}`)).status === 200, "delete failed");
+    expect((await db.siteResult.count({ where: { studentId: id } })) === 0 && (await db.siteSession.count({ where: { studentId: id } })) === 0, "data kept after delete");
+    expect((await post("/api/results", body)).status === 401, "deleted student can still send");
+    const me = await db.user.findFirstOrThrow({ where: { role: "ADMIN" } });
+    expect((await admin.req("DELETE", `/api/admin/students?source=app&id=${me.id}`)).status === 404, "an admin account can be deleted here");
     return "35/300 marked on the server";
   });
 

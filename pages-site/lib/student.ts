@@ -1,7 +1,7 @@
 "use client";
 /**
  * Name-only student profile and the AIR 100 toolkit data for the static edition.
- * No sign-in: the student types a name once and everything is kept in this browser's localStorage.
+ * Everything here is kept in this browser's localStorage. Accounts and marks collection are in share.ts.
  */
 import { useEffect, useState } from "react";
 import { load as loadProgress } from "@site/lib/progress";
@@ -13,9 +13,10 @@ export type Details = { className: string; school: string; city: string; state: 
 export type Student = {
   v: 1;
   name: string;
-  /** printed on marksheets; sent to JEE EDGE 100 only when `share` is on */
+  /** printed on marksheets */
   details: Details;
-  share: boolean;
+  /** sign-in token of the student's account; empty when signed out or when the site runs without accounts */
+  token: string;
   joinedAt: number;
   target: { score: number; physics: number; chemistry: number; mathematics: number };
   focus: FocusRec[];
@@ -28,7 +29,7 @@ export type Student = {
 
 const KEY = "jee-edge-student-v1";
 const empty = (): Student => ({
-  v: 1, name: "", details: { className: "", school: "", city: "", state: "", email: "", phone: "" }, share: false, joinedAt: 0,
+  v: 1, name: "", details: { className: "", school: "", city: "", state: "", email: "", phone: "" }, token: "", joinedAt: 0,
   target: { score: 280, physics: 95, chemistry: 95, mathematics: 90 },
   focus: [], goals: {}, daily: {}, revisions: {}, mistakeTags: {}, speed: [],
 });
@@ -36,8 +37,8 @@ const empty = (): Student => ({
 let cache: Student | null = null;
 const listeners = new Set<() => void>();
 
-export function loadStudent(): Student {
-  if (cache) return cache;
+export function loadStudent(fresh = false): Student {
+  if (cache && !fresh) return cache;
   let s = empty();
   try { const raw = localStorage.getItem(KEY); if (raw) s = { ...empty(), ...JSON.parse(raw) }; } catch { /* fresh */ }
   cache = s;
@@ -54,8 +55,8 @@ export function setName(name: string) {
   const s = loadStudent();
   saveStudent({ name: name.trim().slice(0, 40), joinedAt: s.joinedAt || Date.now() });
 }
-/** A different person is taking over this browser: their details and sharing choice must not carry over. */
-export function clearName() { const e = empty(); saveStudent({ name: "", details: e.details, share: false }); try { localStorage.removeItem("jee-edge-browser-key"); } catch { /* ignore */ } }
+/** Name-only mode: a different person is taking over this browser, so the details must not carry over. */
+export function clearName() { saveStudent({ name: "", details: empty().details }); }
 
 /** React hook: re-renders on any change to the student store. Returns null until mounted (avoids hydration mismatch). */
 export function useStudent(): Student | null {

@@ -2,11 +2,13 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { createSession, hashPassword, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
+import { phoneSchema } from "@/lib/phone";
 import { getSettings } from "@/lib/config";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
   email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+  phone: phoneSchema,
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
@@ -24,6 +26,7 @@ export const POST = handler(async (req) => {
     data: {
       name: input.name,
       email: input.email,
+      phone: input.phone,
       passwordHash: await hashPassword(input.password),
       role: "STUDENT",
       profile: { create: { examDate: new Date(`${settings.examDates[0]?.date ?? "2027-01-20"}T09:00:00+05:30`) } },

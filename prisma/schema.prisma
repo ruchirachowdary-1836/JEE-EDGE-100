@@ -118,6 +118,7 @@ model User {
   id           String          @id @default(cuid())
   email        String          @unique
   name         String
+  phone        String          @default("")
   passwordHash String
   role         Role            @default(STUDENT)
   createdAt    DateTime        @default(now())
@@ -639,19 +640,31 @@ model StudyEvent {
 /// A student of the public (static) site who agreed to share details and marks. No account or password.
 model SiteStudent {
   id        String       @id @default(cuid())
-  /// SHA-256 of a random key kept in the student's browser; groups one student's tests together
-  keyHash   String       @unique
   name      String
   className String       @default("")
   school    String       @default("")
   city      String       @default("")
   state     String       @default("")
-  email     String       @default("")
-  phone     String       @default("")
+  /// lower case; the student enters with email and phone together
+  email     String       @unique
+  /// +919876543210
+  phone     String
   consentAt DateTime
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
+  lastSeenAt DateTime    @default(now())
   results   SiteResult[]
+  sessions  SiteSession[]
+}
+
+/// One signed-in browser of a public-site student. Only the SHA-256 of the token is stored.
+model SiteSession {
+  id        String      @id
+  studentId String
+  student   SiteStudent @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+
+  @@index([studentId])
 }
 
 /// One finished exam from the public site, marked again on the server.

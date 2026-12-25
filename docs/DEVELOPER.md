@@ -130,7 +130,8 @@ You can also register a new student account from the sign-in page.
 | Chemistry Lab | `/chemistry` | Interactive periodic table (trend colouring), configuration explorer with verified exceptions, VSEPR visualiser, organic reaction map with shortest-route finder, conversion practice, named reactions, inorganic exceptions |
 | Revision Centre | `/revision` | Spaced-repetition flashcards (formula, concept, reaction), incorrect and difficult questions, bookmarks, summary sheets, graphs and diagrams, 1-, 3- and 7-day tracks |
 | Analytics | `/analytics` | Studied, practised, revised and mastered tracked separately; subject accuracy, solving time, daily volume, weekly improvement, mock trend, formula and PYQ completion, chapter mastery table |
-| Students & marks | `/admin/results` | Every submitted exam from the app and from the GitHub Pages site: names, details, marks, search and filters, full report, PDF marksheet, CSV export, delete a student |
+| Students | `/admin/students` | Every account from the app and the public site, with or without exams: name, email, phone, class, school, averages, all exams, weakest chapters; correct details, delete, CSV export |
+| Exam marks | `/admin/results` | Every submitted exam: marks, search and filters, full report, PDF marksheet, CSV export |
 | Admin CMS | `/admin` | Chapters and topics, notes editor with preview, formula editor (21 fields), question editor, bulk JSON import, animated-lesson editor, mock assembler, publish/review workflow, exam configuration |
 
 ## 6. How the rules work
@@ -172,7 +173,7 @@ src/lib                auth, config, progress/mastery, SRS, plan generator, scor
 
 ## 9. Deployment
 
-**On GitHub: the static edition.** GitHub Pages serves static files only, so it cannot run the full app's server and database. Instead, `.github/workflows/pages.yml` builds a **static edition** (`pages-site/`) on every push to `main` and publishes it to **https://ruchirachowdary-1836.github.io/JEE-EDGE-100/**. It reuses the same components and `content/` files and includes the syllabus, master notes, Concept Studio, Formula Lab, Question Gym (answers checked in the browser, progress saved in `localStorage`), Chemistry Lab and flashcards. It opens on a **landing page**; there is **no sign-in** — students type their name once and continue (name and progress stay in the browser's `localStorage`; exam results are sent to the full app only if sharing is set up, see below, and the student agrees).
+**On GitHub: the static edition.** GitHub Pages serves static files only, so it cannot run the full app's server and database. Instead, `.github/workflows/pages.yml` builds a **static edition** (`pages-site/`) on every push to `main` and publishes it to **https://ruchirachowdary-1836.github.io/JEE-EDGE-100/**. It reuses the same components and `content/` files and includes the syllabus, master notes, Concept Studio, Formula Lab, Question Gym (answers checked in the browser, progress saved in `localStorage`), Chemistry Lab and flashcards. It opens on a **landing page**; without `RESULTS_API` there is **no sign-in**: students type their name once and everything stays in the browser. With `RESULTS_API` set, students enter with an account and their marks go to the full app (see below).
 
 The static edition also has:
 
@@ -186,16 +187,16 @@ Accounts, the server-side exam simulator, the 60-day plan and the admin CMS exis
 
 The repo also runs **GitHub Actions CI** (`.github/workflows/ci.yml`) on every push: it starts PostgreSQL, applies migrations, seeds the content, typechecks and builds the full app.
 
-**One-click hosting from the GitHub repo (Render).** `render.yaml` is a Render Blueprint. In Render choose *New → Blueprint*, connect this repository, and enter `SEED_ADMIN_PASSWORD` (and `SEED_STUDENT_PASSWORD`) when prompted. It creates a free web service and a free PostgreSQL database. Render's free database expires after 30 days unless upgraded.
+**One-click hosting from the GitHub repo (Render).** `render.yaml` is a Render Blueprint. In Render choose *New → Blueprint*, connect this repository, and enter `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` (and `SEED_STUDENT_PASSWORD`) when prompted. It creates a free web service and a free PostgreSQL database. Render's free database expires after 30 days unless upgraded.
 
-**Collecting students' marks from the public site.** GitHub Pages has no database, so the static site sends results to the full app:
+**Student accounts and marks on the public site.** GitHub Pages has no database, so accounts and marks live in the full app:
 
 1. Host the full app (for example with the Blueprint above) and sign in as the admin.
 2. In the GitHub repository open *Settings → Secrets and variables → Actions → Variables* and add `RESULTS_API` with the app's address, without a slash at the end.
-3. Run the *Deploy static edition to GitHub Pages* workflow again. Students now see an unticked **Share** box on the details form.
+3. Run the *Deploy static edition to GitHub Pages* workflow again. The site now asks for name, email and phone. A known student goes straight in; anyone else continues to the create-account page.
 4. If the static site has another address, add it to `RESULTS_ALLOWED_ORIGINS` on the app.
 
-The app marks the answers again itself, so a changed score cannot be sent. Names are typed by students and are not verified. Results are sent only after a student ticks the box. Many students are under 18, so get a parent's or guardian's agreement, and delete a student's records from *Students & marks* when asked. A free Render database is deleted after 30 days: export the CSV or upgrade.
+The app marks the answers again itself, so a changed score cannot be sent. Students have no password: email and phone together let them in, so the sign-in returns only the account name, and neither email nor phone is verified. An account needs the consent box ticked. Many students are under 18, so get a parent's or guardian's agreement, and delete a student's record from *Students* when asked. Exams finished before the account existed are not sent. A free Render database is deleted after 30 days: export the CSV or upgrade.
 
 Any other Node host with a managed PostgreSQL also works (Railway, Fly.io, a VPS, and so on).
 
@@ -216,5 +217,5 @@ Vercel also works for the Next.js app with an external PostgreSQL. Use a pooled 
 - The PYQ library needs licensed papers imported.
 - Every topic has one five-level Gym set (5 questions). More questions per level would make the unlock rules more meaningful; `npx tsx scripts/list-coverage.ts --all` shows counts per level.
 - The JEE Advanced 2027 syllabus mapping waits for the official publication (IIT Delhi's page said "Coming soon" on 19 Nov 2026).
-- The GitHub Pages edition stores progress in the browser only (exam results can also be shared, see §9); the Progress page offers export and import.
+- The GitHub Pages edition stores progress in the browser only (accounts and exam marks are on the server when `RESULTS_API` is set, see §9); the Progress page offers export and import.
 - Animations pause when the browser tab is in the background (standard `requestAnimationFrame` behaviour).

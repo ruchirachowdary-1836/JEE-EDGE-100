@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   LayoutDashboard, CalendarRange, BarChart3, BookOpen, Clapperboard, Sigma, FlaskConical, Dumbbell,
-  Archive, ClipboardList, Timer, NotebookPen, Repeat, Settings, ShieldCheck, LogOut, Menu, X, Sun, Moon, Target, Trophy,
+  Archive, Users, ClipboardList, Timer, NotebookPen, Repeat, Settings, ShieldCheck, LogOut, Menu, X, Sun, Moon, Target, Trophy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -65,7 +65,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
 
 function NavLinks({ isAdmin, onNavigate }: { isAdmin: boolean; onNavigate?: () => void }) {
   const path = usePathname();
-  const groups = isAdmin ? [...NAV, { group: "Admin", items: [{ href: "/admin/results", label: "Students & marks", icon: ClipboardList }, { href: "/admin", label: "Content CMS", icon: ShieldCheck }] }] : NAV;
+  const groups = isAdmin ? [...NAV, { group: "Admin", items: [{ href: "/admin/students", label: "Students", icon: Users }, { href: "/admin/results", label: "Exam marks", icon: ClipboardList }, { href: "/admin", label: "Content CMS", icon: ShieldCheck }] }] : NAV;
   return (
     <nav className="space-y-5">
       {groups.map((g) => (

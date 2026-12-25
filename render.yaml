@@ -1,5 +1,5 @@
 # Render Blueprint: New > Blueprint > select this repo.
-# Creates a Node web service and a PostgreSQL database. Set SEED_ADMIN_PASSWORD before the first deploy.
+# Creates a Node web service and a PostgreSQL database. Render asks for the admin email and password before the first deploy.
 databases:
   - name: jee-edge-db
     plan: free
@@ -25,8 +25,9 @@ services:
       # sites that may send exam results to POST /api/results (comma-separated)
       - key: RESULTS_ALLOWED_ORIGINS
         value: https://ruchirachowdary-1836.github.io
+      # the admin login: Render asks for both values, so they never appear in this public repository
       - key: SEED_ADMIN_EMAIL
-        value: admin@jee-edge.local
+        sync: false
       - key: SEED_ADMIN_PASSWORD
         sync: false
       - key: SEED_STUDENT_PASSWORD

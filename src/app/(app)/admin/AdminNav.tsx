@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
-  ["/admin/results", "Students & marks"], ["/admin", "Content overview"], ["/admin/syllabus", "Chapters, topics & notes"], ["/admin/formulas", "Formulas"],
+  ["/admin/students", "Students"], ["/admin/results", "Exam marks"], ["/admin", "Content overview"], ["/admin/syllabus", "Chapters, topics & notes"], ["/admin/formulas", "Formulas"],
   ["/admin/questions", "Questions & PYQs"], ["/admin/animations", "Animated lessons"], ["/admin/mocks", "Mock exams"], ["/admin/settings", "Exam configuration"],
 ] as const;
 

@@ -22,7 +22,7 @@ export function CandidateForm() {
     <fieldset className="rounded-xl border border-[var(--border)] p-4">
       <legend className="px-1 text-sm font-bold">Candidate details for your marksheet</legend>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-semibold">Full name<input className="input mt-1" maxLength={40} value={s.name} onChange={(e) => { if (e.target.value.trim()) saveStudent({ name: e.target.value }); }} autoComplete="name" /></label>
+        <label className="text-sm font-semibold">Full name<input className="input mt-1" maxLength={40} value={s.name} disabled={!!RESULTS_API} onChange={(e) => { if (e.target.value.trim()) saveStudent({ name: e.target.value }); }} autoComplete="name" /></label>
         <label className="text-sm font-semibold">Class
           <select className="input mt-1" value={s.details.className} onChange={(e) => set("className", e.target.value)}>
             <option value="">Choose…</option>{["Class 11", "Class 12", "Class 12 passed (repeater)", "Other"].map((c) => <option key={c}>{c}</option>)}
@@ -31,15 +31,8 @@ export function CandidateForm() {
         {field("city", "City or town", 60, { autoComplete: "address-level2" })}
         {field("state", "State (optional)", 60, { autoComplete: "address-level1" })}
         {field("school", "School or coaching (optional)", 100)}
-        {RESULTS_API && s.share && field("email", "Email (optional)", 120, { type: "email", autoComplete: "email" })}
-        {RESULTS_API && s.share && field("phone", "Phone (optional)", 20, { type: "tel", autoComplete: "tel" })}
       </div>
-      {RESULTS_API ? (
-        <label className="mt-3 flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1 accent-electric-500" checked={s.share} onChange={(e) => saveStudent({ share: e.target.checked })} />
-          <span>Share these details, my answers and my marks with the founder of JEE EDGE 100, who uses them to follow students&apos; progress. If I am under 18, my parent or guardian agrees. <span className="muted">Leave this unticked and everything stays in this browser; you still get your marksheet.</span></span>
-        </label>
-      ) : <p className="muted mt-3 text-xs">These details stay in this browser and are printed on your marksheet.</p>}
+      <p className="muted mt-3 text-xs">{RESULTS_API ? "Printed on your marksheet and saved to your account with your marks when you finish." : "These details stay in this browser and are printed on your marksheet."}</p>
     </fieldset>
   );
 }

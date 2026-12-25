@@ -1,8 +1,8 @@
 import "server-only";
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { db } from "./db";
 import { HttpError } from "./auth";
+import { studentByToken } from "./site-accounts";
 import type { ReportInput } from "./report";
 import type { ExamSummary } from "./exam";
 import { ALL_QUESTIONS_WITH_MOCKS } from "@site/lib/data";
@@ -14,9 +14,9 @@ const metaById = new Map(ALL_QUESTIONS_WITH_MOCKS.map((q) => [q.id, toMeta(q)]))
 
 const str = (max: number) => z.string().trim().max(max).default("");
 export const submissionSchema = z.object({
-  browserKey: z.string().min(16).max(80),
-  consent: z.literal(true),
-  candidate: z.object({ name: z.string().trim().min(2).max(60), className: str(30), school: str(100), city: str(60), state: str(60), email: z.union([z.literal(""), z.string().trim().email().max(120)]).default(""), phone: z.string().trim().max(20).regex(/^[0-9+ -]*$/, "digits only").default("") }),
+  token: z.string().min(20).max(80),
+  /** printed on the marksheet; name, email and phone always come from the account */
+  candidate: z.object({ className: str(30), school: str(100), city: str(60), state: str(60) }),
   test: z.object({
     id: z.string().min(3).max(60),
     title: z.string().trim().min(1).max(140),
@@ -32,6 +32,7 @@ export type Submission = z.infer<typeof submissionSchema>;
 
 /** Re-marks the submitted responses against the question bank and stores the result. Sending the same test again changes nothing. */
 export async function storeSubmission(s: Submission) {
+  const account = await studentByToken(s.token);
   const paper = s.test.kind?.startsWith("mock-") ? paperBySlug(s.test.kind.slice(5)) : undefined;
   if (s.test.kind?.startsWith("mock-") && !paper) throw new HttpError(422, "Unknown paper.");
   const sent = new Map(s.test.items.map((i) => [i.id, i]));
@@ -53,8 +54,7 @@ export async function storeSubmission(s: Submission) {
   const rec = scoreTest({ id: s.test.id, title, ids, durationSec, resp, numericalCap: paper?.numericalCap, qTime, kind: s.test.kind }, byId, Math.min(s.test.usedSec, durationSec), takenAt);
   const { candidate: _c, ...report } = toReport(rec, metaById, { name: "" });
 
-  const keyHash = createHash("sha256").update(s.browserKey).digest("hex");
-  const student = await db.siteStudent.upsert({ where: { keyHash }, create: { keyHash, ...s.candidate, consentAt: new Date() }, update: s.candidate });
+  const student = await db.siteStudent.update({ where: { id: account.id }, data: { ...s.candidate, lastSeenAt: new Date() } });
   const data = { kind: rec.kind ?? "custom", title, score: rec.score, max: rec.max, correct: rec.correct, incorrect: rec.incorrect, unattempted: rec.unattempted, usedSec: rec.usedSec, durationSec, report: report as object, takenAt: new Date(takenAt) };
   await db.siteResult.upsert({ where: { studentId_testId: { studentId: student.id, testId: s.test.id } }, create: { studentId: student.id, testId: s.test.id, ...data }, update: {} });
   return { score: rec.score, max: rec.max };
@@ -67,13 +67,13 @@ export const LIST_CAP = 5000;
 export async function allResults(): Promise<{ rows: ResultRow[]; capped: boolean }> {
   const [site, app] = await Promise.all([
     db.siteResult.findMany({ orderBy: { takenAt: "desc" }, take: LIST_CAP, select: { id: true, title: true, score: true, max: true, correct: true, incorrect: true, unattempted: true, usedSec: true, takenAt: true, student: true } }),
-    db.mockAttempt.findMany({ where: { status: "SUBMITTED", score: { not: null } }, orderBy: { startedAt: "desc" }, take: LIST_CAP, select: { id: true, submittedAt: true, startedAt: true, score: true, summary: true, mockExam: { select: { title: true } }, user: { select: { id: true, name: true, email: true } } } }),
+    db.mockAttempt.findMany({ where: { status: "SUBMITTED", score: { not: null } }, orderBy: { startedAt: "desc" }, take: LIST_CAP, select: { id: true, submittedAt: true, startedAt: true, score: true, summary: true, mockExam: { select: { title: true } }, user: { select: { id: true, name: true, email: true, phone: true } } } }),
   ]);
   const rows: ResultRow[] = site.map(({ student: s, ...r }) => ({ ...r, source: "site", studentRef: s.id, name: s.name, className: s.className, school: s.school, place: [s.city, s.state].filter(Boolean).join(", "), email: s.email, phone: s.phone }));
   for (const a of app) {
     const s = a.summary as unknown as ExamSummary | null;
     if (!s) continue;
-    rows.push({ source: "app", id: a.id, studentRef: a.user.id, name: a.user.name, className: "", school: "", place: "", email: a.user.email, phone: "", title: a.mockExam.title, score: s.score, max: s.max, correct: s.correct, incorrect: s.incorrect, unattempted: s.unattempted, usedSec: s.timeSec, takenAt: a.submittedAt ?? a.startedAt });
+    rows.push({ source: "app", id: a.id, studentRef: a.user.id, name: a.user.name, className: "", school: "", place: "", email: a.user.email, phone: a.user.phone, title: a.mockExam.title, score: s.score, max: s.max, correct: s.correct, incorrect: s.incorrect, unattempted: s.unattempted, usedSec: s.timeSec, takenAt: a.submittedAt ?? a.startedAt });
   }
   rows.sort((a, b) => b.takenAt.getTime() - a.takenAt.getTime());
   return { rows, capped: site.length === LIST_CAP || app.length === LIST_CAP };
@@ -94,16 +94,48 @@ export function filterResults(rows: ResultRow[], f: ResultFilter) {
 export async function appReport(attemptId: string, userId?: string): Promise<ReportInput | null> {
   const a = await db.mockAttempt.findUnique({
     where: { id: attemptId },
-    include: { user: { select: { id: true, name: true, email: true } }, responses: true, mockExam: { include: { items: { orderBy: { order: "asc" }, include: { question: { include: { chapter: { select: { name: true } }, topic: { select: { name: true } } } } } } } } },
+    include: { user: { select: { id: true, name: true, email: true, phone: true } }, responses: true, mockExam: { include: { items: { orderBy: { order: "asc" }, include: { question: { include: { chapter: { select: { name: true } }, topic: { select: { name: true } } } } } } } } },
   });
   const s = a?.summary as unknown as ExamSummary | null;
   if (!a || !s || (userId && a.user.id !== userId)) return null;
   const resp = new Map(a.responses.map((r) => [r.questionId, r]));
   return {
     id: a.id, title: a.mockExam.title, takenAt: (a.submittedAt ?? a.startedAt).getTime(), durationSec: a.mockExam.durationMin * 60, usedSec: Math.min(a.mockExam.durationMin * 60, Math.round(((a.submittedAt ?? a.endsAt).getTime() - a.startedAt.getTime()) / 1000)),
-    candidate: { name: a.user.name, email: a.user.email }, score: s.score, max: s.max, correct: s.correct, incorrect: s.incorrect, unattempted: s.unattempted, perSubject: s.perSubject,
+    candidate: { name: a.user.name, email: a.user.email, phone: a.user.phone }, score: s.score, max: s.max, correct: s.correct, incorrect: s.incorrect, unattempted: s.unattempted, perSubject: s.perSubject,
     items: a.mockExam.items.map((it, i) => { const r = resp.get(it.questionId); return { n: i + 1, subject: it.section, chapter: it.question.chapter.name, topic: it.question.topic?.name ?? it.question.chapter.name, numerical: it.question.type === "NUMERICAL", difficulty: it.question.difficulty, ok: r?.isCorrect ?? null, sec: r?.timeSpentSec ?? 0 }; }),
   };
+}
+
+// ───────── Every account, including students who have not taken an exam yet ─────────
+export type StudentRow = { source: "site" | "app"; id: string; name: string; email: string; phone: string; className: string; school: string; place: string; joinedAt: Date; exams: number; average: number | null; best: number | null; lastExamAt: Date | null };
+
+export async function allStudents(): Promise<StudentRow[]> {
+  const [site, app, { rows }] = await Promise.all([
+    db.siteStudent.findMany(),
+    db.user.findMany({ where: { role: "STUDENT" }, select: { id: true, name: true, email: true, phone: true, createdAt: true } }),
+    allResults(),
+  ]);
+  const byStudent = new Map<string, ResultRow[]>();
+  for (const r of rows) { const k = `${r.source}:${r.studentRef}`; byStudent.set(k, [...(byStudent.get(k) ?? []), r]); }
+  const marks = (k: string) => {
+    const list = byStudent.get(k) ?? [], p = list.map((r) => (r.max ? Math.round((r.score / r.max) * 100) : 0));
+    return { exams: list.length, average: p.length ? Math.round(p.reduce((a, b) => a + b, 0) / p.length) : null, best: p.length ? Math.max(...p) : null, lastExamAt: list[0]?.takenAt ?? null };
+  };
+  return [
+    ...site.map((s): StudentRow => ({ source: "site", id: s.id, name: s.name, email: s.email, phone: s.phone, className: s.className, school: s.school, place: [s.city, s.state].filter(Boolean).join(", "), joinedAt: s.createdAt, ...marks(`site:${s.id}`) })),
+    ...app.map((u): StudentRow => ({ source: "app", id: u.id, name: u.name, email: u.email, phone: u.phone, className: "", school: "", place: "", joinedAt: u.createdAt, ...marks(`app:${u.id}`) })),
+  ].sort((a, b) => b.joinedAt.getTime() - a.joinedAt.getTime());
+}
+
+export type StudentFilter = { q?: string; show?: string; sort?: string };
+export function filterStudents(rows: StudentRow[], f: StudentFilter) {
+  const q = f.q?.trim().toLowerCase();
+  const out = rows.filter((r) => (!q || [r.name, r.email, r.phone, r.school, r.place, r.className].some((v) => v.toLowerCase().includes(q))) && (f.show === "none" ? !r.exams : f.show === "taken" ? r.exams > 0 : true));
+  if (f.sort === "high") out.sort((a, b) => (b.average ?? -999) - (a.average ?? -999));
+  if (f.sort === "low") out.sort((a, b) => (a.average ?? 999) - (b.average ?? 999));
+  if (f.sort === "exams") out.sort((a, b) => b.exams - a.exams);
+  if (f.sort === "name") out.sort((a, b) => a.name.localeCompare(b.name));
+  return out;
 }
 
 export async function siteReport(id: string): Promise<{ report: ReportInput; studentId: string } | null> {

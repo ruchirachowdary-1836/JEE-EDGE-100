@@ -8,6 +8,8 @@ import { CHAPTERS, FORMULAS, QUESTIONS, TOPICS, ANIMATIONS } from "@site/lib/dat
 import { ALL_PAPERS, MOCK_PAPERS, PAPERS_2027 } from "@site/lib/mocks";
 import { LandingCTA } from "./LandingCTA";
 
+const ACCOUNTS = !!process.env.NEXT_PUBLIC_RESULTS_API;
+
 const AIR100 = [
   { icon: Home, title: "Command Centre", text: "Your personal dashboard: exam countdowns, streak, today's goals, due revisions and weak chapters on one screen." },
   { icon: Flame, title: "Daily Challenge", text: "Three fresh questions every day — one per subject — with a streak counter to keep you consistent." },
@@ -35,12 +37,12 @@ export default function Landing() {
 
       <main className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
         <section className="card bg-hero card-pad mt-2 sm:!p-12">
-          <div className="chip mb-5 bg-electric-500/10 text-electric-600 dark:text-electric-300">JEE Main 2027 · JEE Advanced 2027 · Free · No sign-up</div>
+          <div className="chip mb-5 bg-electric-500/10 text-electric-600 dark:text-electric-300">JEE Main 2027 · JEE Advanced 2027 · {ACCOUNTS ? "Free" : "Free · No sign-up"}</div>
           <h1 className="font-display text-4xl font-bold leading-tight tracking-tight sm:text-6xl">
             Train for <span className="bg-gradient-to-r from-electric-400 to-violet-400 bg-clip-text text-transparent">AIR 100.</span>
           </h1>
           <p className="muted mt-4 max-w-2xl text-lg">Notes for every topic, {QUESTIONS.length} graded questions, {ALL_PAPERS.length} full mock papers, a PDF marksheet for every exam, the latest exam news and an AIR 100 toolkit that turns daily work into rank.</p>
-          <div className="mt-8"><div className="mb-2 text-sm font-semibold">What should we call you?</div><LandingCTA /></div>
+          <div className="mt-8">{!ACCOUNTS && <div className="mb-2 text-sm font-semibold">What should we call you?</div>}<LandingCTA /></div>
           <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-4">
             {[
               [`${CHAPTERS.length}`, "chapters"],
@@ -106,9 +108,9 @@ export default function Landing() {
         </section>
 
         <section className="card card-pad mt-14 text-center">
-          <h2 className="font-display text-2xl font-bold">Ready? It takes five seconds.</h2>
+          <h2 className="font-display text-2xl font-bold">{ACCOUNTS ? "Ready to start?" : "Ready? It takes five seconds."}</h2>
           <ul className="muted mx-auto mt-3 flex max-w-xl flex-wrap justify-center gap-x-5 gap-y-1 text-sm">
-            {["No sign-in", "No email needed", "Export your progress anytime"].map((x) => <li key={x} className="flex items-center gap-1"><CheckCircle2 size={14} className="text-emerald-500" /> {x}</li>)}
+            {[...(ACCOUNTS ? ["Free account", "No password to remember"] : ["No sign-in", "No email needed"]), "Export your progress anytime"].map((x) => <li key={x} className="flex items-center gap-1"><CheckCircle2 size={14} className="text-emerald-500" /> {x}</li>)}
           </ul>
           <div className="mx-auto mt-5 flex max-w-lg justify-center"><LandingCTA /></div>
         </section>

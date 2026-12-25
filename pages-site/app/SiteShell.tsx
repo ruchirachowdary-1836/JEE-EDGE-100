@@ -10,8 +10,9 @@ import {
 import { ThemeToggle } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
 import { useStudent, clearName } from "@site/lib/student";
-import { flushResults } from "@site/lib/share";
+import { flushResults, RESULTS_API, signOut } from "@site/lib/share";
 import { NameForm } from "./NameForm";
+import { AccountGate } from "./AccountGate";
 
 export const NAV_GROUPS = [
   { title: "Start", items: [
@@ -52,6 +53,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const student = useStudent();
   useEffect(() => { void flushResults(); }, []); // retry results that could not be sent last time
+  const entered = !!student?.name && (!RESULTS_API || !!student.token);
   const isActive = (href: string) => path === href || path.startsWith(href + "/");
 
   // The landing page has its own layout.
@@ -60,7 +62,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const header = (
     <header className="no-print sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
-        <Link href={student?.name ? "/home" : "/"} className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+        <Link href={entered ? "/home" : "/"} className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-electric-500 to-violet-500 text-white"><Target size={18} /></span>
           <span className="font-display text-lg font-bold">JEE EDGE <span className="bg-gradient-to-r from-electric-400 to-violet-400 bg-clip-text text-transparent">100</span></span>
         </Link>
@@ -72,7 +74,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
-          {student?.name && <span className="hidden text-sm font-semibold sm:inline">Hi, {student.name.split(" ")[0]}</span>}
+          {entered && <span className="hidden text-sm font-semibold sm:inline">Hi, {student.name.split(" ")[0]}</span>}
           <ThemeToggle />
           <button className="btn-ghost !px-2.5" onClick={() => setOpen(!open)} aria-label="All sections" aria-expanded={open}>{open ? <X size={18} /> : <Menu size={18} />}<span className="hidden text-sm md:inline">All sections</span></button>
         </div>
@@ -93,9 +95,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
               </div>
             ))}
           </div>
-          {student?.name && (
+          {entered && (
             <div className="mx-auto mt-4 flex max-w-7xl justify-end">
-              <button className="btn-ghost text-xs" onClick={() => { clearName(); setOpen(false); }}><LogOut size={14} /> Not {student.name.split(" ")[0]}? Change name</button>
+              <button className="btn-ghost text-xs" onClick={() => { if (RESULTS_API) signOut(); else clearName(); setOpen(false); }}><LogOut size={14} /> {RESULTS_API ? "Sign out" : `Not ${student.name.split(" ")[0]}? Change name`}</button>
             </div>
           )}
         </div>
@@ -107,7 +109,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen">
       {header}
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
-        {path.startsWith("/news") ? children : student === null ? null : student.name ? children : (
+        {path.startsWith("/news") ? children : student === null ? null : entered ? children : RESULTS_API ? <div className="mt-6 flex justify-center"><AccountGate /></div> : (
           <div className="mx-auto mt-10 max-w-md">
             <div className="card card-pad">
               <div className="h2 mb-1">Welcome to JEE EDGE 100</div>

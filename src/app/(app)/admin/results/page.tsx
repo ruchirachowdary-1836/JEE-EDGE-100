@@ -5,7 +5,7 @@ import { BarSeries } from "@/components/charts";
 import { fmtDate, istDay, pct } from "@/lib/utils";
 import { allResults, filterResults, LIST_CAP, type ResultFilter } from "@/lib/site-results";
 
-export const metadata = { title: "Students & marks" };
+export const metadata = { title: "Exam marks" };
 const PER_PAGE = 50;
 
 export default async function ResultsAdmin({ searchParams }: { searchParams: ResultFilter & { page?: string } }) {
@@ -23,7 +23,7 @@ export default async function ResultsAdmin({ searchParams }: { searchParams: Res
 
   return (
     <div>
-      <PageHeader title="Students & marks" subtitle="Everyone who finished an exam: public-site students who agreed to share their details, and signed-in students."
+      <PageHeader title="Exam marks" subtitle="Every finished exam, from the public site and from this app."
         actions={<a className="btn-ghost" href={`/api/admin/results?${qs({})}`}><Download size={15} /> Export CSV</a>} />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat icon={<Users size={18} />} label="Students" value={students} />
@@ -39,14 +39,14 @@ export default async function ResultsAdmin({ searchParams }: { searchParams: Res
         {(searchParams.q || searchParams.exam || searchParams.sort) && <Link href="/admin/results" className="btn-ghost">Clear</Link>}
       </form>
       {capped && <p className="mb-3 text-sm text-amber-600">Showing the latest {LIST_CAP} exams from each source. Older ones are stored but not listed.</p>}
-      {list.length === 0 ? <Empty title={rows.length ? "No match" : "No results yet"}>{rows.length ? "Try a shorter search or clear the filters." : "Results appear here after a student finishes an exam and has agreed to share it."}</Empty> : (
+      {list.length === 0 ? <Empty title={rows.length ? "No match" : "No results yet"}>{rows.length ? "Try a shorter search or clear the filters." : "Results appear here after a student finishes an exam."}</Empty> : (
         <>
           <Card className="mb-4 overflow-x-auto !p-0">
             <table className="w-full min-w-[820px] text-sm">
               <thead><tr className="muted border-b border-[var(--border)] text-left text-xs uppercase"><th className="p-3">Student</th><th className="p-3">Details</th><th className="p-3">Exam</th><th className="p-3 text-right">Marks</th><th className="p-3">Right / wrong / blank</th><th className="p-3">Date</th></tr></thead>
               <tbody>{list.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((r) => (
                 <tr key={`${r.source}${r.id}`} className="border-b border-[var(--border)] last:border-0">
-                  <td className="p-3"><Link href={`/admin/results/${r.source}/${r.id}`} className="link font-semibold">{r.name}</Link><div className="muted text-xs">{r.source === "app" ? "Signed-in student" : r.className || "Public site"}</div></td>
+                  <td className="p-3"><Link href={`/admin/results/${r.source}/${r.id}`} className="link font-semibold">{r.name}</Link><div className="muted text-xs">{r.source === "app" ? "Study app" : r.className || "Public site"}</div></td>
                   <td className="p-3 text-xs"><div>{[r.school, r.place].filter(Boolean).join(" · ") || "—"}</div><div className="muted">{[r.email, r.phone].filter(Boolean).join(" · ")}</div></td>
                   <td className="p-3">{r.title}</td>
                   <td className="whitespace-nowrap p-3 text-right font-semibold">{r.score} / {r.max}</td>
