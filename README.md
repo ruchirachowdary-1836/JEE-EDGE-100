@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/readme/hero.svg" alt="JEE EDGE 100 — Train for AIR 100. Free, no sign-in." width="100%">
+<img src="docs/readme/hero.svg" alt="JEE EDGE 100 — Train for AIR 100. Free." width="100%">
 
 ### Free JEE Main &amp; Advanced 2027 preparation — notes, practice, full mock papers and an AIR 100 toolkit.
 
 **[🚀 Open the website](https://ruchirachowdary-1836.github.io/JEE-EDGE-100/)** &nbsp;·&nbsp; [How it works](#-how-it-works) &nbsp;·&nbsp; [Features](#-everything-inside) &nbsp;·&nbsp; [FAQ](#-faq) &nbsp;·&nbsp; [For developers](docs/DEVELOPER.md)
 
-![No sign-in](https://img.shields.io/badge/sign--in-not%20needed-34d399?style=for-the-badge)
+![Free account](https://img.shields.io/badge/account-free-34d399?style=for-the-badge)
 ![Free](https://img.shields.io/badge/price-free-2b8cff?style=for-the-badge)
 ![Mocks](https://img.shields.io/badge/full%20mocks-2022--2027-a78bfa?style=for-the-badge)
 ![Tools](https://img.shields.io/badge/AIR%20100%20tools-10-f472b6?style=for-the-badge)
@@ -26,24 +26,23 @@ JEE EDGE 100 is a free website for students preparing for **JEE Main 2027** and 
 - 📰 **JEE 2027 news**: dates, notices and official links in one place
 - 🎯 **10 AIR 100 tools** that help you practise daily, fix mistakes and track your score
 
-You **don't need an account**. Just type your name and start.
+You need a **free account**: your name, email and phone number. There is no password.
 
 ---
 
 ## 🧭 How it works
 
-<img src="docs/readme/how-it-works.svg" alt="How it works: open the site, type your name, land on your Command Centre, learn and practise, take a mock, analyse and fix — then repeat." width="100%">
+<img src="docs/readme/how-it-works.svg" alt="How it works: open the site, enter your details, land on your Command Centre, learn and practise, take a mock, analyse and fix — then repeat." width="100%">
 
 | Step | What you do | What you see |
 |:---:|---|---|
 | **1** | Open **[the website](https://ruchirachowdary-1836.github.io/JEE-EDGE-100/)** | The landing page |
-| **2** | Type your name and press **Continue** | No email, no password |
+| **2** | Enter your name, email and phone, then press **Continue** | New here? You fill in your class and city once and your account is ready |
 | **3** | You arrive at the **Command Centre** | Your countdowns, streak and today's tasks |
 | **4** | Learn from notes and practise questions | Instant answers with full solutions |
 | **5** | Take a full **3-hour mock paper** | Real JEE Main pattern and marking |
 | **6** | Read your **Mock Analyzer** report and fix mistakes | Then repeat the next day |
 
-<p align="center"><img src="docs/readme/screens/landing.png" alt="The landing page: type your name and press Continue" width="85%"></p>
 
 > 💾 **Where is my progress saved?** In your own browser, on your own device. Nothing is sent to a server unless you tick **Share** on the details form before an exam (the box appears only when the founder has switched sharing on). Use the same browser every day, and use **Progress → Export** if you want a backup or want to move to another device.
 
@@ -67,7 +66,7 @@ You **don't need an account**. Just type your name and start.
 
 ### 🎯 Command Centre — your home screen
 
-After you enter your name, this is where you land. It shows:
+After you sign in, this is where you land. It shows:
 
 - Days left until **JEE Main Session 1** (20 Jan 2027), **Session 2** (2 Apr 2027) and **JEE Advanced** (23 May 2027)
 - Your **study streak** (days in a row you studied)
@@ -208,7 +207,7 @@ All sections are one click away from the **All sections** menu at the top right 
 <details>
 <summary><b>Do I need to create an account?</b></summary>
 
-No. Type your name on the first page and press Continue. There is no email or password.
+Yes, a free one. Enter your name, email and phone number on the first page; new students then add their class and city. There is no password: next time, use the same email and phone number. The founder of JEE EDGE 100 can see your details, answers and marks. If you are under 18, ask a parent or guardian first.
 </details>
 
 <details>
@@ -220,13 +219,13 @@ Yes, completely free. There are no ads and no payments.
 <details>
 <summary><b>I changed my phone or browser and my progress is gone. Why?</b></summary>
 
-Your progress is saved in the browser you used. On the old browser, open **Progress → Export** to download a file, then use **Import** on the new one. Clearing your browser data also clears your progress, so export a backup now and then.
+Your account and exam marks are stored online, but your study progress is saved in the browser you used. On the old browser, open **Progress → Export** to download a file, then use **Import** on the new one. Clearing your browser data also clears your progress, so export a backup now and then.
 </details>
 
 <details>
 <summary><b>Can two people use the same computer?</b></summary>
 
-Progress belongs to the browser, not the name. If you share a computer, each person should use a separate browser profile. You can change the name from the <b>All sections</b> menu → <i>Change name</i>.
+Each account keeps its own progress in that browser. When you finish, open the <b>All sections</b> menu and choose <i>Sign out</i>; the next person signs in with their own email and phone number.
 </details>
 
 <details>

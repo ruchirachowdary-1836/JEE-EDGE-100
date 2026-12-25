@@ -28,9 +28,9 @@ jobs:
         run: npm run pages:build
         env:
           PAGES_BASE_PATH: /${{ github.event.repository.name }}
-          # Address of the full app that stores shared marks, e.g. https://jee-edge-100.onrender.com (Settings > Secrets and variables > Actions > Variables).
-          # Empty: no sharing option is shown and marks stay in the student's browser.
-          NEXT_PUBLIC_RESULTS_API: ${{ vars.RESULTS_API }}
+          # Address of the full app that stores student accounts and marks. The repository variable RESULTS_API overrides it.
+          # Empty: the site asks for a name only and everything stays in the student's browser.
+          NEXT_PUBLIC_RESULTS_API: ${{ vars.RESULTS_API || 'https://jee-edge-100-sl1u.onrender.com' }}
       - name: Disable Jekyll processing
         run: touch pages-site/out/.nojekyll
       - uses: actions/configure-pages@v5

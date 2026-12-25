@@ -192,7 +192,7 @@ The repo also runs **GitHub Actions CI** (`.github/workflows/ci.yml`) on every p
 **Student accounts and marks on the public site.** GitHub Pages has no database, so accounts and marks live in the full app:
 
 1. Host the full app (for example with the Blueprint above) and sign in as the admin.
-2. In the GitHub repository open *Settings → Secrets and variables → Actions → Variables* and add `RESULTS_API` with the app's address, without a slash at the end.
+2. In the GitHub repository open *Settings → Secrets and variables → Actions → Variables* and add `RESULTS_API` with the app's address, without a slash at the end. It overrides the default address in `.github/workflows/pages.yml`.
 3. Run the *Deploy static edition to GitHub Pages* workflow again. The site now asks for name, email and phone. A known student goes straight in; anyone else continues to the create-account page.
 4. If the static site has another address, add it to `RESULTS_ALLOWED_ORIGINS` on the app.
 
