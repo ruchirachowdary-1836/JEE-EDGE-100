@@ -4,7 +4,9 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { topicStats, emptyStat } from "@/lib/progress";
 import { getSettings } from "@/lib/config";
-import { PageHeader, SubjectChip, StageBadge, Card } from "@/components/ui";
+import { SUBJECT_META } from "@/lib/utils";
+import { Panels } from "@/components/Panels";
+import { PageHeader, StageBadge } from "@/components/ui";
 import { GYM_LEVELS } from "@/lib/levels";
 
 export const metadata = { title: "Question Gym" };
@@ -20,10 +22,11 @@ export default async function GymPage() {
   const stats = await topicStats(user.id, topics.map((t) => t.id));
   return (
     <div>
-      <PageHeader eyebrow="Progressive problem-solving" title="Question Gym"
-        subtitle={<>Five levels per topic. Level 1 is open; each next level unlocks after you attempt at least {settings.gym.minCompletion}% of the current level&apos;s questions with {settings.gym.minAccuracy}% accuracy or better (all attempts count, including retries).</>} />
-      <Card className="mb-6">
-        <div className="grid gap-3 sm:grid-cols-5">
+      <PageHeader title="Question Gym" subtitle="Pick a topic and work up through five levels." />
+      <details className="card card-pad mb-6">
+        <summary className="cursor-pointer font-semibold">How the five levels work</summary>
+        <p className="muted mt-2 text-sm">The next level opens after you attempt at least {settings.gym.minCompletion}% of a level&apos;s questions with {settings.gym.minAccuracy}% accuracy or better. Every attempt counts, including retries.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-5">
           {GYM_LEVELS.map((l) => (
             <div key={l.level} className="rounded-xl bg-[var(--surface-2)] p-3">
               <div className="text-xs font-bold text-violet-500">Level {l.level}</div>
@@ -32,14 +35,15 @@ export default async function GymPage() {
             </div>
           ))}
         </div>
-      </Card>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {topics.map((t) => {
+      </details>
+      <Panels label="Subjects" panels={[...new Set(topics.map((t) => t.chapter.subject.slug))].map((slug) => ({
+        key: slug, label: SUBJECT_META[slug]?.name ?? slug, color: SUBJECT_META[slug]?.color,
+        content: <div className="stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {topics.filter((t) => t.chapter.subject.slug === slug).map((t) => {
           const s = stats.get(t.id) ?? emptyStat(t.id);
           return (
-            <Link key={t.id} href={`/gym/${t.slug}`} className="card card-pad block transition hover:-translate-y-0.5 hover:border-electric-400">
-              <div className="mb-2 flex items-center justify-between"><SubjectChip slug={t.chapter.subject.slug} /><StageBadge stage={s.stage} /></div>
-              <div className="font-display font-semibold">{t.name}</div>
+            <Link key={t.id} href={`/gym/${t.slug}`} className="card card-pad card-lift block">
+              <div className="mb-1 flex items-start justify-between gap-2"><div className="font-display font-semibold">{t.name}</div><StageBadge stage={s.stage} /></div>
               <div className="muted text-xs">{t.chapter.name} · {t._count.questions} questions</div>
               <div className="mt-4 flex gap-1.5">
                 {[1, 2, 3, 4, 5].map((l) => {
@@ -56,7 +60,8 @@ export default async function GymPage() {
             </Link>
           );
         })}
-      </div>
+      </div>,
+      }))} />
     </div>
   );
 }

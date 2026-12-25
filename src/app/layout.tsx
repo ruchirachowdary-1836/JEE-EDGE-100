@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "katex/dist/katex.min.css";
 import "./globals.css";
+import { Interactions } from "@/components/Interactions";
 
 export const metadata: Metadata = {
   title: { default: "JEE EDGE 100", template: "%s · JEE EDGE 100" },
@@ -18,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-screen font-sans">{children}</body>
+      <body className="min-h-screen font-sans"><Interactions />{children}</body>
     </html>
   );
 }

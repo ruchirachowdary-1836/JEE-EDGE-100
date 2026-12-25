@@ -11,7 +11,7 @@ export function AchievementToast({ items }: { items: { key: string; title: strin
   useEffect(() => { if (items.length) void api("/api/achievements", { method: "POST" }).catch(() => {}); }, [items]);
   if (!list.length) return null;
   return (
-    <div className="fixed bottom-4 right-4 z-50 w-[min(22rem,calc(100vw-2rem))]" role="status">
+    <div className="fixed bottom-20 right-4 lg:bottom-4 z-50 w-[min(22rem,calc(100vw-2rem))]" role="status">
       <div className="card pop relative !bg-[var(--surface)] border-violet-500/60 p-4 shadow-2xl shadow-violet-500/30">
         <Confetti />
         <button className="muted absolute right-2 top-2 p-1" onClick={() => setList([])} aria-label="Close"><X size={15} /></button>

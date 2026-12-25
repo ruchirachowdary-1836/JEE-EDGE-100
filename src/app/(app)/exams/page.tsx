@@ -23,7 +23,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Record
 
   return (
     <div>
-      <PageHeader eyebrow="Computer-based test" title="JEE Main Exam Simulator"
+      <PageHeader title="Exam Simulator"
         subtitle={<>Configured pattern: <strong>{p.name}</strong> — {fullCount} questions, {p.durationMin} minutes, +{p.marks.correct} / {p.marks.incorrectMcq} (MCQ) / {p.marks.incorrectNumerical} (numerical). {p.source}</>} />
 
       <div className="grid gap-6 lg:grid-cols-3">

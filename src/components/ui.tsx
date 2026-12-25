@@ -125,7 +125,7 @@ export function StageBadge({ stage }: { stage: string }) {
     MASTERED: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
   };
   const label: Record<string, string> = { NOT_STARTED: "Not started", STUDIED: "Studied", PRACTICED: "Practised", REVISED: "Revised", MASTERED: "Mastered" };
-  return <span className={cn("chip", map[stage])}>{label[stage]}</span>;
+  return <span className={cn("chip shrink-0 whitespace-nowrap", map[stage])}>{label[stage]}</span>;
 }
 
 export function Tabs({ tabs, active }: { tabs: { href: string; label: string; key: string }[]; active: string }) {

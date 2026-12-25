@@ -15,7 +15,7 @@ export default async function ChemistryPage({ searchParams }: { searchParams: { 
   ]);
   return (
     <div>
-      <PageHeader eyebrow="Chemistry special features" title="Chemistry Lab" subtitle="Reference tools for the facts and patterns Chemistry asks you to know cold — all built on curated reference data and fixed rules." />
+      <PageHeader title="Chemistry Lab" subtitle="Reference tools for the facts and patterns Chemistry asks you to know cold — all built on curated reference data and fixed rules." />
       <ChemLab
         initialTab={searchParams.tab ?? "table"}
         reactions={reactions.map((r) => ({ slug: r.slug, name: r.name, chapter: r.chapter?.name ?? "", reactant: r.reactant, reagents: r.reagents, product: r.product, equation: r.equation, mechanism: r.mechanism, notes: r.notes, reviewStatus: r.reviewStatus }))}

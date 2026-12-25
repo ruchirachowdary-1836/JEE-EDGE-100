@@ -487,6 +487,19 @@ async function main() {
     expect((await act(s)).body.timer.durationSec === 3000, "length not applied");
     expect((await act({ ...s, focusMin: 0 })).status === 400, "zero minutes accepted");
   });
+  await check("PYQ papers: listed by year, open for signed-in students only", async () => {
+    const list = (await import("../content/pyq-papers/papers.json")).default;
+    const newest = Math.max(...list.map((p) => p.year)), page = String((await A.req("GET", "/pyq")).body), only22 = String((await A.req("GET", "/pyq?year=2022")).body);
+    for (const p of list) {
+      expect(page.includes(`/api/pyq-papers/${p.id}`) === (p.year === newest) && page.includes(`/pyq?year=${p.year}`), `${p.id} not reachable from the first page`);
+      expect(only22.includes(`/api/pyq-papers/${p.id}`) === (p.year === 2022), `${p.id}: year filter`);
+      const r = await fetch(`${BASE}/api/pyq-papers/${p.id}?download=1`, { headers: { cookie: A.cookie } }), b = Buffer.from(await r.arrayBuffer());
+      expect(r.status === 200 && r.headers.get("content-type") === "application/pdf" && r.headers.get("content-disposition")!.startsWith("attachment") && b.length === p.bytes && b.subarray(0, 5).toString() === "%PDF-", `${p.id}: ${r.status} ${b.length}`);
+    }
+    expect((await anon.req("GET", `/api/pyq-papers/${list[0].id}`)).status === 401, "open without signing in");
+    for (const id of ["nope", "..%2Fpapers.json", encodeURIComponent(list[0].file)]) expect((await A.req("GET", `/api/pyq-papers/${id}`)).status === 404, id);
+    return `${list.length} papers`;
+  });
   await check("flashcards: decks open, marks are saved and counted, unknown cards refused", async () => {
     const f = await db.formula.findFirstOrThrow({ where: { publishStatus: "PUBLISHED" }, include: { chapter: true } });
     const put = (cardType: string, itemId: string, mark: string | null) => A.req("PATCH", "/api/revision/review", { cardType, itemId, mark });

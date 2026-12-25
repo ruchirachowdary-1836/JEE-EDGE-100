@@ -33,7 +33,7 @@ export default async function MistakesPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Every mistake corrected" title="Mistake Notebook" subtitle="Wrong answers from the Gym, PYQs and mock tests land here automatically. Classify each one, write what you will do differently, and re-attempt it on schedule (1, 3, 7 and 15 days) until it is resolved." />
+      <PageHeader title="Mistake Notebook" subtitle="Wrong answers from the Gym, PYQs and mock tests land here automatically. Classify each one, write what you will do differently, and re-attempt it on schedule (1, 3, 7 and 15 days) until it is resolved." />
       {entries.length === 0 ? (
         <Empty title="No mistakes recorded yet">Answer questions in the Question Gym, PYQ library or a mock test. Every incorrect answer is saved here with your answer, the correct answer and the explanation.</Empty>
       ) : (

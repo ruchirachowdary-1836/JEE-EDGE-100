@@ -1,16 +1,16 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { Archive, ShieldCheck } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { QUESTION_PUBLIC_SELECT } from "@/lib/questions";
-import { Card, Empty, PageHeader } from "@/components/ui";
+import { Empty, PageHeader } from "@/components/ui";
 import { PyqList } from "./PyqList";
 import { PyqFilters } from "./PyqFilters";
+import { PaperLibrary } from "./PaperLibrary";
+import { PYQ_PAPERS } from "@/lib/pyqPapers";
 
 export const metadata = { title: "PYQ Library" };
 
-const YEARS = [2022, 2023, 2024, 2025, 2026];
 const PAGE = 20;
 
 export default async function PyqPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
@@ -42,38 +42,24 @@ export default async function PyqPage({ searchParams }: { searchParams: Record<s
     db.bookmark.findMany({ where: { userId: user.id, itemType: "QUESTION" }, select: { itemId: true } }),
     db.question.groupBy({ by: ["pyqYear", "pyqSession", "pyqShift"], where: { source: "PYQ", publishStatus: "PUBLISHED" }, _count: true, orderBy: [{ pyqYear: "desc" }] }),
   ]);
-  const yearCount = Object.fromEntries(byYear.map((y) => [y.pyqYear, y._count]));
+  // only years that have something to open
+  const years = [...new Set([...PYQ_PAPERS.map((p) => p.year), ...byYear.flatMap((y) => y.pyqYear ?? [])])].sort((a, b) => b - a);
   const last = await db.attempt.findMany({ where: { userId: user.id, questionId: { in: questions.map((q) => q.id) } }, orderBy: { createdAt: "asc" }, select: { questionId: true, isCorrect: true } });
   const lastResult: Record<string, boolean> = {};
   for (const a of last) lastResult[a.questionId] = a.isCorrect;
 
   return (
     <div>
-      <PageHeader eyebrow="Last five years" title="JEE Main PYQ Library"
-        subtitle="Previous-year questions for 2022–2026, organised by subject, chapter, topic, year, session, shift, difficulty and type — each with a full worked solution."
+      <PageHeader title="PYQ Library"
+        subtitle="Past JEE Main question papers, to open or download."
         actions={totalAll > 0 ? <Link href={`/exams?pyq=1${year ? `&year=${year}` : ""}${subject ? `&subject=${subject}` : ""}${chapter ? `&chapter=${chapter}` : ""}`} className="btn-primary">Start a timed PYQ test</Link> : undefined} />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {YEARS.map((y) => (
-          <Link key={y} href={`/pyq?year=${y}`} className={`card p-4 text-center transition hover:border-electric-400 ${year === String(y) ? "!border-electric-500" : ""}`}>
-            <div className="font-display text-xl font-bold">{y}</div>
-            <div className="muted text-xs">{yearCount[y] ?? 0} questions</div>
-          </Link>
-        ))}
-      </div>
+      <PaperLibrary year={Number(year) || years[0]} years={years} />
 
       {totalAll === 0 ? (
-        <div className="space-y-4">
-          <Empty title="Previous-year papers" action={user.role === "ADMIN" ? <Link href="/admin/questions/import" className="btn-primary">Import PYQs</Link> : undefined}>
-            Previous-year papers will appear here, organised by year, session and shift. Meanwhile, sharpen your skills in the <Link className="link" href="/gym">Question Gym</Link> and take the <Link className="link" href="/exams">full mock test</Link>.
-          </Empty>
-          <Card>
-            <h2 className="h2 mb-2 flex items-center gap-2"><ShieldCheck size={18} className="text-emerald-500" /> What every PYQ will include</h2>
-            <div className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-              {["Original statement and all options", "Correct answer and step-by-step solution", "Concept tested and formula used", "Why that formula was chosen", "Alternative method where useful", "Why each wrong option is wrong", "Common mistakes", "Approximate solving time", "Related questions", "Year, session, shift and source attribution"].map((x) => <div key={x} className="flex items-center gap-2"><Archive size={13} className="text-electric-500" />{x}</div>)}
-            </div>
-          </Card>
-        </div>
+        <Empty title="Question-by-question practice" action={user.role === "ADMIN" ? <Link href="/admin/questions/import" className="btn-primary">Import PYQs</Link> : undefined}>
+          Previous-year questions with worked solutions will appear here once they are added. Until then, practise in the <Link className="link" href="/gym">Question Gym</Link> or take the <Link className="link" href="/exams">full mock test</Link>.
+        </Empty>
       ) : (
         <>
           <PyqFilters chapters={chapters.map((c) => ({ slug: c.slug, name: c.name, subject: c.subject.slug }))} current={searchParams} />

@@ -27,7 +27,7 @@ export default async function PlanPage() {
   );
   return (
     <div>
-      <PageHeader eyebrow="Structured preparation" title="60-Day Preparation Roadmap"
+      <PageHeader title="60-Day Plan"
         subtitle={<>Exam date {fmtDate(exam.date)} — {daysLeft} days away. Four phases, a realistic daily budget, a buffer day every week and one-click recovery for missed tasks.</>} />
       {plan ? (
         <PlanView

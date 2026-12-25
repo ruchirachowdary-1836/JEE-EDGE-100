@@ -59,7 +59,7 @@ export default async function AnalyticsPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Performance" title="Analytics" subtitle="Studied, practised, revised and mastered are tracked separately. A topic is only “mastered” after you finish its notes, clear Gym level 4, reach the accuracy threshold over enough attempts, and revise it at least once." />
+      <PageHeader title="Analytics" subtitle="Studied, practised, revised and mastered are tracked separately. A topic is only “mastered” after you finish its notes, clear Gym level 4, reach the accuracy threshold over enough attempts, and revise it at least once." />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Questions solved" value={total} hint={`${correct} correct`} />

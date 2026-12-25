@@ -5,40 +5,47 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import {
-  LayoutDashboard, CalendarRange, BarChart3, BookOpen, Clapperboard, Sigma, FlaskConical, Dumbbell,
+  LayoutDashboard, House, ChevronDown, type LucideIcon, CalendarRange, BarChart3, BookOpen, Clapperboard, Sigma, FlaskConical, Dumbbell,
   Archive, Users, ClipboardList, Timer, NotebookPen, Repeat, Settings, ShieldCheck, LogOut, Menu, X, Sun, Moon, Target, Trophy, Hourglass, Layers, FolderOpen, FileQuestion, SlidersHorizontal, UserCog, Mail, Library, GraduationCap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Wallpaper } from "@/components/Wallpaper";
+import { Fold } from "@/components/motion";
 
-const NAV = [
-  { group: "Overview", items: [
-    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/plan", label: "60-Day Plan", icon: CalendarRange },
-    { href: "/focus", label: "Focus Timer", icon: Hourglass },
-    { href: "/analytics", label: "Analytics", icon: BarChart3 },
-    { href: "/strategy", label: "Exam Playbook", icon: Trophy },
+type Item = { href: string; label: string; icon: LucideIcon; about?: string };
+type Section = { group: string; icon: LucideIcon; items: Item[]; also?: string[] };
+
+/** The student menu: Home plus four sections. "also" lists pages that belong to a section but are not in the menu. */
+const HOME: Item = { href: "/dashboard", label: "Home", icon: House };
+const NAV: Section[] = [
+  { group: "Learn", icon: BookOpen, also: ["/chapter", "/topic"], items: [
+    { href: "/syllabus", label: "Syllabus & Notes", icon: BookOpen, about: "Every chapter, with notes" },
+    { href: "/studio", label: "Concept Studio", icon: Clapperboard, about: "Interactive lessons" },
+    { href: "/formulas", label: "Formula Lab", icon: Sigma, about: "Formulas by chapter" },
+    { href: "/chemistry", label: "Chemistry Lab", icon: FlaskConical, about: "Reactions and facts to know" },
+    { href: "/materials", label: "Study Materials", icon: FolderOpen, about: "Files to read or download" },
   ]},
-  { group: "Learn", items: [
-    { href: "/syllabus", label: "Syllabus & Notes", icon: BookOpen },
-    { href: "/studio", label: "Concept Studio", icon: Clapperboard },
-    { href: "/formulas", label: "Formula Lab", icon: Sigma },
-    { href: "/chemistry", label: "Chemistry Lab", icon: FlaskConical },
-    { href: "/materials", label: "Study Materials", icon: FolderOpen },
+  { group: "Practise", icon: Dumbbell, also: ["/q"], items: [
+    { href: "/gym", label: "Question Gym", icon: Dumbbell, about: "Questions by topic, in five levels" },
+    { href: "/pyq", label: "PYQ Library", icon: Archive, about: "Past JEE Main papers" },
+    { href: "/exams", label: "Exam Simulator", icon: Timer, about: "Timed mock tests" },
+    { href: "/mistakes", label: "Mistake Notebook", icon: NotebookPen, about: "Questions to try again" },
   ]},
-  { group: "Practise", items: [
-    { href: "/gym", label: "Question Gym", icon: Dumbbell },
-    { href: "/pyq", label: "PYQ Library", icon: Archive },
-    { href: "/exams", label: "Exam Simulator", icon: Timer },
-    { href: "/mistakes", label: "Mistake Notebook", icon: NotebookPen },
+  { group: "Revise", icon: Repeat, items: [
+    { href: "/flashcards", label: "Flashcards", icon: Layers, about: "Decks by chapter" },
+    { href: "/revision", label: "Revision Centre", icon: Repeat, about: "What is due today" },
   ]},
-  { group: "Revise", items: [
-    { href: "/flashcards", label: "Flashcards", icon: Layers },
-    { href: "/revision", label: "Revision Centre", icon: Repeat },
+  { group: "Plan", icon: CalendarRange, items: [
+    { href: "/plan", label: "60-Day Plan", icon: CalendarRange, about: "Your daily tasks" },
+    { href: "/focus", label: "Focus Timer", icon: Hourglass, about: "Study in timed sessions" },
+    { href: "/analytics", label: "Analytics", icon: BarChart3, about: "Scores and weak chapters" },
+    { href: "/strategy", label: "Exam Playbook", icon: Trophy, about: "How to take the paper" },
   ]},
 ];
+const within = (path: string, href: string) => path === href || path.startsWith(href + "/");
+const sectionOf = (path: string) => NAV.find((s) => [...s.items.map((i) => i.href), ...(s.also ?? [])].some((h) => within(path, h)))?.group;
 
-const ADMIN_NAV = [
+const ADMIN_NAV: { group: string; items: Item[] }[] = [
   { group: "Admin", items: [
     { href: "/admin", label: "Overview", icon: LayoutDashboard },
     { href: "/admin/students", label: "Students", icon: Users },
@@ -90,35 +97,107 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function NavLinks({ isAdmin, onNavigate }: { isAdmin: boolean; onNavigate?: () => void }) {
-  const path = usePathname();
-  // admins get their own workspace, and a way across to the student side to check how things look there
-  const inAdmin = isAdmin && (path === "/admin" || path.startsWith("/admin/"));
-  const groups = inAdmin ? [...ADMIN_NAV, { group: "Preview", items: [{ href: "/dashboard", label: "Student view", icon: GraduationCap }] }]
-    : isAdmin ? [{ group: "Admin", items: [{ href: "/admin", label: "Admin dashboard", icon: ShieldCheck }] }, ...NAV] : NAV;
+function NavLink({ item, active, onNavigate }: { item: Item; active: boolean; onNavigate?: () => void }) {
+  const Icon = item.icon;
   return (
-    <nav className="space-y-5">
-      {groups.map((g) => (
+    <Link href={item.href} onClick={onNavigate} aria-current={active ? "page" : undefined}
+      className={cn("group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-400",
+        active ? "text-electric-700 dark:text-electric-300" : "muted hover:bg-[var(--surface-2)] hover:text-[var(--text)]")}>
+      {active && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-xl bg-electric-500/15" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
+      <Icon size={17} className="relative transition-transform duration-200 group-hover:scale-110" />
+      <span className="relative">{item.label}</span>
+    </Link>
+  );
+}
+
+/** Admin pages stay fully listed; there are few of them and each is a separate job. */
+function AdminLinks({ path, onNavigate }: { path: string; onNavigate?: () => void }) {
+  return (
+    <nav className="space-y-5" aria-label="Admin">
+      {[...ADMIN_NAV, { group: "Preview", items: [{ href: "/dashboard", label: "Student view", icon: GraduationCap }] }].map((g) => (
         <div key={g.group}>
-          <div className="muted mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.2em]">{g.group}</div>
-          <div className="space-y-0.5">
-            {g.items.map((it) => {
-              const active = path === it.href || (it.href !== "/admin" && path.startsWith(it.href + "/"));
-              const Icon = it.icon;
-              return (
-                <Link key={it.href} href={it.href} onClick={onNavigate}
-                  className={cn("group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
-                    active ? "bg-electric-500/10 text-electric-600 dark:text-electric-300" : "muted hover:bg-[var(--surface-2)] hover:text-[var(--text)]")}>
-                  {active && <motion.span layoutId="nav-active" className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-electric-500" />}
-                  <Icon size={17} />
-                  {it.label}
-                </Link>
-              );
-            })}
-          </div>
+          <div className="muted mb-1.5 px-3 text-xs font-semibold">{g.group}</div>
+          <div className="space-y-0.5">{g.items.map((it) => <NavLink key={it.href} item={it} active={it.href === "/admin" ? path === it.href : within(path, it.href)} onNavigate={onNavigate} />)}</div>
         </div>
       ))}
     </nav>
+  );
+}
+
+/** Home and four sections; one section is open at a time, starting with the one you are in. */
+function StudentLinks({ path, isAdmin, id, onNavigate }: { path: string; isAdmin: boolean; id: string; onNavigate?: () => void }) {
+  const here = sectionOf(path);
+  const [open, setOpen] = useState<string | undefined>(here ?? "Learn");
+  useEffect(() => { if (here) setOpen(here); }, [here]);
+  return (
+    <nav className="space-y-1" aria-label="Main">
+      {isAdmin && <NavLink item={{ href: "/admin", label: "Admin dashboard", icon: ShieldCheck }} active={false} onNavigate={onNavigate} />}
+      <NavLink item={HOME} active={path === HOME.href} onNavigate={onNavigate} />
+      {NAV.map((s) => {
+        const on = open === s.group, Icon = s.icon;
+        return (
+          <div key={s.group}>
+            <button type="button" aria-expanded={on} aria-controls={`${id}-${s.group}`} onClick={() => setOpen(on ? undefined : s.group)}
+              className={cn("group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-[var(--surface-2)] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-400", here !== s.group && !on && "muted")}>
+              <Icon size={17} className={cn("transition-transform duration-200 group-hover:scale-110", here === s.group && "text-electric-500")} />
+              <span className="flex-1 text-left">{s.group}</span>
+              <ChevronDown size={15} className={cn("transition-transform duration-300", on && "rotate-180")} />
+            </button>
+            <Fold open={on} id={`${id}-${s.group}`}><div className="ml-5 space-y-0.5 border-l border-[var(--border)] py-1 pl-2">{s.items.map((it) => <NavLink key={it.href} item={it} active={within(path, it.href)} onNavigate={onNavigate} />)}</div></Fold>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Phones: five buttons along the bottom. A section button opens a short list of its pages. */
+function BottomBar({ path }: { path: string }) {
+  const here = sectionOf(path);
+  const [sheet, setSheet] = useState<string>();
+  useEffect(() => setSheet(undefined), [path]);
+  useEffect(() => {
+    if (!sheet) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setSheet(undefined); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [sheet]);
+  const section = NAV.find((s) => s.group === sheet);
+  const cell = "relative flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold transition-transform active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-400";
+  const face = (on: boolean, Icon: LucideIcon, label: string) => (
+    <>
+      <span className="relative grid h-7 w-14 place-items-center">{on && <motion.span layoutId="tab-active" className="absolute inset-0 rounded-full bg-electric-500/20" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}<Icon size={19} className="relative" /></span>
+      {label}
+    </>
+  );
+  const color = (on: boolean) => (on ? "text-electric-700 dark:text-electric-300" : "muted");
+  const lit = sheet ?? here;
+  return (
+    <div className="no-print lg:hidden">
+      <AnimatePresence>
+        {section && (
+          <>
+            <motion.div key="shade" className="fixed inset-0 z-30 bg-black/50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSheet(undefined)} />
+            <motion.div key="sheet" id="section-sheet" className="fixed inset-x-0 bottom-0 z-30 rounded-t-3xl border-t border-[var(--border)] bg-[var(--surface)] p-4 pb-[calc(76px+env(safe-area-inset-bottom))]"
+              initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 32, stiffness: 340 }}>
+              <div className="mb-2 flex items-center justify-between"><h2 className="h2">{section.group}</h2><button type="button" className="btn-ghost !px-2.5" onClick={() => setSheet(undefined)} aria-label="Close list"><X size={16} /></button></div>
+              <ul key={section.group} className="stagger space-y-1">
+                {section.items.map((it) => (
+                  <li key={it.href}><Link href={it.href} onClick={() => setSheet(undefined)} aria-current={within(path, it.href) ? "page" : undefined} className={cn("flex items-center gap-3 rounded-2xl p-3 transition active:scale-[0.98]", within(path, it.href) ? "bg-electric-500/15" : "active:bg-[var(--surface-2)]")}>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-electric-500/10 text-electric-500"><it.icon size={19} /></span>
+                    <span><span className="block text-sm font-semibold">{it.label}</span><span className="muted block text-xs">{it.about}</span></span>
+                  </Link></li>
+                ))}
+              </ul>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)]">
+        <Link href={HOME.href} onClick={() => setSheet(undefined)} aria-current={path === HOME.href ? "page" : undefined} className={cn(cell, color(!sheet && path === HOME.href))}>{face(!sheet && path === HOME.href, House, "Home")}</Link>
+        {NAV.map((s) => <button key={s.group} type="button" aria-expanded={sheet === s.group} aria-controls="section-sheet" onClick={() => setSheet(sheet === s.group ? undefined : s.group)} className={cn(cell, color(lit === s.group))}>{face(lit === s.group, s.icon, s.group)}</button>)}
+      </nav>
+    </div>
   );
 }
 
@@ -127,6 +206,8 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
   const router = useRouter();
   const isAdmin = user.role === "ADMIN";
   const path = usePathname();
+  // admins get their own workspace, and a way across to the student side to check how things look there
+  const inAdmin = isAdmin && within(path, "/admin");
   // keeps "stay signed in" true: each visit moves the session's expiry forward
   useEffect(() => { void fetch("/api/auth/refresh", { method: "POST" }).catch(() => {}); }, []);
   const [logoutFailed, setLogoutFailed] = useState(false);
@@ -137,21 +218,16 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
     router.push(isAdmin ? "/admin/login" : "/login");
     router.refresh();
   };
+  const links = (id: string, close?: () => void) => inAdmin ? <AdminLinks path={path} onNavigate={close} /> : <StudentLinks path={path} isAdmin={isAdmin} id={id} onNavigate={close} />;
   const footer = (
-    <div className="space-y-2 border-t border-[var(--border)] pt-4">
-      <Link href="/settings" onClick={() => setOpen(false)} className="muted flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium hover:bg-[var(--surface-2)]">
-        <Settings size={17} /> Settings
+    <div className="border-t border-[var(--border)] pt-3">
+      <Link href="/settings" onClick={() => setOpen(false)} aria-current={path === "/settings" ? "page" : undefined} className="group flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-[var(--surface-2)]">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-500/15 font-bold text-violet-500">{user.name.slice(0, 1).toUpperCase()}</span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{user.name}</span><span className="muted block text-xs">Profile and settings</span></span>
+        <Settings size={16} className="muted transition-transform duration-500 group-hover:rotate-90" />
       </Link>
-      <div className="flex items-center gap-2 px-1">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-500/15 font-bold text-violet-500">{user.name.slice(0, 1).toUpperCase()}</div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold">{user.name}</div>
-          <div className="muted truncate text-xs">{isAdmin ? "Administrator" : "Student"}</div>
-        </div>
-        <ThemeToggle />
-      </div>
-      <button onClick={logout} className="btn-ghost w-full"><LogOut size={16} /> Log out</button>
-      {logoutFailed && <p className="text-xs text-rose-500" role="alert">Could not log out. Check your connection and try again.</p>}
+      <div className="mt-2 flex gap-2"><button onClick={logout} className="btn-ghost flex-1"><LogOut size={16} /> Log out</button><ThemeToggle /></div>
+      {logoutFailed && <p className="mt-2 text-xs text-rose-500" role="alert">Could not log out. Check your connection and try again.</p>}
     </div>
   );
 
@@ -163,7 +239,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
       {/* desktop sidebar */}
       <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[var(--border)] bg-[var(--surface)] px-3 py-5 lg:flex">
         <div className="mb-6 px-2"><Logo /></div>
-        <div className="flex-1 overflow-y-auto pr-1"><NavLinks isAdmin={isAdmin} /></div>
+        <div className="flex-1 overflow-y-auto pr-1">{links("side")}</div>
         {footer}
       </aside>
 
@@ -182,14 +258,16 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
                 <Logo />
                 <button className="btn-ghost !px-2.5" onClick={() => setOpen(false)} aria-label="Close menu"><X size={18} /></button>
               </div>
-              <div className="flex-1 overflow-y-auto"><NavLinks isAdmin={isAdmin} onNavigate={() => setOpen(false)} /></div>
+              <div className="flex-1 overflow-y-auto">{links("menu", () => setOpen(false))}</div>
               {footer}
             </motion.aside>
           </>
         )}
       </AnimatePresence>
 
-      <main id="content" className="lg:pl-64">
+      {!inAdmin && <BottomBar path={path} />}
+
+      <main id="content" className={cn("lg:pl-64", !inAdmin && "pb-20 lg:pb-0")}>
         <div key={path} className="fade-up mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
       </main>
     </div>

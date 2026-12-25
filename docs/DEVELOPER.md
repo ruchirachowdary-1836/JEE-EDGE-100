@@ -25,11 +25,14 @@ The app holds a starter content library. It is real content, not placeholder tex
 | Interactive simulations (Concept Studio) | 14 | Published · *awaiting expert review* |
 | Named reactions · inorganic exceptions · concept flashcards | 18 · 16 · 24 | Published · *awaiting expert review* |
 | Periodic table data (118 elements) + configuration exceptions | Reference data | — |
-| **Previous-year questions (2022–2026)** | **None** | **Empty on purpose** |
+| **Previous-year question papers (PDF)** | **34** | JEE Main 2022 (June, July) and 2023 (April); no answer keys |
+| **Previous-year questions with solutions (2022–2026)** | **None** | **Empty on purpose** |
 
 **About the starter content.** It was written while the app was being built. Have a subject expert check it before students rely on it. Every item shows an *"Awaiting expert review"* badge until an admin sets its review status to **Verified** in the CMS.
 
-**About PYQs.** The app does not invent, reconstruct or "recall" exam questions. The PYQ library, filters, year- and shift-wise papers and timed PYQ tests are all built and working. They fill up when you import papers from a **licensed or official source** through *Admin → Questions → Bulk import*. The importer refuses any PYQ that is missing its year, session, shift or source attribution.
+**About the PYQ papers.** `content/pyq-papers/{year}/` holds the PDFs and `papers.json` lists them (date, session, shift, pages, size). `/pyq` shows the list by year, and `/api/pyq-papers/{id}` serves a paper to signed-in users only. To add a paper, put the PDF in its year folder and add its entry to `papers.json`; the end-to-end test checks that every listed file opens. The questions are NTA's; only the sheet layout is ours. In the 15 April 2023 Shift 1 paper, 37 questions were translated from Hindi and are marked. The 28 June 2022 Shift 2 paper is missing because the supplied file was a copy of 27 June Shift 2. These PDFs are not part of the GitHub Pages site.
+
+**About single PYQs.** The app does not invent, reconstruct or "recall" exam questions. The PYQ library, filters, year- and shift-wise papers and timed PYQ tests are all built and working. They fill up when you import papers from a **licensed or official source** through *Admin → Questions → Bulk import*. The importer refuses any PYQ that is missing its year, session, shift or source attribution.
 
 To load the last five years: download the official question papers and final answer keys NTA publishes for each session and shift (jeemain.nta.nic.in); have a subject expert enter each question, its options, the official answer and a worked solution in the JSON format shown on the import page (`source: "PYQ"` with year, session, shift, date and `sourceAttribution`); import, review and publish.
 
@@ -134,6 +137,8 @@ You can also register a new student account from the sign-in page.
 | Exam marks | `/admin/results` | Every submitted exam: marks, search and filters, full report, PDF marksheet, CSV export |
 | Admin CMS | `/admin` | Chapters and topics, notes editor with preview, formula editor (21 fields), question editor, bulk JSON import, animated-lesson editor, mock assembler, publish/review workflow, exam configuration |
 
+**Layout and motion.** The student menu (`AppShell.tsx`) is Home plus four sections: Learn, Practise, Revise and Plan. Phones get the same five as a bar along the bottom. Long pages are split with `Panels.tsx` (tabs whose choice is kept in the address). `Interactions.tsx` adds the button ripple, the light on cards and the loading bar; the styles are under "Motion" in `globals.css`. All motion is switched off for people who ask their device for reduced motion.
+
 ## 6. How the rules work
 
 - **Mastery.** A topic is *mastered* only when all of these hold: its notes are completed, Gym level 4 is cleared, at least *N* attempts are made at ≥ *X*% accuracy, and it has been revised at least once. All thresholds are configurable. Opening the notes never counts as mastery.
@@ -214,7 +219,7 @@ Vercel also works for the Next.js app with an external PostgreSQL. Use a pooled 
 ## 10. Known limitations and next steps
 
 - The expert verification pass on all starter content is still to do (see §1).
-- The PYQ library needs licensed papers imported.
+- The PYQ library has question papers for 2022 and 2023 only, without answer keys; question-by-question practice needs licensed questions imported.
 - Every topic has one five-level Gym set (5 questions). More questions per level would make the unlock rules more meaningful; `npx tsx scripts/list-coverage.ts --all` shows counts per level.
 - The JEE Advanced 2027 syllabus mapping waits for the official publication (IIT Delhi's page said "Coming soon" on 19 Nov 2026).
 - The GitHub Pages edition stores progress in the browser only (accounts and exam marks are on the server when `RESULTS_API` is set, see §9); the Progress page offers export and import.

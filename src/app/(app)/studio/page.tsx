@@ -14,7 +14,7 @@ export default async function StudioPage() {
   });
   return (
     <div>
-      <PageHeader eyebrow="Animated Concept Studio" title="See the concept move" subtitle="Each lesson pairs a real interactive simulation with a step-by-step explanation, the mathematics behind it, a real-world link and how JEE tests it. Play, pause, slow down, scrub, or walk through it one step at a time." />
+      <PageHeader title="Concept Studio" subtitle="Each lesson pairs a real interactive simulation with a step-by-step explanation, the mathematics behind it, a real-world link and how JEE tests it. Play, pause, slow down, scrub, or walk through it one step at a time." />
       <div className="space-y-8">
         {subjects.map((s) => (
           <section key={s.id}>

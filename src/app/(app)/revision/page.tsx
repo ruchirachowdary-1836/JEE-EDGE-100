@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { Card, PageHeader } from "@/components/ui";
 import { allCards, type DeckCard } from "@/lib/cards";
 import { Flashcards } from "./Flashcards";
+import { Panels } from "@/components/Panels";
 import { SUBJECT_META } from "@/lib/utils";
 
 export const metadata = { title: "Revision Centre" };
@@ -59,7 +60,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: { d
 
   return (
     <div>
-      <PageHeader eyebrow="Revision Command Centre" title="Revise what matters, when it matters" subtitle="Cards come back when you are about to forget them, based on the grades you give yourself." actions={<Link href="/flashcards" className="btn-primary"><Layers size={16} /> Browse all decks</Link>} />
+      <PageHeader title="Revision Centre" subtitle="Start with the cards that are due. They come back just before you would forget them." actions={<Link href="/flashcards" className="btn-primary"><Layers size={16} /> Browse all decks</Link>} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {deckTiles.map((d) => (
           <Link key={d.key} href={`/revision?deck=${d.key}`} className="card card-pad card-lift block">
@@ -70,7 +71,9 @@ export default async function RevisionPage({ searchParams }: { searchParams: { d
         ))}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-8">
+        <Panels label="More ways to revise" initial={track && tracks[track] ? "tracks" : undefined} panels={[
+          { key: "mistakes", label: "Mistakes and bookmarks", content: <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="h2 mb-3 flex items-center gap-2"><NotebookPen size={18} className="text-rose-500" /> Incorrect & difficult</h2>
           <Link href="/mistakes" className="flex justify-between rounded-lg p-2 text-sm hover:bg-[var(--surface-2)]"><span>Mistakes due for re-attempt</span><strong>{mistakesDue}</strong></Link>
@@ -91,6 +94,8 @@ export default async function RevisionPage({ searchParams }: { searchParams: { d
             ))}
           </ul>
         </Card>
+          </div> },
+          { key: "tracks", label: "Revision tracks", content: <>
         <Card>
           <h2 className="h2 mb-3 flex items-center gap-2"><Flame size={18} className="text-orange-500" /> Revision tracks</h2>
           <div className="flex gap-2">
@@ -98,8 +103,6 @@ export default async function RevisionPage({ searchParams }: { searchParams: { d
           </div>
           <p className="muted mt-2 text-xs">Tracks prioritise chapters by the content team&apos;s planning weight. Mark topics revised on their notes pages to record progress.</p>
         </Card>
-      </div>
-
       {track && tracks[track] && (
         <Card className="mt-6">
           <h2 className="h2 mb-3">{track}-day revision track</h2>
@@ -113,8 +116,8 @@ export default async function RevisionPage({ searchParams }: { searchParams: { d
           </div>
         </Card>
       )}
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          </> },
+          { key: "sheets", label: "Summary sheets and graphs", content: <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="h2 mb-3 flex items-center gap-2"><FileText size={18} className="text-violet-500" /> Chapter summary sheets</h2>
           {topicsWithNotes.length === 0 ? <p className="muted text-sm">No published notes yet.</p> : (
@@ -127,6 +130,8 @@ export default async function RevisionPage({ searchParams }: { searchParams: { d
           <div className="mt-4 text-xs font-bold uppercase">High-priority chapters (planning weight 5)</div>
           <div className="mt-1 flex flex-wrap gap-1">{chapters.filter((c) => c.planWeight >= 5).map((c) => <Link key={c.id} href={`/chapter/${c.slug}`} className="chip bg-[var(--surface-2)] hover:bg-electric-500/10">{c.name}</Link>)}</div>
         </Card>
+          </div> },
+        ]} />
       </div>
     </div>
   );

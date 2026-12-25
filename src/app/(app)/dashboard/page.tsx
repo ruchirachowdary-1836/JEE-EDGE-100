@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { ArrowRight, CalendarClock, CheckCircle2, Dumbbell, Flame, Hourglass, Layers, Lock, NotebookPen, PlayCircle, Repeat, Sigma, Target, TrendingDown, TrendingUp, Trophy, Zap } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarClock, FileText, CheckCircle2, Dumbbell, Flame, Hourglass, Layers, Lock, NotebookPen, PlayCircle, Repeat, Sigma, TrendingDown, TrendingUp, Trophy, Zap } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { syllabusWithStats, examDateFor, weakStrong } from "@/lib/queries";
@@ -9,6 +9,7 @@ import { levelFor, xpTotal } from "@/lib/xp";
 import { focusView, loadTimer, settle } from "@/lib/focus-server";
 import { Card, ProgressRing, ProgressBar, SubjectChip } from "@/components/ui";
 import { BarSeries, LineSeries } from "@/components/charts";
+import { Panels } from "@/components/Panels";
 import { CountUp } from "@/components/motion";
 import { FocusWidget } from "@/components/focus/FocusWidget";
 import { hours } from "@/components/focus/format";
@@ -79,55 +80,62 @@ export default async function Dashboard() {
   const nextTasks = plan?.tasks.filter((t) => t.day > planDay && !t.completedAt && t.kind !== "BUFFER").slice(0, 3) ?? [];
   const mockData = [...mocks].reverse().map((m, i) => ({ name: `#${i + 1}`, score: m.score ?? 0 }));
 
+  const due = dueCards + dueMistakes;
+  const actions = [
+    { href: "/syllabus", title: "Learn a chapter", text: "Notes and lessons for every chapter", Icon: BookOpen, tint: "bg-sky-500/15 text-sky-600 dark:text-sky-300" },
+    { href: "/gym", title: "Practise questions", text: "By topic, from easy to hard", Icon: Dumbbell, tint: "bg-violet-500/15 text-violet-600 dark:text-violet-300" },
+    { href: "/pyq", title: "Solve a past paper", text: "JEE Main papers by year", Icon: FileText, tint: "bg-amber-500/15 text-amber-700 dark:text-amber-300" },
+    { href: "/revision", title: "Revise", text: due ? `${due} ${due === 1 ? "item" : "items"} due now` : "Flashcards, mistakes and summaries", Icon: Repeat, tint: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <AchievementToast items={awards.filter((a) => a.isNew)} />
 
-      <div className="card bg-hero card-pad flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-start gap-4">
-          <Link href="/settings" className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-electric-500 to-violet-600 font-display text-xl font-bold text-white" aria-label="Your profile">{user.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")}</Link>
-          <div>
-            <h1 className="h1">Welcome back, {user.name.split(" ")[0]}</h1>
-            <p className="muted mt-1 text-sm">{[about?.className, about?.school].filter(Boolean).join(" · ") || <Link href="/settings" className="link">Complete your profile</Link>}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link href={cont?.href ?? "/syllabus"} className="btn-primary"><PlayCircle size={16} /> {cont ? "Continue learning" : "Start learning"}</Link>
-              <Link href="/plan" className="btn-ghost"><CalendarClock size={16} /> Study plan</Link>
-            </div>
-          </div>
+      <div className="card bg-hero card-pad flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="h1">Welcome back, {user.name.split(" ")[0]}</h1>
+          <p className="muted mt-1 text-sm">{[about?.className, about?.school].filter(Boolean).join(" · ") || <Link href="/settings" className="link">Complete your profile</Link>}</p>
+          <Link href={cont?.href ?? "/syllabus"} className="btn-primary mt-5 max-w-full !px-5 !py-3"><PlayCircle size={18} className="shrink-0" /> <span className="truncate">{cont ? `Continue: ${cont.label}` : "Start your first chapter"}</span></Link>
         </div>
-        <div className="flex items-center gap-6">
-          <div className="text-center">
-            <div className="font-display text-5xl font-bold text-electric-600 dark:text-electric-300"><CountUp value={daysLeft} /></div>
-            <div className="muted text-xs font-semibold">days to exam</div>
-            <div className="muted text-xs">{fmtDate(exam.date)} · <Link href="/settings" className="link">change</Link></div>
-          </div>
-          <ProgressRing value={overall} size={110} label={<CountUp value={overall} suffix="%" />} sub="studied" />
+        <div className="shrink-0 sm:text-right">
+          <div className="font-display text-5xl font-bold text-electric-600 dark:text-electric-300"><CountUp value={daysLeft} /></div>
+          <div className="text-sm font-semibold">days to exam</div>
+          <div className="muted text-xs">{fmtDate(exam.date)} · <Link href="/settings" className="link">change</Link></div>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <Tile i={0} icon={<Target size={14} />} label="Daily goal, questions" foot={<ProgressBar value={Math.min(100, Math.round((todayAttempts / Math.max(1, target)) * 100))} />}><CountUp value={todayAttempts} /><span className="muted text-base font-medium"> / {target}</span></Tile>
-        <Tile i={1} icon={<Flame size={14} className="text-orange-500" />} label="Streak" foot={`Best: ${longest} ${longest === 1 ? "day" : "days"}`}><CountUp value={streak} /> {streak === 1 ? "day" : "days"}</Tile>
-        <Tile i={2} icon={<Hourglass size={14} />} label="Focus time" foot={`Today: ${hours(focus.today.seconds)}`}>{hours(focus.total.seconds)}</Tile>
-        <Tile i={3} icon={<Zap size={14} className="text-violet-500" />} label={`Level ${level.level}`} foot={<ProgressBar value={level.pct} color="bg-violet-500" />}><CountUp value={xp} suffix=" XP" /></Tile>
-        <div className="col-span-2 lg:col-span-1"><Tile i={4} icon={<CheckCircle2 size={14} />} label="Accuracy" foot={answered ? `${correct} of ${answered} answers correct` : "No answers yet"}>{answered ? <CountUp value={Math.round((correct / answered) * 100)} suffix="%" /> : "—"}</Tile></div>
-      </div>
+      <section>
+        <h2 className="h2 mb-3">What do you want to do?</h2>
+        <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {actions.map(({ href, title, text, Icon, tint }) => (
+            <Link key={href} href={href} className="card card-lift group flex items-center gap-4 p-5 xl:flex-col xl:items-start">
+              <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-2xl", tint)}><Icon size={22} /></span>
+              <span className="min-w-0 flex-1"><span className="block font-display font-semibold">{title}</span><span className="muted block text-xs">{text}</span></span>
+              <ArrowRight size={16} className="muted shrink-0 group-hover:translate-x-1 xl:absolute xl:right-5 xl:top-5" />
+            </Link>
+          ))}
+        </div>
+      </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card>
-          <h2 className="h2 mb-3">Continue Learning</h2>
-          {resume.length ? <div className="space-y-2">{resume.map((e) => (
-            <Link key={e.id} href={e.href} className="card-lift flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] px-3 py-3 text-sm"><span className="min-w-0"><span className="muted block text-xs">{KIND[e.kind] ?? e.kind}</span><span className="block truncate font-semibold">{e.label}</span></span><ArrowRight size={15} className="shrink-0" /></Link>
-          ))}</div> : <p className="muted text-sm">Open a topic in the <Link href="/syllabus" className="link">syllabus</Link> and it will be waiting here next time.</p>}
-        </Card>
+      <section>
+        <h2 className="h2 mb-3">Today</h2>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Card className="flex flex-col items-center text-center">
+            <h3 className="h2 mb-3 self-start">Daily goal</h3>
+            <ProgressRing value={Math.min(100, Math.round((todayAttempts / Math.max(1, target)) * 100))} size={150} stroke={12} label={<><CountUp value={todayAttempts} /><span className="muted text-sm font-medium"> / {target}</span></>} sub="questions" />
+            <p className="mt-4 flex items-center gap-2 text-sm font-semibold"><Flame size={18} className="text-orange-500" /> {streak} {streak === 1 ? "day" : "days"} in a row</p>
+            <p className="muted text-xs">Best so far: {longest} {longest === 1 ? "day" : "days"}</p>
+          </Card>
         <Card>
           <div className="mb-3 flex items-center justify-between"><h2 className="h2">Daily Tasks</h2><Link href="/plan" className="link shrink-0 whitespace-nowrap text-sm">Plan</Link></div>
-          {!plan ? <p className="muted text-sm">No plan yet. <Link href="/plan" className="link">Generate your 60-day plan</Link>.</p>
+          {!plan ? <div className="flex flex-col items-center gap-4 py-12 text-center"><p className="muted text-sm">A plan gives you a short list of tasks for each day.</p><Link href="/plan" className="btn-primary"><CalendarClock size={16} /> Make my 60-day plan</Link></div>
             : todayTasks.length ? <TaskList tasks={todayTasks.map((t) => ({ id: t.id, title: t.title, minutes: t.minutes, done: !!t.completedAt }))} />
             : <p className="muted text-sm">Nothing is scheduled for today.</p>}
         </Card>
-        <FocusWidget initial={focus} />
-      </div>
+          <FocusWidget initial={focus} />
+        </div>
+      </section>
 
       <section>
         <div className="mb-3 flex items-center justify-between"><h2 className="h2">Subject Progress</h2><Link href="/syllabus" className="link shrink-0 whitespace-nowrap text-sm">Open syllabus</Link></div>
@@ -147,19 +155,19 @@ export default async function Dashboard() {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <section>
+        <h2 className="h2 mb-3">Your record</h2>
+        <Panels label="Your record" panels={[
+          { key: "activity", label: "Activity", content: <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card>
-          <div className="mb-3 flex items-center justify-between"><h2 className="h2">Flashcard Decks</h2><Link href="/flashcards" className="link shrink-0 whitespace-nowrap text-sm">All decks</Link></div>
-          <div className="mb-4 grid grid-cols-3 text-center">
-            {([[mark("MASTERED"), "mastered"], [mark("REVISION"), "for revision"], [dueCards, "due now"]] as const).map(([n, l]) => <div key={l}><div className="font-display text-2xl font-bold"><CountUp value={n} /></div><div className="muted text-xs">{l}</div></div>)}
-          </div>
-          <div className="flex flex-wrap gap-2">{subjects.map((s) => <Link key={s.slug} href={`/flashcards?subject=${s.slug}`} className="btn-ghost flex-1 !px-3 !text-xs"><Layers size={14} style={{ color: SUBJECT_META[s.slug]?.color }} /> {s.name}</Link>)}</div>
+          <h2 className="h2 mb-3">Continue Learning</h2>
+          {resume.length ? <div className="space-y-2">{resume.map((e) => (
+            <Link key={e.id} href={e.href} className="card-lift flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] px-3 py-3 text-sm"><span className="min-w-0"><span className="muted block text-xs">{KIND[e.kind] ?? e.kind}</span><span className="block truncate font-semibold">{e.label}</span></span><ArrowRight size={15} className="shrink-0" /></Link>
+          ))}</div> : <p className="muted text-sm">Open a topic in the <Link href="/syllabus" className="link">syllabus</Link> and it will be waiting here next time.</p>}
         </Card>
         <Card>
-          <h2 className="h2 mb-3">Quick Revision</h2>
-          <div className="space-y-1 text-sm">
-            {([["/revision", "Flashcards due", Repeat, dueCards], ["/mistakes", "Mistakes to re-attempt", NotebookPen, dueMistakes], ["/formulas", "Formula sheet", Sigma, null], ["/pyq", "Previous-year questions", Dumbbell, null]] as const).map(([href, l, Icon, n]) => <Link key={href} href={href} className="flex items-center justify-between rounded-lg px-2 py-2 transition hover:bg-[var(--surface-2)]"><span className="flex items-center gap-2"><Icon size={15} /> {l}</span>{n === null ? <ArrowRight size={14} /> : <strong>{n}</strong>}</Link>)}
-          </div>
+          <h2 className="h2 mb-3">Recent Activity</h2>
+          {recent.length ? <ul className="space-y-1">{recent.slice(0, 7).map((e) => <li key={e.id}><Link href={e.href} className="flex justify-between gap-2 rounded-lg px-2 py-1.5 text-sm transition hover:bg-[var(--surface-2)]"><span className="truncate">{e.label}</span><span className="muted shrink-0 text-xs">{KIND[e.kind] ?? e.kind}</span></Link></li>)}</ul> : <p className="muted text-sm">Your notes, practice, focus sessions and tests will appear here.</p>}
         </Card>
         <Card>
           <h2 className="h2 mb-3">Upcoming Study Goals</h2>
@@ -168,8 +176,14 @@ export default async function Dashboard() {
             {nextAwards.map((a) => <li key={a.key}><div className="mb-1 flex justify-between gap-2"><span className="flex items-center gap-2"><Trophy size={15} className="text-violet-500" /> {a.text}</span><span className="muted whitespace-nowrap text-xs">{a.value} / {a.goal}</span></div><ProgressBar value={Math.round((a.value / a.goal) * 100)} color="bg-violet-500" /></li>)}
           </ul>
         </Card>
-      </div>
-
+          </div> },
+          { key: "performance", label: "Performance", content: <div className="space-y-6">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <Tile i={0} icon={<CheckCircle2 size={14} />} label="Accuracy" foot={answered ? `${correct} of ${answered} answers correct` : "No answers yet"}>{answered ? <CountUp value={Math.round((correct / answered) * 100)} suffix="%" /> : "—"}</Tile>
+              <Tile i={1} icon={<BookOpen size={14} />} label="Syllabus studied" foot={<ProgressBar value={overall} />}><CountUp value={overall} suffix="%" /></Tile>
+              <Tile i={2} icon={<Hourglass size={14} />} label="Focus time" foot={`Today: ${hours(focus.today.seconds)}`}>{hours(focus.total.seconds)}</Tile>
+              <Tile i={3} icon={<Zap size={14} className="text-violet-500" />} label={`Level ${level.level}`} foot={<ProgressBar value={level.pct} color="bg-violet-500" />}><CountUp value={xp} suffix=" XP" /></Tile>
+            </div>
       <section>
         <div className="mb-3 flex items-center justify-between"><h2 className="h2">Performance Analytics</h2><Link href="/analytics" className="link shrink-0 whitespace-nowrap text-sm">Full analytics</Link></div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -187,8 +201,23 @@ export default async function Dashboard() {
           </Card>
         </div>
       </section>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          </div> },
+          { key: "revision", label: "Revision", content: <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card>
+          <div className="mb-3 flex items-center justify-between"><h2 className="h2">Flashcard Decks</h2><Link href="/flashcards" className="link shrink-0 whitespace-nowrap text-sm">All decks</Link></div>
+          <div className="mb-4 grid grid-cols-3 text-center">
+            {([[mark("MASTERED"), "mastered"], [mark("REVISION"), "for revision"], [dueCards, "due now"]] as const).map(([n, l]) => <div key={l}><div className="font-display text-2xl font-bold"><CountUp value={n} /></div><div className="muted text-xs">{l}</div></div>)}
+          </div>
+          <div className="flex flex-wrap gap-2">{subjects.map((s) => <Link key={s.slug} href={`/flashcards?subject=${s.slug}`} className="btn-ghost flex-1 !px-3 !text-xs"><Layers size={14} style={{ color: SUBJECT_META[s.slug]?.color }} /> {s.name}</Link>)}</div>
+        </Card>
+        <Card>
+          <h2 className="h2 mb-3">Quick Revision</h2>
+          <div className="space-y-1 text-sm">
+            {([["/revision", "Flashcards due", Repeat, dueCards], ["/mistakes", "Mistakes to re-attempt", NotebookPen, dueMistakes], ["/formulas", "Formula sheet", Sigma, null], ["/pyq", "Previous-year questions", Dumbbell, null]] as const).map(([href, l, Icon, n]) => <Link key={href} href={href} className="flex items-center justify-between rounded-lg px-2 py-2 transition hover:bg-[var(--surface-2)]"><span className="flex items-center gap-2"><Icon size={15} /> {l}</span>{n === null ? <ArrowRight size={14} /> : <strong>{n}</strong>}</Link>)}
+          </div>
+        </Card>
+          </div> },
+          { key: "achievements", label: "Achievements", content: 
         <Card className="lg:col-span-2">
           <h2 className="h2 mb-3">Achievements</h2>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5">{awards.map((a) => (
@@ -197,12 +226,9 @@ export default async function Dashboard() {
               <span className="text-xs font-semibold">{a.title}</span><span className="muted text-[11px] leading-tight">{a.text}</span><span className="sr-only">{a.unlocked ? "unlocked" : "locked"}</span>
             </li>
           ))}</ul>
-        </Card>
-        <Card>
-          <h2 className="h2 mb-3">Recent Activity</h2>
-          {recent.length ? <ul className="space-y-1">{recent.slice(0, 7).map((e) => <li key={e.id}><Link href={e.href} className="flex justify-between gap-2 rounded-lg px-2 py-1.5 text-sm transition hover:bg-[var(--surface-2)]"><span className="truncate">{e.label}</span><span className="muted shrink-0 text-xs">{KIND[e.kind] ?? e.kind}</span></Link></li>)}</ul> : <p className="muted text-sm">Your notes, practice, focus sessions and tests will appear here.</p>}
-        </Card>
-      </div>
+        </Card> },
+        ]} />
+      </section>
     </div>
   );
 }

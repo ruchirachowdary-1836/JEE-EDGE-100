@@ -20,7 +20,7 @@ export default async function FormulasPage() {
   ]);
   return (
     <div>
-      <PageHeader eyebrow="Formula Intelligence Lab" title="Every formula, justified"
+      <PageHeader title="Formula Lab"
         subtitle="Each entry explains where the formula comes from, why it works, exactly when it applies — and when it does not."
         actions={<><Link href="/formulas/sheet" className="btn-ghost"><FileText size={16} /> Formula sheet</Link><Link href="/formulas/compare" className="btn-ghost"><Columns2 size={16} /> Comparisons</Link><Link href="/revision?deck=FORMULA" className="btn-primary"><Layers size={16} /> Formula revision</Link></>} />
       <FormulaBrowser
