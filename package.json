@@ -13,6 +13,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma migrate reset --force",
+    "sample:add": "tsx scripts/sample-data.ts",
+    "sample:remove": "tsx scripts/sample-data.ts --remove",
     "student:reset": "tsx scripts/reset-student.ts",
     "postinstall": "prisma generate",
     "pages:build": "cd pages-site && next build",

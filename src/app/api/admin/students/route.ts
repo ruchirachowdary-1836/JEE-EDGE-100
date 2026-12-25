@@ -4,6 +4,7 @@ import { body, handler } from "@/lib/api";
 import { csvResponse, istStamp } from "@/lib/csv";
 import { db } from "@/lib/db";
 import { phoneSchema } from "@/lib/phone";
+import { isSample, SAMPLE_NOTE } from "@/lib/sample";
 import { allStudents, filterStudents } from "@/lib/site-results";
 
 /** CSV of the filtered list */
@@ -12,7 +13,7 @@ export const GET = handler(async (req) => {
   const p = new URL(req.url).searchParams;
   const list = filterStudents(await allStudents(), { q: p.get("q") ?? "", show: p.get("show") ?? "", sort: p.get("sort") ?? "" });
   const head = ["Name", "Email", "Phone", "Class", "School", "City / State", "Joined", "Exams", "Average %", "Best %", "Last exam"];
-  return csvResponse([head, ...list.map((s) => [s.name, s.email, s.phone, s.className, s.school, s.place, istStamp(s.joinedAt), s.exams, s.average ?? "", s.best ?? "", s.lastExamAt ? istStamp(s.lastExamAt) : ""])], "jee-edge-100-students.csv");
+  return csvResponse([head, ...list.map((s) => [s.name, s.email, s.phone, s.className, s.school, s.place, istStamp(s.joinedAt), s.exams, s.average ?? "", s.best ?? "", s.lastExamAt ? istStamp(s.lastExamAt) : ""]), ...(list.some((s) => isSample(s.id)) ? [[SAMPLE_NOTE]] : [])], "jee-edge-100-students.csv");
 });
 
 const ref = { source: z.enum(["site", "app"]), id: z.string().min(1) };

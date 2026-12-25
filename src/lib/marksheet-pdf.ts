@@ -1,6 +1,7 @@
 /** Builds the JEE EDGE 100 marksheet: statement of marks, analysis and preparation plan. Runs in the browser. */
 import { jsPDF } from "jspdf";
 import { SIGNATURE, STAMP } from "./brand-assets";
+import { isSample, SAMPLE_NOTE } from "./sample";
 import { advice, analyse, chapterAction, mins, weekPlan, SUBJECT_NAME, type ReportInput } from "./report";
 
 type RGB = [number, number, number];
@@ -173,6 +174,7 @@ export function buildMarksheet(r: ReportInput): jsPDF {
     doc.setPage(p);
     font("helvetica", "normal", 6.9, GREY);
     text("Practice marksheet issued by JEE EDGE 100. Not an NTA, JEE (Main) or JEE (Advanced) document, and not a rank or percentile prediction.", W / 2, H - 15.5, { align: "center" });
+    if (isSample(r.id)) { font("helvetica", "bold", 7.6, RUST); text(SAMPLE_NOTE, W / 2, H - 19, { align: "center" }); font("helvetica", "normal", 6.9); }
     doc.setTextColor(...RUST); doc.textWithLink("ruchirachowdary-1836.github.io/JEE-EDGE-100", M, H - 11.8, { url: SITE });
     font("helvetica", "normal", 6.9, GREY); text(`${serial}  |  Page ${p} of ${pages}`, W - M, H - 11.8, { align: "right" });
   }
