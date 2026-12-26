@@ -11,6 +11,8 @@ const schema = z.object({
   description: z.string().max(1000).default(""),
   kind: z.enum(["FULL", "CUSTOM"]),
   paper: z.enum(["MAIN", "ADVANCED"]).default("MAIN"),
+  /** which JEE Advanced paper pattern to follow */
+  paperNo: z.union([z.literal(1), z.literal(2)]).default(1),
   series: z.enum(["", "DAILY", "WEEKLY", "FULL", "SUBJECT", "CHAPTER"]).default(""),
   chapterSlug: z.string().max(120).default(""),
   opensAt: z.string().datetime({ offset: true }).nullable().default(null),
@@ -32,7 +34,7 @@ export const POST = handler(async (req) => {
   const admin = await apiUser("ADMIN");
   const input = await body(req, schema);
   if (input.opensAt && input.closesAt && input.opensAt >= input.closesAt) throw new HttpError(400, "The test must close after it opens.");
-  const settings = await getSettings(), adv = settings.advancedPattern;
+  const settings = await getSettings(), adv = input.paperNo === 2 ? settings.advancedPattern2 : settings.advancedPattern;
   const items: { questionId: string; section: string }[] = [];
   const shortages: string[] = [];
   for (const s of input.sections) {
@@ -51,7 +53,7 @@ export const POST = handler(async (req) => {
   const mock = await db.mockExam.create({
     data: {
       title: input.title, description: input.description, kind: input.kind, durationMin: input.durationMin,
-      paper: input.paper, series: input.series, opensAt: input.opensAt, closesAt: input.closesAt, ranked: input.ranked, proctoring: input.proctoring,
+      paper: input.paper, paperNo: input.paper === "ADVANCED" ? input.paperNo : 0, series: input.series, opensAt: input.opensAt, closesAt: input.closesAt, ranked: input.ranked, proctoring: input.proctoring,
       pattern: { sections: input.sections, marks: settings.examPattern.marks, ...(input.paper === "ADVANCED" ? { types: adv.types } : {}) }, publishStatus: "DRAFT",
       items: { create: items.map((it, i) => ({ ...it, order: i })) },
     },

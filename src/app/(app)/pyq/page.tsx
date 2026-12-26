@@ -6,6 +6,7 @@ import { QUESTION_PUBLIC_SELECT } from "@/lib/questions";
 import { Empty, PageHeader } from "@/components/ui";
 import { PyqList } from "./PyqList";
 import { ChapterTrend } from "./ChapterTrend";
+import { Insights } from "./Insights";
 import { PyqFilters } from "./PyqFilters";
 import { PaperLibrary } from "./PaperLibrary";
 import { PYQ_PAPERS } from "@/lib/pyqPapers";
@@ -52,12 +53,14 @@ export default async function PyqPage({ searchParams }: { searchParams: Record<s
   return (
     <div>
       <PageHeader title="PYQ Library"
-        subtitle="Past JEE Main question papers, to open or download."
+        subtitle="Past question papers to open or download, and past questions to practise."
         actions={totalAll > 0 ? <Link href={`/exams?pyq=1${year ? `&year=${year}` : ""}${subject ? `&subject=${subject}` : ""}${chapter ? `&chapter=${chapter}` : ""}`} className="btn-primary">Start a timed PYQ test</Link> : undefined} />
 
       <PaperLibrary year={Number(year) || years[0]} years={years} />
 
       <ChapterTrend />
+
+      <Insights userId={user.id} />
 
       {totalAll === 0 ? (
         <Empty title="Question-by-question practice" action={user.role === "ADMIN" ? <Link href="/admin/questions/import" className="btn-primary">Import PYQs</Link> : undefined}>

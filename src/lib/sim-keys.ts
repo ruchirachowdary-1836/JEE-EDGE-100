@@ -6,4 +6,5 @@ export const SIM_KEYS = [
   "transform", "derivative", "riemann", "conics",
   "incline", "circular", "rolling", "collision", "orbit", "circuit", "magnetic", "slits",
   "equilibrium", "gibbs", "bonding", "vectors", "surface", "circleline",
+  "limits", "probability", "mechanism",
 ] as const;

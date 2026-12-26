@@ -29,7 +29,7 @@ export default async function AdminMocks() {
           ))}
           {mocks.length === 0 && <p className="muted text-sm">No mocks yet.</p>}
         </div>
-        <Card><h2 className="h2 mb-3">Assemble a mock</h2><MockBuilder pattern={settings.examPattern} advanced={settings.advancedPattern} chapters={chapters} /></Card>
+        <Card><h2 className="h2 mb-3">Assemble a mock</h2><MockBuilder pattern={settings.examPattern} advanced={settings.advancedPattern} advanced2={settings.advancedPattern2} chapters={chapters} /></Card>
       </div>
     </div>
   );

@@ -3,9 +3,17 @@ import { apiUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { body, handler } from "@/lib/api";
 import { saveSetting } from "@/lib/config";
+import { FEATURE_KEYS } from "@/lib/features";
 
 const count = z.number().int().min(0).max(40);
 const typeMarks = z.object({ correct: z.number().int().min(1).max(10), wrong: z.number().int().min(-5).max(0), partial: z.boolean().optional() });
+const weight = z.number().int().min(0).max(100);
+const weights = z.object({ syllabus: weight, mocks: weight, accuracy: weight, consistency: weight, revision: weight, speed: weight }).refine((w) => Object.values(w).reduce((a, x) => a + x, 0) === 100, "The six parts must add up to 100");
+const advancedPaper = z.object({
+  name: z.string().min(3).max(120), durationMin: z.number().int().min(10).max(360), source: z.string().max(600),
+  perSubject: z.object({ MCQ: count, MULTIPLE: count, NUMERICAL: count, MATCH: count }),
+  types: z.object({ MCQ: typeMarks, MULTIPLE: typeMarks, NUMERICAL: typeMarks, MATCH: typeMarks }),
+});
 const schema = z.discriminatedUnion("key", [
   z.object({
     key: z.literal("examPattern"),
@@ -17,14 +25,10 @@ const schema = z.discriminatedUnion("key", [
       source: z.string().max(600),
     }),
   }),
-  z.object({
-    key: z.literal("advancedPattern"),
-    value: z.object({
-      name: z.string().min(3).max(120), durationMin: z.number().int().min(10).max(360), source: z.string().max(600),
-      perSubject: z.object({ MCQ: count, MULTIPLE: count, NUMERICAL: count, MATCH: count }),
-      types: z.object({ MCQ: typeMarks, MULTIPLE: typeMarks, NUMERICAL: typeMarks, MATCH: typeMarks }),
-    }),
-  }),
+  z.object({ key: z.literal("advancedPattern"), value: advancedPaper }),
+  z.object({ key: z.literal("advancedPattern2"), value: advancedPaper }),
+  z.object({ key: z.literal("readiness"), value: z.object({ main: weights, advanced: weights }) }),
+  z.object({ key: z.literal("plans"), value: z.object({ enabled: z.boolean(), premiumAiLimit: z.number().int().min(0).max(1000), premiumFeatures: z.array(z.enum(FEATURE_KEYS)).max(FEATURE_KEYS.length) }) }),
   z.object({
     key: z.literal("proctor"),
     value: z.object({ warnLimit: z.number().int().min(1).max(50), onLimit: z.enum(["FLAG", "RECORD"]), faceCheck: z.boolean(), snapshotSec: z.union([z.literal(0), z.number().int().min(30).max(1800)]), snapshotDays: z.number().int().min(1).max(30) }),

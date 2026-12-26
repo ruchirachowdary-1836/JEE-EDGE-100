@@ -7,16 +7,17 @@ export const COUNTED = ["GYM", "PYQ", "REVISION", "MOCK", "CHALLENGE"] as const;
 
 export type TopicMastery = { id: string; slug: string; name: string; chapter: string; chapterName: string; subject: string; planWeight: number; mastery: Mastery; wrongRecently: number; openMistakes: number; lastTry: Date | null; revisedCount: number; lastRevisedAt: Date | null; notesDone: boolean };
 
-/** Every topic with the mastery level its answers support. */
-export async function masteryFor(userId: string): Promise<TopicMastery[]> {
+/** Every topic with the mastery level its answers support. `only` narrows it to some questions, such as JEE Advanced ones. */
+export async function masteryFor(userId: string, only?: (q: { level: number | null; type: string; exam: string | null }) => boolean): Promise<TopicMastery[]> {
   const [topics, attempts, progress, mistakes] = await Promise.all([
     db.topic.findMany({ where: { publishStatus: "PUBLISHED", chapter: { publishStatus: "PUBLISHED" } }, orderBy: [{ chapter: { subject: { order: "asc" } } }, { chapter: { order: "asc" } }, { order: "asc" }], select: { id: true, slug: true, name: true, chapter: { select: { slug: true, name: true, planWeight: true, subject: { select: { slug: true } } } } } }),
-    db.attempt.findMany({ where: { userId, question: { topicId: { not: null } } }, orderBy: { createdAt: "desc" }, select: { questionId: true, isCorrect: true, timeTakenSec: true, createdAt: true, question: { select: { topicId: true, level: true, difficulty: true, approxTimeSec: true } } } }),
+    db.attempt.findMany({ where: { userId, question: { topicId: { not: null } } }, orderBy: { createdAt: "desc" }, select: { questionId: true, isCorrect: true, timeTakenSec: true, createdAt: true, question: { select: { topicId: true, level: true, type: true, exam: true, difficulty: true, approxTimeSec: true } } } }),
     db.topicProgress.findMany({ where: { userId } }),
     db.mistakeEntry.findMany({ where: { userId, resolved: false }, select: { question: { select: { topicId: true } } } }),
   ]);
   const tries = new Map<string, (Try & { at: Date })[]>();
   for (const a of attempts) {
+    if (only && !only(a.question)) continue;
     const t = a.question.topicId!;
     if (!tries.has(t)) tries.set(t, []);
     tries.get(t)!.push({ questionId: a.questionId, ok: a.isCorrect, sec: a.timeTakenSec, target: a.question.approxTimeSec, level: a.question.level ?? (a.question.difficulty === "HARD" ? 5 : 4), at: a.createdAt });

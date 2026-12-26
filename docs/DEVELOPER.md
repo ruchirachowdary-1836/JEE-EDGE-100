@@ -2,7 +2,7 @@
 
 > Looking for how to *use* the site? See the [main README](../README.md).
 
-A structured JEE Main 2027 preparation platform for the final ~60 days. Students work through concepts, formulas, practice, mock tests and revision. Marks, mastery, plans and rankings come from **fixed, predictable logic**. AI (Claude) is optional, off until `ANTHROPIC_API_KEY` is set, and never decides marks. See the [feature checklist](FEATURES.md) and [how the content was checked](CONTENT-REVIEW.md).
+A structured JEE Main 2027 preparation platform for the months before the exam. Students work through concepts, formulas, practice, mock tests and revision. Marks, mastery, plans and rankings come from **fixed, predictable logic**. AI (Google Gemini or Anthropic Claude, chosen by `AI_PROVIDER`) is optional, off until a key is set, and never decides marks. See the [feature checklist](FEATURES.md) and [how the content was checked](CONTENT-REVIEW.md).
 
 > Every concept must be understood. Every formula must be justified. Every mistake must be corrected. Every important question must teach something.
 
@@ -22,7 +22,8 @@ The app holds a starter content library. It is real content, not placeholder tex
 | Question Gym questions (levels 1–5; full solutions, every option explained) | 634 original practice questions: **every one of the 114 topics** has a five-level set. Levels 1–4 use the JEE Main formats (single-correct MCQ, numerical). Level 5 adds the JEE Advanced formats: 50 multiple-correct questions (with one, two, three or four correct options) and 9 matching-list questions. All 273 numerical answers are recomputed independently by `npm run test:answers` | Published · Checked |
 | Mock tests | Full Mock Test 1 (75 questions, JEE pattern) and Starter Mock 1 (30) | Published |
 | Exam Playbook | Separate JEE Main 2027 and JEE Advanced 2027 strategies (`/strategy`); official rules and recommendations labelled separately | Published |
-| Interactive simulations (Concept Studio) | 28 | Published · Checked |
+| Paragraph questions (JEE Advanced format) | 4 paragraphs, 12 questions, written for this app and recomputed by `npm run test:unit` | Published · Not signed off |
+| Interactive simulations (Concept Studio) | 31 | Published · Checked |
 | Named reactions · inorganic exceptions · concept flashcards | 18 · 16 · 24 | Published · Checked |
 | Periodic table data (118 elements) + configuration exceptions | Reference data | — |
 | **Previous-year question papers (PDF)** | **34** | JEE Main 2022 (June, July) and 2023 (April); no answer keys |
@@ -115,6 +116,9 @@ You can also register a new student account from the sign-in page.
 | `npm run test:mocks` | Checks the five 2027 mocks: 20 + 5 per subject, LaTeX, topics, duplicates, spread of the key, and 305 of the 375 answers recomputed from the text students see. The other 70 are conceptual and are listed in the file |
 | `npm run test:unit` | Marking scheme, SRS intervals, mistake ladder, plan budgets/phases, Gym unlocks, mastery, rate limiter |
 | `npm run test:platform` | Against a running server: exam start races, late saves, server timing, camera consent and warnings, rankings, JEE Advanced marking, learning path, AI without a key, arena, offline answers, community and moderation, versions, no secrets in browser code |
+| `npm run test:features` | Against a running server: practice sets, daily plan, reports and notifications, formula recall, Advanced arena, pictures, premium limits, AI failures. The AI part needs the stand-in described at the top of the file |
+| `npm run test:upgrade` | Copies the test database into the previous version, upgrades it and compares every old value |
+| `npm run build:host` | Migrations, seed and build in one step, for hosts such as Hostinger ([guide](DEPLOY-HOSTINGER.md)) |
 | `npm run test:e2e` | Against a running server: auth, rate limit, CSRF/Origin, IDOR between two students, admin-only APIs, multiple-correct partial marking and matching scoring, full 75-question mock scoring, mid-mock solution lock, re-seed safety, mistakes, flashcards, plan + recovery, analytics, page renders. Creates and deletes throwaway users |
 | `npm run test:crawl` | Against a running server: follows every internal link as student and admin and reports any 4xx/5xx |
 
@@ -124,14 +128,17 @@ You can also register a new student account from the sign-in page.
 |---|---|---|
 | Dashboard | `/dashboard` | Exam countdown (configurable), syllabus completion per subject, daily target, streak, accuracy, mock score trend, weak and strong chapters from recorded performance, today's plan, items due, recently studied |
 | Syllabus & Master Notes | `/syllabus`, `/chapter/[slug]`, `/topic/[slug]` | 17-section notes with live embedded simulations, search inside notes, text highlighting, bookmarks, autosaved personal notes, completion and revision tracking, printable revision sheet (`/topic/[slug]/sheet`) |
-| Concept Studio and labs | `/studio`, `/labs/[subject]` | 28 simulations with play/pause, restart, 0.25×–2× speed, timeline scrubbing, step mode and parameter sliders, plus the 8-part lesson around each |
+| Concept Studio and labs | `/studio`, `/labs/[subject]` | 31 simulations with play/pause, restart, 0.25×–2× speed, timeline scrubbing, step mode and parameter sliders, plus the 8-part lesson around each |
 | Formula Lab | `/formulas` | Search and filter, all 21 fields per formula, derivation steps, comparisons, flashcard revision |
 | PYQ Library | `/pyq` | Filters for year, subject, chapter, difficulty, unsolved, incorrect, bookmarked and attempted; year- and shift-wise papers; timed PYQ tests |
 | Question Gym | `/gym` | 5 levels per topic, unlocked by configurable accuracy and completion rules (enforced on the server), full solutions after submission, time tracking |
 | Mistake Notebook | `/mistakes` | Auto-captured wrong answers, 6 error categories, personal observations, re-attempts on a 1/3/7/15-day schedule, repeated-mistake and weak-topic views |
 | Exam Simulator | `/exams` | CBT interface (palette, save & next, mark for review, clear, subject tabs, server-synced timer, auto-submit), negative marking, chapter or custom tests, detailed analysis with mistake classification |
+| Adaptive Practice | `/practice` | Sets by chapter, topic, type, difficulty, exam and source; follows topic scores; timed or not; saved |
+| Advanced Arena | `/advanced` | Timed JEE Advanced challenges with paragraphs and part marks |
 | Learning Path | `/path` | Lesson, adaptive practice, check, next topic |
 | Doubts, quiz, search, Smart Notes | `/doubts`, `/quiz`, `/bank`, `/smart-notes` | All work without AI; written explanations need a key |
+| Question reports | `/admin/reports` | What students reported; closing a report tells them |
 | Rankings | `/rankings` | First attempts, marked on the server; flagged attempts wait for an admin |
 | Arena, challenges, community | `/arena`, `/challenges`, `/community` | Answers stay on the server; posts are moderated |
 | Offline | `/downloads`, `/offline` | `public/sw.js` keeps the reader page; chapters and waiting answers are in IndexedDB |

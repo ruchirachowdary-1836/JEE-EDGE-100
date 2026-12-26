@@ -9,9 +9,10 @@ import { normalizePhone } from "@/lib/phone";
 type Details = { phone: string; className: string; school: string; city: string; state: string };
 const CLASSES = ["Class 11", "Class 12", "Class 12 passed (repeater)", "Other"];
 
-export function SettingsForms(p: { name: string; email: string; details: Details; examDate: string; presets: { label: string; date: string }[]; dailyHours: number; dailyQuestionTarget: number; reviewDays: number[]; defaultDays: number[]; onBoards: boolean }) {
+export function SettingsForms(p: { name: string; email: string; details: Details; examDate: string; presets: { label: string; date: string }[]; dailyHours: number; dailyQuestionTarget: number; reviewDays: number[]; defaultDays: number[]; onBoards: boolean; goals: { targetExam: string; prepLevel: string; advancedDate: string; main: string; advanced: string } }) {
   const router = useRouter();
   const [f, setF] = useState({ name: p.name, ...p.details, examDate: p.examDate, dailyHours: p.dailyHours, dailyQuestionTarget: p.dailyQuestionTarget, reviewDays: p.reviewDays.join(", "), onBoards: p.onBoards });
+  const [g, setG] = useState(p.goals);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [pw, setPw] = useState({ current: "", next: "" });
@@ -26,8 +27,10 @@ export function SettingsForms(p: { name: string; email: string; details: Details
     if (f.dailyHours < 1 || f.dailyHours > 14) return setMsg("Daily hours must be between 1 and 14.");
     const reviewDays = f.reviewDays.split(/[\s,]+/).filter(Boolean).map(Number);
     if (reviewDays.some((d) => !Number.isInteger(d) || d < 1 || d > 90)) return setMsg("Review gaps are whole numbers of days, for example 1, 3, 7, 15.");
+    const mark = (v: string) => (v.trim() === "" ? null : Number(v));
+    if ([mark(g.main), mark(g.advanced)].some((n) => n !== null && (!Number.isInteger(n) || n < 0))) return setMsg("Target scores are whole numbers. Leave them empty if you have none.");
     setBusy(true);
-    try { await api("/api/profile", { method: "PATCH", body: { ...f, reviewDays, phone: f.phone.trim() } }); setMsg("Saved."); router.refresh(); }
+    try { await api("/api/profile", { method: "PATCH", body: { ...f, targetExam: g.targetExam, prepLevel: g.prepLevel, advancedDate: g.advancedDate || null, targetMainScore: mark(g.main), targetAdvancedScore: mark(g.advanced), reviewDays, phone: f.phone.trim() } }); setMsg("Saved."); router.refresh(); }
     catch (err) { setMsg((err as Error).message); } finally { setBusy(false); }
   };
   const changePw = async (e: React.FormEvent) => {
@@ -64,6 +67,13 @@ export function SettingsForms(p: { name: string; email: string; details: Details
           {text("state", "State", 60, { autoComplete: "address-level1" })}
         </div>
         <p className="muted text-xs">Class, school, city and state are printed on your marksheet.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><label className="label" htmlFor="g-exam">Preparing for</label><select id="g-exam" className="input" value={g.targetExam} onChange={(e) => setG({ ...g, targetExam: e.target.value })}><option value="BOTH">JEE Main and Advanced</option><option value="MAIN">JEE Main</option><option value="ADVANCED">JEE Advanced</option></select></div>
+          <div><label className="label" htmlFor="g-level">Where you are now</label><select id="g-level" className="input" value={g.prepLevel} onChange={(e) => setG({ ...g, prepLevel: e.target.value })}><option value="BEGINNER">Beginner</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option></select></div>
+          <div><label className="label" htmlFor="g-main">Target score, JEE Main (of 300)</label><input id="g-main" className="input" inputMode="numeric" value={g.main} onChange={(e) => setG({ ...g, main: e.target.value })} /></div>
+          <div><label className="label" htmlFor="g-adv">Target score, JEE Advanced</label><input id="g-adv" className="input" inputMode="numeric" value={g.advanced} onChange={(e) => setG({ ...g, advanced: e.target.value })} /></div>
+          <div><label className="label" htmlFor="g-date">JEE Advanced date</label><input id="g-date" type="date" className="input" value={g.advancedDate} onChange={(e) => setG({ ...g, advancedDate: e.target.value })} /></div>
+        </div>
         <div>
           <label className="label">Exam date</label>
           <div className="mb-2 flex flex-wrap gap-2">

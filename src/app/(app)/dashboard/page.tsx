@@ -13,9 +13,13 @@ import { Panels } from "@/components/Panels";
 import { CountUp } from "@/components/motion";
 import { FocusWidget } from "@/components/focus/FocusWidget";
 import { hours } from "@/components/focus/format";
-import { SUBJECT_META, startOfIstDay, daysBetween, fmtDate, istDay, cn } from "@/lib/utils";
+import { MISTAKE_LABELS, SUBJECT_META, startOfIstDay, daysBetween, fmtDate, istDay, cn } from "@/lib/utils";
 import { AchievementToast } from "./AchievementToast";
 import { TaskList } from "./TaskList";
+import { ActionPlan } from "./ActionPlan";
+import { dailyFor } from "@/lib/daily-server";
+import { readinessFor } from "@/lib/readiness-server";
+import { ReadinessPanel } from "@/components/ReadinessPanel";
 import { Announcements } from "./Announcements";
 import { masteryFor, nextTopics, recoveryList } from "@/lib/learn";
 import { missionsFor } from "@/lib/challenges";
@@ -38,7 +42,7 @@ export default async function Dashboard() {
   const user = await requireUser();
   const uid = user.id, now = new Date(), todayStart = startOfIstDay();
   const { timer } = await settle(await loadTimer(uid));
-  const [subjects, exam, todayAttempts, totals, mocks, marks, dueCards, dueMistakes, events, plan, activity, week, focus, subjectRows, about, news, topics, missions] = await Promise.all([
+  const [subjects, exam, todayAttempts, totals, mocks, marks, dueCards, dueMistakes, events, plan, activity, week, focus, subjectRows, about, news, topics, missions, ready, tests, slips] = await Promise.all([
     syllabusWithStats(uid),
     examDateFor(uid),
     db.attempt.count({ where: { userId: uid, createdAt: { gte: todayStart } } }),
@@ -57,7 +61,13 @@ export default async function Dashboard() {
     db.announcement.findMany({ where: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, orderBy: { createdAt: "desc" }, take: 3, select: { id: true, title: true, body: true } }),
     masteryFor(uid),
     missionsFor(uid),
+    readinessFor(uid),
+    db.mockExam.findMany({ where: { publishStatus: "PUBLISHED", ownerId: null, closesAt: { gt: now }, opensAt: { not: null }, attempts: { none: { userId: uid } } }, orderBy: { opensAt: "asc" }, take: 4, select: { id: true, title: true, opensAt: true, closesAt: true, durationMin: true, paper: true } }),
+    db.mistakeEntry.groupBy({ by: ["category"], where: { userId: uid, resolved: false }, _count: true }),
   ]);
+  const daily = await dailyFor(uid, topics);
+  const moveDays = [1, 2, 3, 7].map((d) => { const at = new Date(Date.now() + d * 86400_000); return { value: istDay(at), label: d === 1 ? "Tomorrow" : fmtDate(at) }; });
+  const slipTotal = slips.reduce((a, s) => a + s._count, 0);
   const fix = recoveryList(topics)[0], next = fix ?? nextTopics(topics, 1)[0];
   const lastBySubject = Object.fromEntries(await Promise.all(subjectRows.map(async (s) => [s.slug, (await db.attempt.findFirst({ where: { userId: uid, question: { subjectId: s.id } }, orderBy: { createdAt: "desc" }, select: { createdAt: true, question: { select: { chapter: { select: { name: true } } } } } }))] as const)));
 
@@ -129,6 +139,10 @@ export default async function Dashboard() {
 
       <section>
         <h2 className="h2 mb-3">Today</h2>
+        <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Card className="lg:col-span-2"><h3 className="h2">Daily action plan</h3><p className="muted mb-4 text-sm">Chosen from your reviews, mistakes, weak topics, plan and tests. Tasks tick off as your work is saved.</p><ActionPlan initial={daily} days={moveDays} /></Card>
+          <Card className="space-y-6"><ReadinessPanel r={ready.MAIN} parts={false} /><ReadinessPanel r={ready.ADVANCED} parts={false} /><p className="muted text-xs">A study measure from your own work here. It does not predict a rank. <Link href="/analytics#readiness" className="link">How it is worked out</Link></p></Card>
+        </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <Card className="flex flex-col items-center text-center">
             <h3 className="h2 mb-3 self-start">Daily goal</h3>
@@ -137,7 +151,7 @@ export default async function Dashboard() {
             <p className="muted text-xs">Best so far: {longest} {longest === 1 ? "day" : "days"}</p>
           </Card>
         <Card>
-          <div className="mb-3 flex items-center justify-between"><h2 className="h2">Daily Tasks</h2><Link href="/plan" className="link shrink-0 whitespace-nowrap text-sm">Plan</Link></div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="h2">Study plan</h2><Link href="/plan" className="link shrink-0 whitespace-nowrap text-sm">Plan</Link></div>
           {!plan ? <div className="flex flex-col items-center gap-4 py-12 text-center"><p className="muted text-sm">A plan gives you a short list of tasks for each day.</p><Link href="/plan" className="btn-primary"><CalendarClock size={16} /> Make my study plan</Link></div>
             : todayTasks.length ? <TaskList tasks={todayTasks.map((t) => ({ id: t.id, title: t.title, minutes: t.minutes, done: !!t.completedAt }))} />
             : <p className="muted text-sm">Nothing is scheduled for today.</p>}
@@ -172,6 +186,10 @@ export default async function Dashboard() {
       </section>
 
       <section>
+        <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Card><div className="mb-3 flex items-center justify-between"><h2 className="h2">Upcoming tests</h2><Link href="/exams" className="link text-sm">All tests</Link></div>{tests.length ? <ul className="space-y-2 text-sm">{tests.map((t) => <li key={t.id} className="flex justify-between gap-3"><span><span className="font-semibold">{t.title}</span><span className="muted block text-xs">{t.paper === "ADVANCED" ? "JEE Advanced" : "JEE Main"}, {t.durationMin} min</span></span><span className="muted shrink-0 text-right text-xs">{t.opensAt! <= now ? <>Open now<br />Closes {fmtDate(t.closesAt!)}</> : <>Opens {fmtDate(t.opensAt!)}</>}</span></li>)}</ul> : <p className="muted text-sm">No scheduled test is waiting. You can start a full mock at any time.</p>}</Card>
+          <Card><div className="mb-3 flex items-center justify-between"><h2 className="h2">Open mistakes</h2><Link href="/mistakes" className="link text-sm">Mistake notebook</Link></div>{slipTotal ? <ul className="space-y-2">{slips.sort((a, b) => b._count - a._count).slice(0, 5).map((s) => <li key={s.category ?? "none"}><ProgressBar value={Math.round((s._count / slipTotal) * 100)} label={`${s.category ? MISTAKE_LABELS[s.category] : "Type not chosen"} (${s._count})`} color="bg-rose-500" /></li>)}</ul> : <p className="muted text-sm">No open mistakes. Questions you get wrong are kept here.</p>}</Card>
+        </div>
         <h2 className="h2 mb-3">Your record</h2>
         <Panels label="Your record" panels={[
           { key: "activity", label: "Activity", content: <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

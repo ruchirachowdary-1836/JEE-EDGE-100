@@ -8,6 +8,7 @@ import { BarSeries } from "@/components/charts";
 import { SUBJECT_META, fmtDuration, fmtDate, MISTAKE_LABELS } from "@/lib/utils";
 import { DownloadMarksheet } from "@/components/DownloadMarksheet";
 import { appReport } from "@/lib/site-results";
+import { fullStatement } from "@/lib/statement";
 import { ResultReview } from "./ResultReview";
 
 export const metadata = { title: "Test analysis" };
@@ -18,8 +19,9 @@ export default async function ResultPage({ params }: { params: { id: string } })
   const attempt = await db.mockAttempt.findUnique({
     where: { id: params.id },
     include: {
-      mockExam: { include: { items: { orderBy: { order: "asc" }, include: { question: { include: { options: { orderBy: { order: "asc" } }, chapter: true } } } } } },
+      mockExam: { include: { items: { orderBy: { order: "asc" }, include: { question: { include: { options: { orderBy: { order: "asc" } }, chapter: true, passage: true } } } } } },
       responses: true,
+      events: { where: { kind: { in: ["TAB_HIDDEN", "WINDOW_BLUR"] } }, select: { id: true } },
     },
   });
   if (!attempt || attempt.userId !== user.id) notFound();
@@ -47,6 +49,8 @@ export default async function ResultPage({ params }: { params: { id: string } })
         <Stat label="Unattempted" value={s.unattempted} />
         <Stat label="Accuracy" value={`${s.accuracy}%`} hint={`time used ${fmtDuration(s.timeSec)}`} />
       </div>
+
+      {attempt.mode !== "PROCTORED" && attempt.events.length > 0 && <p className="muted mt-4 text-sm">You left the test page {attempt.events.length} {attempt.events.length === 1 ? "time" : "times"} during this test. This is for your information only and did not change your marks. In the exam hall you cannot leave the screen, so try the next one in one go.</p>}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card>
@@ -98,7 +102,7 @@ export default async function ResultPage({ params }: { params: { id: string } })
         const q = it.question;
         const t = answerText(q, r);
         return {
-          n: i + 1, questionId: q.id, section: it.section, chapter: q.chapter.name, type: q.type, statement: q.statement,
+          n: i + 1, questionId: q.id, section: it.section, chapter: q.chapter.name, type: q.type, statement: fullStatement(q),
           options: q.options.map((o) => ({ label: o.label, text: o.text, isCorrect: o.isCorrect, explanation: o.explanation, chosen: q.type === "MULTIPLE" ? !!r?.selectedOptionIds.includes(o.id) : o.id === r?.selectedOptionId })),
           matchLists: q.matchLists,
           yourAnswer: q.type === "NUMERICAL" ? t.yours : t.yours?.match(/\([A-Z]\)/g)?.slice(0, q.type === "MULTIPLE" ? 9 : 1).join(", ") ?? null,

@@ -1,24 +1,31 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
 import { createHash } from "node:crypto";
 import { db } from "./db";
 import { HttpError } from "./auth";
 import { getSettings } from "./config";
+import { AiError, provider, type AiFault, type AiTurn } from "./ai-providers";
+import { aiLimitFor } from "./entitlements";
 import { istDay } from "./utils";
 
-const MODEL = process.env.AI_MODEL?.trim() || "claude-opus-5-6";
-let client: Anthropic | null = null;
-const hasKey = () => !!process.env.ANTHROPIC_API_KEY?.trim();
-const sdk = () => (client ??= new Anthropic({ timeout: 90_000, maxRetries: 1 }));
-
-export type AiState = { on: boolean; reason: "" | "key" | "off"; used: number; limit: number };
+export type { AiTurn } from "./ai-providers";
+/** `company` is who receives the question, so the page can say so before anything is sent. */
+export type AiState = { on: boolean; reason: "" | "key" | "off"; used: number; limit: number; company: string };
 export async function aiState(userId: string): Promise<AiState> {
-  const { ai } = await getSettings();
-  const used = (await db.aiUsage.findUnique({ where: { userId_day: { userId, day: istDay() } } }))?.requests ?? 0;
-  return { on: hasKey() && ai.enabled, reason: !hasKey() ? "key" : ai.enabled ? "" : "off", used, limit: ai.dailyLimit };
+  const { ai } = await getSettings(), p = provider(), key = p.hasKey();
+  const [usage, limit] = await Promise.all([db.aiUsage.findUnique({ where: { userId_day: { userId, day: istDay() } } }), aiLimitFor(userId)]);
+  return { on: key && ai.enabled, reason: !key ? "key" : ai.enabled ? "" : "off", used: usage?.requests ?? 0, limit, company: p.company };
 }
 
-export type AiTurn = { role: "user" | "assistant"; text: string; image?: { type: "image/jpeg" | "image/png" | "image/webp"; data: string } };
+const FAULT: Record<AiFault, [number, string]> = {
+  key: [503, "AI help is not set up correctly. The administrator needs to check the API key."],
+  busy: [503, "AI help is busy. Try again in a minute."],
+  declined: [422, "The AI declined to answer this. Try wording it as a study question."],
+  long: [502, "The answer was too long to finish. Ask about one part at a time."],
+  shape: [502, "The AI's answer came back in the wrong form. Try again."],
+  empty: [502, "The AI sent an empty answer. Try again."],
+  failed: [502, "AI help could not answer just now. Try again in a minute."],
+};
+
 type Ask = {
   userId: string; kind: string; system: string; turns: AiTurn[]; effort?: "low" | "medium" | "high"; maxTokens?: number;
   /** JSON schema of the answer, when the caller needs data instead of text */
@@ -26,42 +33,30 @@ type Ask = {
 };
 
 /**
- * One request to Claude, inside the student's daily fair-use limit. The same question asked again is answered from the
- * saved copy and costs nothing. Only the text and picture the student sent leave the server: no name, email or marks.
+ * One request to the configured AI, inside the student's daily fair-use limit. The same question asked again is answered
+ * from the saved copy and costs nothing. Only the text and picture the student sent leave the server: no name, email or marks.
  */
 export async function ask({ userId, kind, system, turns, effort = "medium", maxTokens = 8000, schema }: Ask): Promise<{ text: string; cached: boolean; model: string }> {
-  const state = await aiState(userId);
+  const state = await aiState(userId), p = provider();
   if (!state.on) throw new HttpError(503, state.reason === "key" ? "AI help is not set up on this site yet." : "AI help is switched off at the moment.");
-  const key = createHash("sha256").update(JSON.stringify([MODEL, kind, system, turns, effort, schema])).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify([p.model(), kind, system, turns, effort, schema])).digest("hex");
   const saved = await db.aiCache.findUnique({ where: { key } });
   if (saved) { await db.aiCache.update({ where: { key }, data: { hits: { increment: 1 } } }); return { text: saved.answer, cached: true, model: saved.model }; }
 
   const day = istDay(), where = { userId_day: { userId, day } };
   const usage = await db.aiUsage.upsert({ where, create: { userId, day, requests: 1 }, update: { requests: { increment: 1 } } });
-  const giveBack = () => db.aiUsage.update({ where, data: { requests: { decrement: 1 } } });
-  if (usage.requests > state.limit) { await giveBack(); throw new HttpError(429, `You have used today's ${state.limit} AI requests. They start again at midnight. Everything else on the site keeps working.`); }
+  const count = (input: number, output: number, back = false) => db.aiUsage.update({ where, data: { inputTokens: { increment: input }, outputTokens: { increment: output }, ...(back ? { requests: { decrement: 1 } } : {}) } });
+  if (usage.requests > state.limit) { await count(0, 0, true); throw new HttpError(429, `You have used today's ${state.limit} AI requests. They start again at midnight. Everything else on the site keeps working.`); }
   try {
-    const r = await sdk().beta.messages.create({
-      model: MODEL, max_tokens: maxTokens, system,
-      // if the model declines, the API retries on a suitable fallback model
-      betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-      output_config: { effort, ...(schema ? { format: { type: "json_schema", schema } } : {}) },
-      messages: turns.map((t) => ({ role: t.role, content: [...(t.image ? [{ type: "image" as const, source: { type: "base64" as const, media_type: t.image.type, data: t.image.data } }] : []), { type: "text" as const, text: t.text }] })),
-    });
-    await db.aiUsage.update({ where, data: { inputTokens: { increment: r.usage.input_tokens }, outputTokens: { increment: r.usage.output_tokens } } });
-    if (r.stop_reason === "refusal") throw new HttpError(422, "The AI declined to answer this. Try wording it as a study question.");
-    if (r.stop_reason === "max_tokens") throw new HttpError(502, "The answer was too long to finish. Ask about one part at a time.");
-    if (r.stop_reason === "schema_enforcement_failed") throw new HttpError(502, "The AI's answer came back in the wrong form. Try again.");
-    const text = r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim();
-    if (!text) throw new HttpError(502, "The AI sent an empty answer. Try again.");
-    await db.aiCache.upsert({ where: { key }, create: { key, kind, answer: text, model: r.model }, update: {} });
-    return { text, cached: false, model: r.model };
+    const r = await p.send({ system, turns, effort, maxTokens, schema });
+    if (!r.text) throw new AiError("empty", { input: r.inputTokens, output: r.outputTokens });
+    await count(r.inputTokens, r.outputTokens);
+    await db.aiCache.upsert({ where: { key }, create: { key, kind, answer: r.text, model: r.model }, update: {} });
+    return { text: r.text, cached: false, model: r.model };
   } catch (e) {
-    await giveBack();
-    if (e instanceof HttpError) throw e;
-    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) { console.error("AI key was refused"); throw new HttpError(503, "AI help is not set up correctly. The administrator needs to check the API key."); }
-    if (e instanceof Anthropic.RateLimitError) throw new HttpError(503, "AI help is busy. Try again in a minute.");
-    if (e instanceof Anthropic.APIError) { console.error("AI request failed", e.status, e.message); throw new HttpError(502, "AI help could not answer just now. Try again in a minute."); }
+    // a failed request is given back, but its tokens still show in the usage figures
+    await count(e instanceof AiError ? e.usage.input : 0, e instanceof AiError ? e.usage.output : 0, true);
+    if (e instanceof AiError) throw new HttpError(...FAULT[e.fault]);
     throw e;
   }
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fullStatement } from "@/lib/statement";
 import { db } from "@/lib/db";
 import { apiUser, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
@@ -16,7 +17,7 @@ const CATEGORY: Record<string, "CONCEPTUAL" | "CALCULATION" | "FORMULA_SELECTION
 export const POST = handler(async (req) => {
   const user = await apiUser();
   const input = await body(req, schema);
-  const entry = await db.mistakeEntry.findUnique({ where: { userId_questionId: { userId: user.id, questionId: input.questionId } }, include: { question: { include: { options: { orderBy: { order: "asc" } } } } } });
+  const entry = await db.mistakeEntry.findUnique({ where: { userId_questionId: { userId: user.id, questionId: input.questionId } }, include: { question: { include: { options: { orderBy: { order: "asc" } }, passage: true } } } });
   if (!entry) throw new HttpError(404, "This question is not in your notebook.");
   await blockDuringMock(user.id, input.questionId);
   const q = entry.question;
@@ -24,12 +25,12 @@ export const POST = handler(async (req) => {
     userId: user.id, kind: "mistake", effort: "medium",
     system: `You find the first line where a student's working goes wrong. Compare it with the checked solution, but accept any other valid method. "line" quotes that line or describes the place. "why" says in one or two sentences what is wrong with it. "fix" is one habit that would have prevented it. If the working is correct as far as it goes, use "No error found" and say what is left to do.\n\n${HOUSE_STYLE}`,
     schema: { type: "object", additionalProperties: false, required: ["kind", "line", "why", "fix"], properties: { kind: { type: "string", enum: [...KINDS] }, line: { type: "string" }, why: { type: "string" }, fix: { type: "string" } } },
-    turns: [{ role: "user", image: input.image ? readPicture(input.image) : undefined, text: `<question>\n${q.statement}\n${q.options.map((o) => `(${o.label}) ${o.text}`).join("\n")}\n</question>\n<reference title="Checked solution">\nAnswer: ${entry.correctAnswer}\n${q.solution}\n</reference>\nThe student answered: ${entry.selectedAnswer || "nothing"}\n<notes title="The student's working">\n${input.working || "See the photo."}\n</notes>` }],
+    turns: [{ role: "user", image: input.image ? readPicture(input.image) : undefined, text: `<question>\n${fullStatement(q)}\n${q.options.map((o) => `(${o.label}) ${o.text}`).join("\n")}\n</question>\n<reference title="Checked solution">\nAnswer: ${entry.correctAnswer}\n${q.solution}\n</reference>\nThe student answered: ${entry.selectedAnswer || "nothing"}\n<notes title="The student's working">\n${input.working || "See the photo."}\n</notes>` }],
   });
   const parsed = shape.safeParse(safeJson(r.text));
   if (!parsed.success) throw new HttpError(502, "The AI's answer came back in the wrong form. Try again.");
   const category = CATEGORY[parsed.data.kind];
-  if (category) await db.mistakeEntry.update({ where: { id: entry.id }, data: { category } });
+  if (category && entry.categoryBy !== "STUDENT") await db.mistakeEntry.update({ where: { id: entry.id }, data: { category, categoryBy: "AI" } });
   return parsed.data;
 });
 function safeJson(s: string): unknown { try { return JSON.parse(s); } catch { return null; } }

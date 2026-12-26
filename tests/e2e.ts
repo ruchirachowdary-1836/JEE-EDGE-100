@@ -529,7 +529,7 @@ async function main() {
   });
   await check("dashboard shows this student's own figures", async () => {
     const html = String((await A.req("GET", "/dashboard")).body);
-    for (const t of ["Continue Learning", "Subject Progress", "Pomodoro Timer", "Flashcard Decks", "Daily Tasks", "Recent Activity", "Upcoming Study Goals", "Performance Analytics", "Quick Revision"]) expect(html.includes(t), `missing ${t}`);
+    for (const t of ["Continue Learning", "Subject Progress", "Pomodoro Timer", "Flashcard Decks", "Daily action plan", "Recent Activity", "Upcoming Study Goals", "Performance Analytics", "Quick Revision"]) expect(html.includes(t), `missing ${t}`);
     const got = (await db.userAchievement.findMany({ where: { userId: idA } })).map((a) => a.key);
     expect(got.includes("focus-1") && !got.includes("mock-1") === !(await db.mockAttempt.count({ where: { userId: idA, status: "SUBMITTED" } })), got.join());
   });

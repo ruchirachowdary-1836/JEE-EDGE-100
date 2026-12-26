@@ -59,6 +59,13 @@ export async function syllabusWithStats(userId: string): Promise<SubjectView[]> 
   });
 }
 
+/** The student's JEE Advanced date, or the one in the site's settings. */
+export async function advancedDateFor(userId: string): Promise<Date> {
+  const [p, s] = await Promise.all([db.studentProfile.findUnique({ where: { userId }, select: { advancedDate: true } }), getSettings()]);
+  const listed = s.examDates.find((d) => /advanced/i.test(d.label))?.date ?? "2027-05-23";
+  return p?.advancedDate ?? new Date(`${listed}T09:00:00+05:30`);
+}
+
 export async function examDateFor(userId: string) {
   const [profile, settings] = await Promise.all([db.studentProfile.findUnique({ where: { userId } }), getSettings()]);
   const date = profile?.examDate ?? new Date(`${settings.examDates[0]?.date ?? "2027-01-20"}T09:00:00+05:30`);

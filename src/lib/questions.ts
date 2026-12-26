@@ -23,7 +23,8 @@ export async function mayOpen(userId: string, questionId: string) {
 /** Fields safe to send before the student answers: no correctness flags, explanations or solutions. */
 export const QUESTION_PUBLIC_SELECT = {
   id: true, type: true, statement: true, level: true, difficulty: true, approxTimeSec: true, source: true,
-  pyqYear: true, pyqSession: true, pyqShift: true, sourceAttribution: true, matchLists: true,
+  pyqYear: true, pyqSession: true, pyqShift: true, sourceAttribution: true, matchLists: true, exam: true,
+  passage: { select: { title: true, body: true } },
   chapter: { select: { name: true, slug: true } },
   topic: { select: { name: true, slug: true } },
   subject: { select: { slug: true } },

@@ -14,6 +14,7 @@ import { ANIMATIONS } from "../content/animations";
 import { NAMED_REACTIONS, INORGANIC_EXCEPTIONS, CONCEPT_CARDS } from "../content/chemistry";
 import { ALL_QUESTIONS } from "../content/questions";
 import { MOCKS_2027 } from "../content/mocks-2027";
+import { PASSAGES } from "../content/passages";
 import { toSeed } from "../content/mocks-2027/format";
 import { DEFAULT_SETTINGS } from "../src/lib/config";
 import { pickSeeded } from "../src/lib/pick";
@@ -176,6 +177,24 @@ async function main() {
   }
   for (const ids of Object.values(byTopic)) {
     for (const id of ids) await db.question.update({ where: { id }, data: { relatedIds: ids.filter((x) => x !== id).slice(0, 4) } });
+  }
+
+  console.log("Seeding paragraph-based questions…");
+  for (const p of PASSAGES) {
+    const pid = `para-${p.slug}`;
+    // one an administrator edited or removed stays that way
+    const passage = await db.passage.upsert({ where: { id: pid }, create: { id: pid, title: p.title, body: p.body }, update: {} });
+    for (const [i, q] of p.questions.entries()) {
+      const id = `${pid}-${i + 1}`, chSlug = topicChapter[q.topic];
+      if (!chSlug) throw new Error(`Unknown topic in ${id}: ${q.topic}`);
+      if (deleted.has(`question:${id}`) || (await db.question.findUnique({ where: { id }, select: { id: true } }))) continue;
+      await db.question.create({ data: {
+        id, source: "PRACTICE", type: q.type, exam: "ADVANCED", passageId: passage.id, subjectId: subjectId[chapterSubject[chSlug]], chapterId: chapterId[chSlug], topicId: topicId[q.topic], level: 5, difficulty: "HARD",
+        statement: q.statement, numericalAnswer: q.answer ?? null, numericalTolerance: q.tolerance ?? 0.01, solution: q.solution, conceptTested: q.concept, formulaUsed: q.formula, whyFormula: q.whyFormula, altMethod: q.alt ?? null, commonMistakes: q.mistakes, approxTimeSec: q.time, publishStatus: "PUBLISHED",
+      } });
+      // the correct options are written first in the source, so the order is mixed once, the same way every time
+      await syncOptions(db, id, pickSeeded(q.options ?? [], q.options?.length ?? 0, id).map((x) => ({ text: x.text, isCorrect: !!x.correct, explanation: x.why })));
+    }
   }
 
   console.log("Seeding chemistry tools and flashcards…");

@@ -21,7 +21,7 @@ Notes, practice questions, past papers, mock tests, flashcards and a study plan,
 | **Past papers** | 34 JEE Main question papers from 2022 and 2023, as clean PDFs |
 | **Mock tests** | Full JEE Main papers, a JEE Advanced pattern, a starter mock and a builder for your own tests |
 | **Flashcards** | 968 cards that come back just before you would forget them |
-| **Interactive lessons** | 28 simulations you can change, pause and step through |
+| **Interactive lessons** | 31 simulations you can change, pause and step through |
 | **Offline study** | Save a chapter on your phone and study it without internet |
 
 It is free. There are no adverts and nothing to buy.

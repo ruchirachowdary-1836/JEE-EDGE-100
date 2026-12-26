@@ -45,11 +45,22 @@ export type ProctorRules = {
 
 export type AiRules = { enabled: boolean; dailyLimit: number };
 
+export type ReadinessWeights = Record<"syllabus" | "mocks" | "accuracy" | "consistency" | "revision" | "speed", number>;
+/** How much each part counts toward the readiness score, in percent. Each exam's parts add up to 100. */
+export type ReadinessRules = { main: ReadinessWeights; advanced: ReadinessWeights };
+
+/** Free and premium access. While `enabled` is false every student has everything. */
+export type PlanRules = { enabled: boolean; premiumAiLimit: number; premiumFeatures: string[] };
+
 export type AppSettings = {
   examPattern: ExamPattern;
   advancedPattern: AdvancedPattern;
+  /** the second JEE Advanced paper of the day */
+  advancedPattern2: AdvancedPattern;
   proctor: ProctorRules;
   ai: AiRules;
+  readiness: ReadinessRules;
+  plans: PlanRules;
   examDates: { label: string; date: string }[];
   syllabus: { version: string; note: string };
   gym: GymRules;
@@ -82,8 +93,25 @@ export const DEFAULT_SETTINGS: AppSettings = {
     },
     source: "Read from the official JEE (Advanced) 2026 Paper 1 (jeeadv.ac.in, checked 25 Dec 2026). The pattern changes from year to year; update this when the new paper or instructions are published.",
   },
+  advancedPattern2: {
+    name: "JEE Advanced Paper 2",
+    durationMin: 180,
+    perSubject: { MCQ: 4, MULTIPLE: 4, NUMERICAL: 4, MATCH: 4 },
+    types: {
+      MCQ: { correct: 3, wrong: -1 },
+      MULTIPLE: { correct: 4, wrong: -1, partial: true },
+      NUMERICAL: { correct: 4, wrong: 0 },
+      MATCH: { correct: 4, wrong: -1 },
+    },
+    source: "Starting values copied from Paper 1. They have not been checked against an official Paper 2, so compare them with jeeadv.ac.in before you build a paper from them.",
+  },
   proctor: { warnLimit: 3, onLimit: "FLAG", faceCheck: true, snapshotSec: 0, snapshotDays: 7 },
   ai: { enabled: true, dailyLimit: 20 },
+  readiness: {
+    main: { syllabus: 30, mocks: 25, accuracy: 15, consistency: 10, revision: 10, speed: 10 },
+    advanced: { syllabus: 35, mocks: 30, accuracy: 15, consistency: 5, revision: 10, speed: 5 },
+  },
+  plans: { enabled: false, premiumAiLimit: 60, premiumFeatures: [] },
   examDates: [
     { label: "JEE Main 2027 — Session 1 (20–24 and 28 Jan 2027, official)", date: "2027-01-20" },
     { label: "JEE Main 2027 — Session 2 (2–7 Apr 2027, official)", date: "2027-04-02" },

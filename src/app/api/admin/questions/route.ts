@@ -16,7 +16,15 @@ async function save(q: Q) {
   if (!chapter) throw new HttpError(400, `Unknown chapter “${q.chapterSlug}”.`);
   const topic = q.topicSlug ? await db.topic.findUnique({ where: { slug: q.topicSlug } }) : null;
   if (q.topicSlug && (!topic || topic.chapterId !== chapter.id)) throw new HttpError(400, `Topic “${q.topicSlug}” is not in chapter “${q.chapterSlug}”.`);
+  let passageId: string | null = null;
+  if (q.passageTitle) {
+    const old = await db.passage.findUnique({ where: { title: q.passageTitle } });
+    if (!old && !q.passageBody) throw new HttpError(400, `There is no paragraph called “${q.passageTitle}” yet. Add its text.`);
+    // an empty body means "use the paragraph as it is"
+    passageId = (old ? (q.passageBody && q.passageBody !== old.body ? await db.passage.update({ where: { id: old.id }, data: { body: q.passageBody } }) : old) : await db.passage.create({ data: { title: q.passageTitle, body: q.passageBody! } })).id;
+  }
   const data = {
+    exam: q.exam ?? null, passageId,
     source: q.source, type: q.type, subjectId: chapter.subjectId, chapterId: chapter.id, topicId: topic?.id ?? null,
     level: q.source === "PRACTICE" ? q.level ?? null : q.level ?? null, difficulty: q.difficulty, statement: q.statement,
     numericalAnswer: q.type === "NUMERICAL" ? q.numericalAnswer ?? null : null, numericalTolerance: q.numericalTolerance,

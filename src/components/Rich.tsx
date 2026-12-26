@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
  *   blank line   → new block
  *   "- item"     → bullet list         "1. item" → numbered list
  *   "> text"     → callout             "$$ … $$" → display equation
+ *   "![what it shows](/api/media/id)" alone in a block → picture uploaded by an administrator
  *   inline: $math$, **bold**, *italic*, `code`
  * Works in server and client components (KaTeX renders to a string).
  */
@@ -64,6 +65,10 @@ export function Rich({ text, className }: { text: string | null | undefined; cla
             </div>
           );
         }
+        // only pictures stored on this site; any other address stays plain text
+        const pic = /^!\[([^\]\n]*)\]\((\/api\/media\/[a-z0-9]+)\)$/i.exec(b);
+        // eslint-disable-next-line @next/next/no-img-element
+        if (pic) return <img key={bi} src={pic[2]} alt={pic[1]} loading="lazy" className="max-h-96 max-w-full rounded-xl bg-white p-2" />;
         const lines = b.split("\n");
         if (lines.every((l) => /^\s*-\s+/.test(l))) {
           return (

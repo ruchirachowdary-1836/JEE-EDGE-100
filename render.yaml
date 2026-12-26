@@ -33,5 +33,10 @@ services:
       - key: SEED_STUDENT_PASSWORD
         sync: false
       # optional: switches on the AI doubt solver, quiz writer and photo questions
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      # used only when AI_PROVIDER is anthropic
       - key: ANTHROPIC_API_KEY
         sync: false

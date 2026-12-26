@@ -108,6 +108,8 @@ enum MistakeCategory {
   INTERPRETATION
   TIME_MANAGEMENT
   GUESSING
+  /// knew it, slipped
+  SILLY
 }
 
 enum PlanTaskKind {
@@ -152,41 +154,48 @@ enum MaterialKind {
 // ───────────────────────────── Identity ─────────────────────────────
 
 model User {
-  id            String            @id @default(cuid())
-  email         String            @unique
-  name          String
-  phone         String            @default("")
-  className     String            @default("")
-  school        String            @default("")
-  city          String            @default("")
-  state         String            @default("")
-  passwordHash  String
-  role          Role              @default(STUDENT)
-  createdAt     DateTime          @default(now())
-  profile       StudentProfile?
-  sessions      Session[]
-  attempts      Attempt[]
-  mockAttempts  MockAttempt[]
-  bookmarks     Bookmark[]
-  highlights    Highlight[]
-  notes         PersonalNote[]
-  mistakes      MistakeEntry[]
-  progress      TopicProgress[]
-  plans         StudyPlan[]
-  reviewCards   ReviewCard[]
-  events        StudyEvent[]
-  resets        PasswordReset[]
-  focusTimer    FocusTimer?
-  focusSessions FocusSession[]
-  achievements  UserAchievement[]
-  threads       Thread[]
-  replies       Reply[]
-  votes         ReplyVote[]
-  reports       Report[]
-  groups        GroupMember[]
-  arenaRuns     ArenaRun[]
-  aiUsage       AiUsage[]
-  studyDocs     StudyDoc[]
+  id              String              @id @default(cuid())
+  email           String              @unique
+  name            String
+  phone           String              @default("")
+  className       String              @default("")
+  school          String              @default("")
+  city            String              @default("")
+  state           String              @default("")
+  passwordHash    String
+  role            Role                @default(STUDENT)
+  createdAt       DateTime            @default(now())
+  profile         StudentProfile?
+  sessions        Session[]
+  attempts        Attempt[]
+  mockAttempts    MockAttempt[]
+  bookmarks       Bookmark[]
+  highlights      Highlight[]
+  notes           PersonalNote[]
+  mistakes        MistakeEntry[]
+  progress        TopicProgress[]
+  plans           StudyPlan[]
+  reviewCards     ReviewCard[]
+  events          StudyEvent[]
+  resets          PasswordReset[]
+  focusTimer      FocusTimer?
+  focusSessions   FocusSession[]
+  achievements    UserAchievement[]
+  threads         Thread[]
+  replies         Reply[]
+  votes           ReplyVote[]
+  reports         Report[]
+  groups          GroupMember[]
+  arenaRuns       ArenaRun[]
+  aiUsage         AiUsage[]
+  studyDocs       StudyDoc[]
+  subscription    Subscription?
+  dailyTasks      DailyTask[]
+  practiceSets    PracticeSet[]
+  questionReports QuestionReport[]
+  notifications   Notification[]
+  formulaMastery  FormulaMastery[]
+  readiness       ReadinessSnapshot[]
 }
 
 model Session {
@@ -230,6 +239,18 @@ model StudentProfile {
   reviewDays          Int[]     @default([])
   /// false shows this student as "A student" on rankings and leaderboards
   onBoards            Boolean   @default(true)
+  /// MAIN, ADVANCED or BOTH
+  targetExam          String    @default("BOTH")
+  /// JEE Advanced date; examDate above stays the JEE Main date
+  advancedDate        DateTime?
+  /// marks the student is aiming for: out of 300 for Main, out of the paper total for Advanced
+  targetMainScore     Int?
+  targetAdvancedScore Int?
+  /// BEGINNER, INTERMEDIATE or ADVANCED
+  prepLevel           String    @default("INTERMEDIATE")
+  /// subject slugs the student names as weak or strong, used until there are enough answers to measure
+  weakSubjects        String[]  @default([])
+  strongSubjects      String[]  @default([])
 }
 
 model AppConfig {
@@ -475,6 +496,11 @@ model Question {
   publishStatus      PublishStatus      @default(DRAFT)
   reviewStatus       ReviewStatus       @default(PENDING)
   reviewNote         String?
+  /// MAIN, ADVANCED or BOTH; empty means it follows from the question type
+  exam               String?
+  /// shared paragraph for paragraph-based questions
+  passageId          String?
+  passage            Passage?           @relation(fields: [passageId], references: [id], onDelete: SetNull)
   /// kept out of practice until the student has met it in a finished test
   reserved           Boolean            @default(false)
   version            Int                @default(1)
@@ -484,7 +510,9 @@ model Question {
   attempts           Attempt[]
   mockItems          MockExamQuestion[]
   mistakes           MistakeEntry[]
+  reports            QuestionReport[]
 
+  @@index([passageId])
   @@index([topicId, level])
   @@index([chapterId])
   @@index([source, pyqYear])
@@ -521,9 +549,12 @@ model Attempt {
   timeTakenSec      Int
   /// set for answers given offline, so sending one twice saves it once
   clientId          String?
+  /// the practice set this answer belongs to
+  setId             String?
   createdAt         DateTime       @default(now())
 
   @@unique([userId, clientId])
+  @@index([setId])
   @@index([userId, questionId])
   @@index([userId, createdAt])
 }
@@ -543,6 +574,8 @@ model MockExam {
   createdAt     DateTime           @default(now())
   /// MAIN or ADVANCED: which marking rules and question formats apply
   paper         String             @default("MAIN")
+  /// 1 or 2 for JEE Advanced, otherwise 0
+  paperNo       Int                @default(0)
   /// DAILY, WEEKLY, FULL, SUBJECT or CHAPTER for a scheduled test, otherwise empty
   series        String             @default("")
   opensAt       DateTime?
@@ -664,6 +697,8 @@ model MistakeEntry {
   selectedAnswer String
   correctAnswer  String
   category       MistakeCategory?
+  /// AUTO, AI or STUDENT; the student's own choice is never overwritten
+  categoryBy     String           @default("")
   observation    String           @default("")
   occurrences    Int              @default(1)
   resolved       Boolean          @default(false)
@@ -699,6 +734,10 @@ model StudyPlan {
   dailyHours Float
   active     Boolean    @default(true)
   createdAt  DateTime   @default(now())
+  /// what the plan was built from: target exam, level, weak and strong subjects
+  basis      Json?
+  /// when the plan last changed itself to fit progress
+  adjustedAt DateTime?
   tasks      PlanTask[]
 
   @@index([userId, active])
@@ -1093,4 +1132,156 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// ───────────────────────────── AI platform additions ─────────────────────────────
+
+/// One line of the student's plan for a day. Made from real progress; what was done is checked against saved answers.
+model DailyTask {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// YYYY-MM-DD in IST
+  day         String
+  /// stable name of the task, so making the day's plan twice never doubles it
+  key         String
+  /// REVISION, MISTAKES, WEAK, PLAN, TEST or QUESTIONS
+  kind        String
+  title       String
+  detail      String    @default("")
+  href        String
+  minutes     Int
+  /// how much counts as done, in the kind's own unit; 0 when only the student can tick it
+  goal        Int       @default(0)
+  refId       String?
+  order       Int       @default(0)
+  completedAt DateTime?
+  /// the day it was moved from
+  movedFrom   String?
+  /// the day it was moved to; a moved task no longer counts here
+  movedTo     String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, day, key])
+}
+
+/// A practice set the student built. Answers point back to it through Attempt.setId.
+model PracticeSet {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  filters     Json
+  questionIds String[]
+  /// empty for untimed practice
+  durationMin Int?
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  @@index([userId, startedAt])
+}
+
+model QuestionReport {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  /// WRONG_ANSWER, WRONG_SOLUTION, UNCLEAR, TYPO, WRONG_TOPIC or OTHER
+  reason     String
+  detail     String    @default("")
+  /// OPEN, FIXED or DECLINED
+  status     String    @default("OPEN")
+  response   String    @default("")
+  handledBy  String?
+  handledAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([userId, questionId])
+  @@index([status, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// stops the same thing being announced twice
+  key       String
+  kind      String
+  title     String
+  body      String    @default("")
+  href      String    @default("")
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  @@unique([userId, key])
+  @@index([userId, createdAt])
+}
+
+model FormulaMastery {
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  formulaSlug String
+  right       Int      @default(0)
+  total       Int      @default(0)
+  /// right answers in a row
+  run         Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@id([userId, formulaSlug])
+}
+
+/// The readiness score as it stood on a day, so its trend is a record and not a guess.
+model ReadinessSnapshot {
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String
+  /// MAIN or ADVANCED
+  exam   String
+  score  Int
+  parts  Json
+
+  @@id([userId, exam, day])
+}
+
+/// Shared text for paragraph-based questions.
+model Passage {
+  id        String     @id @default(cuid())
+  title     String     @unique
+  body      String
+  createdAt DateTime   @default(now())
+  questions Question[]
+}
+
+/// Pictures used in questions and solutions. In the database because the host's disk is not permanent.
+model Media {
+  id        String   @id @default(cuid())
+  mime      String
+  size      Int
+  /// SHA-256 of the bytes, so the same picture is stored once
+  hash      String   @unique
+  data      Bytes
+  createdAt DateTime @default(now())
+}
+
+/// Access level. Nothing is limited by it until an administrator turns plans on in Settings. No payment data is stored.
+model Subscription {
+  userId    String    @id
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// FREE or PREMIUM
+  tier      String    @default("FREE")
+  /// ADMIN when granted by hand; a payment provider's name later
+  source    String    @default("ADMIN")
+  startsAt  DateTime  @default(now())
+  endsAt    DateTime?
+  updatedAt DateTime  @updatedAt
+}
+
+/// Request counts shared by every server process.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }

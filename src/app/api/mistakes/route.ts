@@ -7,7 +7,7 @@ import { blockDuringMock } from "@/lib/questions";
 import { nextMistakeReview } from "@/lib/srs";
 import { answerText } from "@/lib/exam";
 
-const CATEGORIES = ["CONCEPTUAL", "FORMULA_SELECTION", "CALCULATION", "INTERPRETATION", "TIME_MANAGEMENT", "GUESSING"] as const;
+const CATEGORIES = ["CONCEPTUAL", "FORMULA_SELECTION", "CALCULATION", "INTERPRETATION", "TIME_MANAGEMENT", "GUESSING", "SILLY"] as const;
 
 const schema = z.object({
   questionId: z.string().min(1),
@@ -42,7 +42,7 @@ export const PATCH = handler(async (req) => {
   }
 
   const data: Record<string, unknown> = {};
-  if (input.category !== undefined) data.category = input.category;
+  if (input.category !== undefined) { data.category = input.category; data.categoryBy = input.category ? "STUDENT" : ""; }
   if (input.observation !== undefined) data.observation = input.observation;
   if (input.resolved !== undefined) data.resolved = input.resolved;
   if (input.review) {

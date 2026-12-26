@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { ImagePlus, Loader2, Plus, Trash2 } from "lucide-react";
 import { Rich } from "@/components/Rich";
 import { api } from "@/lib/client";
+import { shrink } from "@/lib/shrink";
 
 export type QForm = {
-  id?: string; source: string; type: string; chapterSlug: string; topicSlug: string; level: number; difficulty: string; statement: string;
+  id?: string; exam: string; passageTitle: string; passageBody: string; source: string; type: string; chapterSlug: string; topicSlug: string; level: number; difficulty: string; statement: string;
   options: { text: string; isCorrect: boolean; explanation: string }[]; numericalAnswer: string; numericalTolerance: number;
   solution: string; conceptTested: string; formulaUsed: string; whyFormula: string; altMethod: string; commonMistakes: string; approxTimeSec: number;
   pyqYear: string; pyqSession: string; pyqShift: string; pyqDate: string; sourceAttribution: string;
@@ -26,6 +27,12 @@ export function QuestionEditor({ initial, chapters }: { initial: QForm; chapters
     <div className="card card-pad"><label className="label">{label}</label><textarea className="input text-sm" rows={rows} value={String(f[k])} onChange={(e) => set(k, e.target.value as never)} /></div>
   );
 
+  const addPicture = async (file?: File) => {
+    if (!file) return;
+    setErr(""); setBusy(true);
+    try { const r = await api<{ text: string }>("/api/admin/media", { body: { image: await shrink(file) } }); setF((x) => ({ ...x, statement: `${x.statement.trimEnd()}\n\n${r.text}` })); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
   const save = async () => {
     setErr("");
     if (f.type === "NUMERICAL" && (f.numericalAnswer.trim() === "" || Number.isNaN(Number(f.numericalAnswer)))) return setErr("Enter a numeric answer.");
@@ -35,7 +42,7 @@ export function QuestionEditor({ initial, chapters }: { initial: QForm; chapters
       const r = await api<{ id: string }>("/api/admin/questions", {
         method: "PUT",
         body: {
-          ...f, topicSlug: f.topicSlug || null, level: f.source === "PRACTICE" ? f.level : f.level || null,
+          ...f, exam: f.exam || null, passageTitle: f.passageTitle || null, passageBody: f.passageBody || null, topicSlug: f.topicSlug || null, level: f.source === "PRACTICE" ? f.level : f.level || null,
           options: f.type !== "NUMERICAL" ? f.options : [], matchLists: f.type === "MATCH" ? { left: lines(f.matchLeft), right: lines(f.matchRight) } : null, numericalAnswer: f.type === "NUMERICAL" ? Number(f.numericalAnswer) : null,
           altMethod: f.altMethod || null, pyqYear: f.pyqYear ? Number(f.pyqYear) : null, pyqSession: f.pyqSession || null, pyqShift: f.pyqShift || null,
           pyqDate: f.pyqDate || null, sourceAttribution: f.sourceAttribution || null,
@@ -59,6 +66,12 @@ export function QuestionEditor({ initial, chapters }: { initial: QForm; chapters
         <div><label className="label">Approx. time (s)</label><input type="number" className="input" value={f.approxTimeSec} onChange={(e) => set("approxTimeSec", Number(e.target.value))} /></div>
       </div>
 
+      <div className="card card-pad grid gap-3 sm:grid-cols-2">
+        <div><label className="label" htmlFor="q-exam">Exam</label><select id="q-exam" className="input" value={f.exam} onChange={(e) => set("exam", e.target.value)}><option value="">Decide from type and level</option><option value="MAIN">JEE Main</option><option value="ADVANCED">JEE Advanced</option><option value="BOTH">Both</option></select></div>
+        <div><label className="label" htmlFor="q-ptitle">Paragraph title (for paragraph-based questions)</label><input id="q-ptitle" className="input" maxLength={200} value={f.passageTitle} onChange={(e) => set("passageTitle", e.target.value)} placeholder="Questions with the same title share one paragraph" /></div>
+        {f.passageTitle && <div className="sm:col-span-2"><label className="label" htmlFor="q-pbody">Paragraph</label><textarea id="q-pbody" className="input text-sm" rows={4} value={f.passageBody} onChange={(e) => set("passageBody", e.target.value)} /><p className="muted mt-1 text-xs">Changing this changes it for every question that shares the title.</p></div>}
+      </div>
+
       {f.source === "PYQ" && (
         <div className="card card-pad grid gap-3 border-electric-500/40 sm:grid-cols-5">
           <div><label className="label">Year</label><input className="input" value={f.pyqYear} onChange={(e) => set("pyqYear", e.target.value)} placeholder="2025" /></div>
@@ -70,7 +83,7 @@ export function QuestionEditor({ initial, chapters }: { initial: QForm; chapters
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="card card-pad"><label className="label">Question statement</label><textarea className="input text-sm" rows={6} value={f.statement} onChange={(e) => set("statement", e.target.value)} /></div>
+        <div className="card card-pad"><label className="label">Question statement</label><textarea className="input text-sm" rows={6} value={f.statement} onChange={(e) => set("statement", e.target.value)} /><label className="btn-ghost mt-2 w-fit cursor-pointer text-xs"><ImagePlus size={14} /> Add a picture<input type="file" accept="image/*" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void addPicture(file); }} /></label></div>
         <div className="card card-pad"><label className="label">Preview</label><Rich text={f.statement || "_(empty)_"} /></div>
       </div>
 

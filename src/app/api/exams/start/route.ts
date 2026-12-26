@@ -5,6 +5,8 @@ import { apiUser, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
 import { getSettings } from "@/lib/config";
 import { settleIfExpired } from "@/lib/exam";
+import { fitsTypes, pickSet } from "@/lib/practice";
+import { requireFeature } from "@/lib/entitlements";
 
 const schema = z.union([
   z.object({
@@ -21,18 +23,16 @@ const schema = z.union([
     topicSlugs: z.array(z.string().max(120)).max(30).optional(),
     difficulty: z.enum(["EASY", "MEDIUM", "HARD"]).optional(),
     type: z.enum(["MCQ", "NUMERICAL"]).optional(),
+    /** ADVANCED brings in its own formats and per-type marks, part marks included */
+    paper: z.enum(["MAIN", "ADVANCED"]).default("MAIN"),
+    formats: z.array(z.enum(["MCQ", "NUMERICAL", "MULTIPLE", "MATCH", "INTEGER", "PARAGRAPH"])).max(6).default([]),
+    minLevel: z.number().int().min(1).max(5).optional(),
     source: z.enum(["ANY", "PRACTICE", "PYQ"]).default("ANY"),
     year: z.number().int().min(2000).max(2100).optional(),
     count: z.number().int().min(3, "At least 3 questions").max(90, "At most 90 questions"),
     minutesPerQuestion: z.number().min(0.5).max(6),
   }),
 ]);
-
-function shuffle<T>(arr: T[]) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  return a;
-}
 
 export const POST = handler(async (req) => {
   const user = await apiUser();
@@ -57,8 +57,11 @@ export const POST = handler(async (req) => {
     }
   } else {
     const settings = await getSettings();
-    // Custom tests use JEE Main marking, so only JEE Main formats (single correct, numerical) are included.
-    const where: Prisma.QuestionWhereInput = { publishStatus: "PUBLISHED", reserved: false, type: { in: ["MCQ", "NUMERICAL"] } };
+    const advanced = input.paper === "ADVANCED";
+    if (advanced) await requireFeature(user, "ADVANCED_ARENA");
+    // JEE Main marking covers only JEE Main formats (single correct, numerical), so the others need an Advanced test.
+    const where: Prisma.QuestionWhereInput = { publishStatus: "PUBLISHED", reserved: false, ...(advanced ? {} : { type: { in: ["MCQ", "NUMERICAL"] } }) };
+    if (input.minLevel) where.AND = [{ OR: [{ level: { gte: input.minLevel } }, { passageId: { not: null } }] }];
     const slugs = input.chapterSlugs ?? [];
     if (slugs.length) where.chapter = { slug: { in: slugs } };
     if (input.subject) where.subject = { slug: input.subject };
@@ -68,9 +71,10 @@ export const POST = handler(async (req) => {
     if (input.topicSlugs?.length) where.topic = { slug: { in: input.topicSlugs } };
     if (input.difficulty) where.difficulty = input.difficulty;
     if (input.type) where.type = input.type;
-    const pool = await db.question.findMany({ where, select: { id: true, subject: { select: { slug: true } } } });
-    if (pool.length < 3) throw new HttpError(400, `Only ${pool.length} published question(s) match. Choose more chapters or a different source.`);
-    const picked = shuffle(pool).slice(0, input.count);
+    const pool = await db.question.findMany({ where, select: { id: true, type: true, numericalAnswer: true, passageId: true, subject: { select: { slug: true } } } }).then((l) => l.filter((q) => fitsTypes(advanced ? input.formats : [], q)));
+    if (pool.length < (advanced ? 1 : 3)) throw new HttpError(400, `Only ${pool.length} published question(s) match. Choose more chapters or a different source.`);
+    // questions about one paragraph are taken together
+    const byId = new Map(pool.map((q) => [q.id, q])), picked = pickSet(pool.map((q) => ({ id: q.id, topicId: null, level: null, passageId: q.passageId, last: null })), new Map(), input.count, false).map((id) => byId.get(id)!);
     const order = ["physics", "chemistry", "mathematics"];
     picked.sort((a, b) => order.indexOf(a.subject.slug) - order.indexOf(b.subject.slug));
     const mock = await db.mockExam.create({
@@ -78,7 +82,8 @@ export const POST = handler(async (req) => {
         title: input.title,
         kind: slugs.length ? "CHAPTER" : "CUSTOM",
         durationMin: Math.max(5, Math.round(picked.length * input.minutesPerQuestion)),
-        pattern: { sections: order.map((s) => ({ subject: s, mcq: 0, numerical: 0 })), marks: settings.examPattern.marks },
+        pattern: { sections: order.map((s) => ({ subject: s, mcq: 0, numerical: 0 })), marks: settings.examPattern.marks, ...(advanced ? { types: settings.advancedPattern.types } : {}) },
+        paper: input.paper,
         publishStatus: "DRAFT",
         ownerId: user.id,
         description: picked.length < input.count ? `Only ${picked.length} questions were available for this selection.` : "",

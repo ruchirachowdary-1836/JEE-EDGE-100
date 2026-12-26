@@ -1,6 +1,6 @@
 import type { PlanTaskKind } from "@prisma/client";
 
-export type PlanChapter = { id: string; name: string; subject: string; planWeight: number };
+export type PlanChapter = { id: string; name: string; subject: string; planWeight: number; /** comes up for practice twice as often */ focus?: boolean };
 export const PLAN_LENGTHS = [30, 60, 90] as const;
 export type PlanTaskDraft = {
   day: number; phase: number; kind: PlanTaskKind; title: string; detail: string;
@@ -33,7 +33,7 @@ function interleave(chapters: PlanChapter[]) {
  * Builds a realistic plan. Every day's minutes sum to at most dailyHours × 60, with a lighter buffer
  * day every seventh day for missed-task recovery, and no mocks in the final two days.
  */
-export function generatePlan(opts: { days: number; dailyHours: number; chapters: PlanChapter[]; completedChapterIds: string[] }): PlanTaskDraft[] {
+export function generatePlan(opts: { days: number; dailyHours: number; chapters: PlanChapter[]; completedChapterIds: string[]; level?: string; exam?: string }): PlanTaskDraft[] {
   const days = Math.max(7, Math.min(120, opts.days));
   const budget = Math.round(Math.max(2, Math.min(12, opts.dailyHours)) * 60);
   const pending = interleave(opts.chapters.filter((c) => !opts.completedChapterIds.includes(c.id)));
@@ -45,6 +45,7 @@ export function generatePlan(opts: { days: number; dailyHours: number; chapters:
   const phaseOf = (d: number) => (d <= b1 ? 1 : d <= b2 ? 2 : d <= b3 ? 3 : 4);
   const isBuffer = (d: number) => d % 7 === 0 && d < days - 1;
 
+  const forAdvanced = opts.exam === "ADVANCED" || (opts.exam === "BOTH" && opts.level !== "BEGINNER");
   const tasks: PlanTaskDraft[] = [];
   const add = (t: Omit<PlanTaskDraft, "detail"> & { detail?: string }) => tasks.push({ detail: "", ...t });
   // A full mock needs an unbroken 3 hours. With a smaller daily budget, schedule the 72-minute
@@ -88,9 +89,14 @@ export function generatePlan(opts: { days: number; dailyHours: number; chapters:
       }
       const remaining = budget - used;
       const practicePool = studiedSoFar.length ? studiedSoFar : allOrdered;
-      const pc = practicePool[practiceCursor++ % practicePool.length];
+      const focused = practicePool.filter((c) => c.focus);
+      // every third practice slot belongs to a weak chapter
+      const pc = focused.length && practiceCursor % 3 === 2 ? focused[Math.floor(practiceCursor / 3) % focused.length] : practicePool[practiceCursor % practicePool.length];
+      practiceCursor++;
       if (phase === 1) {
-        add({ day: d, phase, kind: "PRACTICE", title: `Question Gym: ${pc.name}`, detail: "Levels 1–3. Read every solution, including for questions you got right.", chapterId: pc.id, minutes: Math.round(remaining * 0.7), questionTarget: 20 });
+        add({ day: d, phase, kind: "PRACTICE", title: `Question Gym: ${pc.name}`, detail: `${opts.level === "BEGINNER" ? "Levels 1–2" : opts.level === "ADVANCED" ? "Levels 3–4" : "Levels 1–3"}. Read every solution, including for questions you got right.`, chapterId: pc.id, minutes: Math.round(remaining * 0.7), questionTarget: 20 });
+      } else if (forAdvanced && d % 2 === 0) {
+        add({ day: d, phase, kind: "PRACTICE", title: `Advanced Arena: ${pc.name}`, detail: "Multiple-correct, matching and paragraph questions with JEE Advanced marking.", chapterId: pc.id, minutes: Math.round(remaining * 0.7), questionTarget: 12 });
       } else {
         add({ day: d, phase, kind: "PYQ", title: `PYQs + Gym levels 3–4: ${pc.name}`, detail: "Chapter-wise previous-year questions where available, then multi-step Gym questions.", chapterId: pc.id, minutes: Math.round(remaining * 0.7), questionTarget: 25 });
       }

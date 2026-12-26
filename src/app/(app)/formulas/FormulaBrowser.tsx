@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Search, BookmarkCheck } from "lucide-react";
 import { TeX, Inline } from "@/components/Rich";
+import { FORMULA_LEVEL, type FormulaLevel } from "@/lib/formula-mastery";
 import { SUBJECT_META, cn } from "@/lib/utils";
 
-type F = { slug: string; name: string; expression: string; whenToUse: string; subject: string; chapter: string; chapterSlug: string; reviewStatus: string; search: string };
+type F = { slug: string; name: string; expression: string; whenToUse: string; subject: string; chapter: string; chapterSlug: string; reviewStatus: string; level?: FormulaLevel; search: string };
 
 export function FormulaBrowser({ formulas, chapters, bookmarked }: { formulas: F[]; chapters: { slug: string; name: string; subject: string }[]; bookmarked: string[] }) {
   const [q, setQ] = useState("");
@@ -44,6 +45,7 @@ export function FormulaBrowser({ formulas, chapters, bookmarked }: { formulas: F
             </div>
             <div className="font-display font-semibold">{f.name}</div>
             <div className="my-3 overflow-x-auto rounded-xl bg-[var(--surface-2)] px-3 py-2 text-center"><TeX>{f.expression}</TeX></div>
+            {f.level && <span className={cn("chip mb-2", FORMULA_LEVEL[f.level].cls)} title={FORMULA_LEVEL[f.level].rule}>{FORMULA_LEVEL[f.level].label}</span>}
             <p className="muted line-clamp-2 text-xs"><strong className="text-[var(--text)]">Use when: </strong><Inline text={f.whenToUse} /></p>
           </Link>
         ))}

@@ -79,8 +79,9 @@ async function main() {
     expect((await db.mockAttempt.findUniqueOrThrow({ where: { id: atA } })).endsAt.getTime() === before.endsAt.getTime(), "the reload gave extra time");
     expect(String((await A.req("GET", `/exams/${atA}`)).body).includes((reply(qs[0], true) as any).selectedOptionId ?? String(qs[0].numericalAnswer)), "saved answer not sent back");
   });
-  await check("camera events are refused for an attempt without consent", async () => {
-    must(await A.req("POST", `/api/exams/${atA}/events`, { kind: "TAB_HIDDEN" }), 409, "event"); must(await A.req("POST", `/api/exams/${atA}/snapshot`, { jpeg: "/9j/AAAA" }), 409, "snapshot");
+  await check("without consent, camera events are refused; leaving the page is only noted", async () => {
+    must(await A.req("POST", `/api/exams/${atA}/events`, { kind: "NO_FACE" }), 409, "event"); const left = must(await A.req("POST", `/api/exams/${atA}/events`, { kind: "TAB_HIDDEN" }), 200, "note"); expect(left.interruptions === 1, "not noted");
+    const row = await db.mockAttempt.findUniqueOrThrow({ where: { id: atA } }); expect(!row.flaggedAt && row.status === "IN_PROGRESS", "a note changed the attempt"); must(await A.req("POST", `/api/exams/${atA}/snapshot`, { jpeg: "/9j/AAAA" }), 409, "snapshot");
   });
   await check("when time runs out the server closes and marks the test by itself", async () => {
     for (let i = 1; i < 6; i++) must(await save(A, atA, qs[i], i < 4), 200, "save"); // with question 1: 4 right, 2 wrong = 14
@@ -150,7 +151,7 @@ async function main() {
     const r = must(await C.req("GET", `/api/tutor/${qs[0].id}?shown=1`), 200, "tutor"); expect(r.shown.length === 1 && r.total > 1 && r.next, JSON.stringify(r).slice(0, 200));
   });
   await check("AI without a key: says so, still finds notes and questions, charges nothing", async () => {
-    if (process.env.ANTHROPIC_API_KEY) return "skipped: a key is set";
+    if (process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY) return "skipped: a key is set";
     const r = must(await C.req("POST", "/api/ai/doubt", { mode: "EXPLAIN", turns: [{ role: "user", text: "Why does static friction act on a rolling wheel?" }] }), 200, "doubt");
     expect(r.text === null && r.ai.on === false && r.related.notes.length > 0 && r.related.questions.length > 0, JSON.stringify(r).slice(0, 200));
     expect(!r.related.questions.some((q: { href: string }) => q.href.includes("seed-mock-2027")), "offered a reserved question");
@@ -220,7 +221,7 @@ async function main() {
   });
   await check("the library is fully checked, and secrets are not in the browser code", async () => {
     const open = (await Promise.all([db.question.count({ where: { id: { startsWith: "seed-" }, reviewStatus: { not: "VERIFIED" } } }), db.note.count({ where: { reviewStatus: { not: "VERIFIED" } } }), db.formula.count({ where: { reviewStatus: { not: "VERIFIED" } } })])).reduce((a, b) => a + b); expect(open === 0, `${open} items waiting`);
-    const html = String((await A.req("GET", "/dashboard")).body), files = [...new Set([...html.matchAll(/\/_next\/static\/[^"\\]+\.js/g)].map((m) => m[0]))]; for (const f of files) { const js = await (await fetch(BASE + f)).text(); expect(!/sk-ant-|ANTHROPIC_API_KEY|DATABASE_URL|SEED_ADMIN/.test(js), `secret name in ${f}`); } return `${files.length} scripts read`;
+    const html = String((await A.req("GET", "/dashboard")).body), files = [...new Set([...html.matchAll(/\/_next\/static\/[^"\\]+\.js/g)].map((m) => m[0]))]; for (const f of files) { const js = await (await fetch(BASE + f)).text(); expect(!/sk-ant-|ANTHROPIC_API_KEY|GEMINI_API_KEY|x-goog-api-key|AQ\.[\w-]{30,}|DATABASE_URL|SEED_ADMIN/.test(js), `secret name in ${f}`); } return `${files.length} scripts read`;
   });
 }
 

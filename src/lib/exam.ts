@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { marksFor, maxMarks, type MarkScheme, type TypeMarks } from "./scoring";
 import { reviewDaysFor } from "./review-days";
+import { autoCategory } from "./mistake-category";
 
 export type MockPattern = { sections: { subject: string; mcq: number; numerical: number }[]; marks: MarkScheme; types?: TypeMarks };
 
@@ -94,17 +95,26 @@ export async function fileResults(attemptId: string) {
   const a = await db.mockAttempt.findUniqueOrThrow({ where: { id: attemptId }, include: { responses: { where: { isCorrect: { not: null } } } } });
   const qs = new Map((await db.question.findMany({ where: { id: { in: a.responses.map((r) => r.questionId) } }, include: { options: { orderBy: { order: "asc" } } } })).map((q) => [q.id, q]));
   const next = new Date(Date.now() + ((await reviewDaysFor(a.userId))[0] ?? 1) * 86400_000);
+  const ids = a.responses.map((r) => r.questionId);
+  const [solved, known] = await Promise.all([
+    db.attempt.findMany({ where: { userId: a.userId, isCorrect: true, questionId: { in: ids } }, distinct: ["questionId"], select: { questionId: true } }).then((l) => new Set(l.map((x) => x.questionId))),
+    db.mistakeEntry.findMany({ where: { userId: a.userId, questionId: { in: ids } }, select: { questionId: true, categoryBy: true, occurrences: true } }).then((l) => new Map(l.map((x) => [x.questionId, x]))),
+  ]);
   await db.attempt.createMany({
     data: a.responses.filter((r) => qs.has(r.questionId)).map((r) => ({ userId: a.userId, questionId: r.questionId, context: "MOCK" as const, isCorrect: !!r.isCorrect, timeTakenSec: r.timeSpentSec, selectedOptionId: r.selectedOptionId, selectedOptionIds: r.selectedOptionIds, numericalResponse: r.numericalResponse, marks: r.marks })),
   });
   for (const r of a.responses) {
     const q = qs.get(r.questionId);
     if (r.isCorrect || !q) continue;
-    const t = answerText(q, r);
+    const t = answerText(q, r), old = known.get(q.id);
+    // a type the student already chose, here or on the result page, is kept
+    const own = r.mistakeCategory ?? null;
+    const category = own ?? autoCategory({ type: q.type, answer: q.numericalAnswer, given: r.numericalResponse, optionNote: q.options.find((o) => o.id === r.selectedOptionId)?.explanation ?? "", sec: r.timeSpentSec, target: q.approxTimeSec, occurrences: (old?.occurrences ?? 0) + 1, solvedBefore: solved.has(q.id) });
+    const categoryBy = own ? "STUDENT" : "AUTO";
     await db.mistakeEntry.upsert({
       where: { userId_questionId: { userId: a.userId, questionId: q.id } },
-      create: { userId: a.userId, questionId: q.id, selectedAnswer: t.yours ?? "", correctAnswer: t.right, nextReviewAt: next },
-      update: { selectedAnswer: t.yours ?? "", occurrences: { increment: 1 }, resolved: false, reviewCount: 0, nextReviewAt: next },
+      create: { userId: a.userId, questionId: q.id, selectedAnswer: t.yours ?? "", correctAnswer: t.right, nextReviewAt: next, category, categoryBy },
+      update: { ...(old?.categoryBy === "STUDENT" && !own ? {} : { category, categoryBy }), selectedAnswer: t.yours ?? "", occurrences: { increment: 1 }, resolved: false, reviewCount: 0, nextReviewAt: next },
     });
   }
 }

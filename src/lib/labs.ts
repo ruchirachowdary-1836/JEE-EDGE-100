@@ -8,9 +8,11 @@ export const LABS: Record<string, { title: string; about: string; areas: { name:
   chemistry: { title: "Chemistry Lab", about: "Pick an experiment, change the values and see what happens.", areas: [
     { name: "Physical chemistry", keys: ["equilibrium", "gibbs", "kinetics", "galvanic"] },
     { name: "Atoms and bonding", keys: ["bohr", "orbitals", "bonding", "vsepr"] },
+    { name: "Organic mechanisms", keys: ["mechanism"] },
   ] },
   mathematics: { title: "Mathematics Lab", about: "Draw any function, or pick an experiment and change the values.", areas: [
-    { name: "Functions and calculus", keys: ["transform", "derivative", "riemann"] },
+    { name: "Functions and calculus", keys: ["transform", "limits", "derivative", "riemann"] },
     { name: "Geometry and vectors", keys: ["circleline", "conics", "vectors", "surface"] },
+    { name: "Probability", keys: ["probability"] },
   ] },
 };
