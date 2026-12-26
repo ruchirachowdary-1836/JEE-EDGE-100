@@ -79,7 +79,7 @@ export function ProgressDashboard({ questions, chapters, cardKeys }: { questions
       <Card>
         <h2 className="h2 mb-1">Timed tests</h2>
         <p className="muted mb-3 text-sm">Scores from <Link className="link" href="/test">timed tests</Link> (+4 / −1 / 0). Percentage of the maximum for that test.</p>
-        <LineSeries data={tests.map((t, i) => ({ n: `#${i + 1}`, score: pct(t.score, t.max) }))} xKey="n" lines={[{ key: "score", color: "#2b8cff", name: "Score %" }]} yMax={100} unit="%" />
+        <LineSeries data={tests.map((t, i) => ({ n: `#${i + 1}`, score: pct(t.score, t.max) }))} xKey="n" lines={[{ key: "score", color: "#b83a55", name: "Score %" }]} yMax={100} unit="%" />
         {tests.length > 0 && (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-sm">

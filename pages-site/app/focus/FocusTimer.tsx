@@ -62,7 +62,7 @@ export function FocusTimer() {
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
       <div className="card card-pad flex flex-col items-center">
         <div className="relative my-4 grid h-64 w-64 place-items-center">
-          <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90"><circle cx="50" cy="50" r="45" fill="none" stroke="var(--surface-2)" strokeWidth="6" /><circle cx="50" cy="50" r="45" fill="none" stroke={run?.brk ? "#10b981" : "#2b8cff"} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${pct * 282.7} 282.7`} /></svg>
+          <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90"><circle cx="50" cy="50" r="45" fill="none" stroke="var(--surface-2)" strokeWidth="6" /><circle cx="50" cy="50" r="45" fill="none" stroke={run?.brk ? "#10b981" : "#b83a55"} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${pct * 282.7} 282.7`} /></svg>
           <div className="text-center"><div className="font-mono text-5xl font-bold">{mmss(left)}</div><div className="muted mt-1 text-sm">{run ? (run.brk ? <span className="inline-flex items-center gap-1"><Coffee size={14} /> Break</span> : run.label) : "Ready"}</div></div>
         </div>
         {!run ? (

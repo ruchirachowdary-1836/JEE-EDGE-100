@@ -136,7 +136,7 @@ export function NotesReader({ topicId, sections, initialHighlights, initialPerso
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_260px] xl:grid-cols-[200px_1fr_280px]">
-      <style>{`::highlight(user-hl){background-color:rgba(250,204,21,.45)} ::highlight(search-hl){background-color:rgba(43,140,255,.35)}`}</style>
+      <style>{`::highlight(user-hl){background-color:rgba(250,204,21,.45)} ::highlight(search-hl){background-color:rgba(184,58,85,.35)}`}</style>
 
       {sections.length > 0 && (
         <aside className="no-print hidden xl:block">

@@ -24,8 +24,8 @@ const STATE_STYLE: Record<State, string> = {
   NOT_VISITED: "bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300",
   NOT_ANSWERED: "bg-rose-500 text-white",
   ANSWERED: "bg-emerald-500 text-white",
-  MARKED: "bg-violet-500 text-white rounded-full",
-  ANSWERED_MARKED: "bg-violet-500 text-white rounded-full ring-2 ring-emerald-400 ring-offset-1 ring-offset-[var(--surface)]",
+  MARKED: "bg-purple-600 text-white rounded-full",
+  ANSWERED_MARKED: "bg-purple-600 text-white rounded-full ring-2 ring-emerald-400 ring-offset-1 ring-offset-[var(--surface)]",
 };
 const STATE_LABEL: Record<State, string> = { NOT_VISITED: "Not visited", NOT_ANSWERED: "Not answered", ANSWERED: "Answered", MARKED: "Marked for review", ANSWERED_MARKED: "Answered & marked (evaluated)" };
 
@@ -273,7 +273,7 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
           {error && <div className="mx-5 mb-2 flex items-center gap-2 rounded-lg bg-rose-500/10 px-3 py-2 text-sm text-rose-600"><AlertTriangle size={14} /> {error}</div>}
           <div className="flex flex-wrap gap-2 border-t border-[var(--border)] p-4">
             <button className="btn bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => saveNext(false)}>Save &amp; Next</button>
-            <button className="btn bg-violet-500 text-white hover:bg-violet-600" onClick={() => saveNext(true)}>Save &amp; Mark for Review</button>
+            <button className="btn bg-purple-600 text-white hover:bg-purple-700" onClick={() => saveNext(true)}>Save &amp; Mark for Review</button>
             <button className="btn-ghost" onClick={clear}>Clear Response</button>
             <div className="ml-auto flex gap-2">
               <button className="btn-ghost" onClick={() => leave(idx - 1)} disabled={idx === 0}><ChevronLeft size={16} /> Back</button>

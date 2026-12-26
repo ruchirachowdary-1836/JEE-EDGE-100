@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
 export function TimerRing({ fraction, rest, running, children, className }: { fraction: number; rest: boolean; running: boolean; children: ReactNode; className?: string }) {
-  const c = 2 * Math.PI * 88, a = rest ? "#34d399" : "#4aa8ff", b = rest ? "#38bdf8" : "#8b5cf6", id = rest ? "ring-rest" : "ring-focus";
+  const c = 2 * Math.PI * 88, a = rest ? "#34d399" : "#dd7386", b = rest ? "#38bdf8" : "#c07f1c", id = rest ? "ring-rest" : "ring-focus";
   return (
     <div className={cn("relative grid place-items-center", className)}>
       {running && <span className="breathe absolute inset-4 rounded-full opacity-60" style={{ background: `radial-gradient(closest-side, ${a}33, transparent)` }} aria-hidden />}

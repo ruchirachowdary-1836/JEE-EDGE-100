@@ -53,8 +53,8 @@ export function TargetTracker() {
               {[0, 100, 200, 300].map((v) => { const y = H - P - (v / 300) * (H - 2 * P); return <g key={v}><line x1={P} x2={W - P} y1={y} y2={y} stroke="var(--border)" /><text x={4} y={y + 4} fontSize="10" fill="var(--muted)">{v}</text></g>; })}
               <line x1={P} x2={W - P} y1={ty} y2={ty} stroke="#a855f7" strokeDasharray="6 4" strokeWidth={2} />
               <text x={W - P} y={ty - 6} textAnchor="end" fontSize="11" fill="#a855f7">target {tg.score}</text>
-              <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke="#2b8cff" strokeWidth={2.5} />
-              {pts.map((p, k) => <circle key={k} cx={p[0]} cy={p[1]} r={4} fill="#2b8cff"><title>{full[k].title}: {norm(full[k])}/300</title></circle>)}
+              <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke="#b83a55" strokeWidth={2.5} />
+              {pts.map((p, k) => <circle key={k} cx={p[0]} cy={p[1]} r={4} fill="#b83a55"><title>{full[k].title}: {norm(full[k])}/300</title></circle>)}
             </svg>
           )}
         </div>

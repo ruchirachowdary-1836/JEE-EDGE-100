@@ -37,7 +37,7 @@ export function ProgressBar({ value, color = "bg-electric-500", className, label
   );
 }
 
-export function ProgressRing({ value, size = 96, stroke = 9, color = "#2b8cff", label, sub }: { value: number; size?: number; stroke?: number; color?: string; label?: ReactNode; sub?: string }) {
+export function ProgressRing({ value, size = 96, stroke = 9, color = "#b83a55", label, sub }: { value: number; size?: number; stroke?: number; color?: string; label?: ReactNode; sub?: string }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(100, value));

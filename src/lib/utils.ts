@@ -3,9 +3,9 @@ export function cn(...parts: (string | false | null | undefined)[]) {
 }
 
 export const SUBJECT_META: Record<string, { name: string; color: string; text: string; bg: string; ring: string }> = {
-  physics: { name: "Physics", color: "#38bdf8", text: "text-sky-500 dark:text-sky-400", bg: "bg-sky-500", ring: "ring-sky-400/40" },
-  chemistry: { name: "Chemistry", color: "#34d399", text: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500", ring: "ring-emerald-400/40" },
-  mathematics: { name: "Mathematics", color: "#f472b6", text: "text-pink-600 dark:text-pink-400", bg: "bg-pink-500", ring: "ring-pink-400/40" },
+  physics: { name: "Physics", color: "#0e94c9", text: "text-sky-500 dark:text-sky-400", bg: "bg-sky-500", ring: "ring-sky-400/40" },
+  chemistry: { name: "Chemistry", color: "#12a070", text: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500", ring: "ring-emerald-400/40" },
+  mathematics: { name: "Mathematics", color: "#8a6fe0", text: "text-purple-600 dark:text-purple-400", bg: "bg-purple-500", ring: "ring-purple-400/40" },
 };
 
 /** Today's date (YYYY-MM-DD) in India Standard Time, used for streaks and daily targets. */

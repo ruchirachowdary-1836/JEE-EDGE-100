@@ -75,7 +75,7 @@ export function FocusRoom({ initial, goalMin }: { initial: FocusView; goalMin: n
           <button className="btn-ghost" disabled={busy} onClick={() => act({ action: "skip" })}><SkipForward size={16} /> Skip</button>
         </div>
         <div className="mt-6 flex items-center gap-2" aria-label={`${t.round % t.longEvery} of ${t.longEvery} focus sessions before the long break`} role="img">
-          {Array.from({ length: t.longEvery }, (_, i) => <span key={i} className={cn("h-2.5 w-2.5 rounded-full transition", i < (t.mode === "LONG" ? t.longEvery : t.round % t.longEvery) ? "bg-electric-500 shadow-[0_0_8px_#2b8cff]" : "bg-slate-300 dark:bg-white/15")} />)}
+          {Array.from({ length: t.longEvery }, (_, i) => <span key={i} className={cn("h-2.5 w-2.5 rounded-full transition", i < (t.mode === "LONG" ? t.longEvery : t.round % t.longEvery) ? "bg-electric-500 shadow-[0_0_8px_#b83a55]" : "bg-slate-300 dark:bg-white/15")} />)}
         </div>
         {error && <p className="mt-4 text-sm text-rose-500" role="alert">{error}</p>}
       </div>

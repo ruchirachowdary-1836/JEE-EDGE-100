@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: { default: "JEE EDGE 100", template: "%s · JEE EDGE 100" },
   description: "JEE Main 2027 preparation: master notes, formula lab, interactive concept animations, chemistry lab and graded practice.",
 };
-export const viewport: Viewport = { themeColor: "#060a1c" };
+export const viewport: Viewport = { themeColor: "#1e0910" };
 
 const themeScript = `try{var t=localStorage.getItem('jee-theme');if(t!=='light'){document.documentElement.classList.add('dark')}}catch(e){document.documentElement.classList.add('dark')}`;
 

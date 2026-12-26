@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   icons: { icon: "/icon.svg" },
 };
 
-export const viewport: Viewport = { themeColor: "#060a1c" };
+export const viewport: Viewport = { themeColor: "#1e0910" };
 
 // Applies the saved theme before paint (dark by default) to avoid a flash.
 const themeScript = `try{var t=localStorage.getItem('jee-theme');if(t!=='light'){document.documentElement.classList.add('dark')}}catch(e){document.documentElement.classList.add('dark')}`;

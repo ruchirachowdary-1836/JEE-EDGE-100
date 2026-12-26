@@ -86,7 +86,7 @@ export default async function StudentRecord({ params }: { params: { source: stri
               </table></div>
             )}
           </Card>
-          {trend.length > 1 && <Card><h2 className="h2 mb-2">Marks over time</h2><p className="muted mb-2 text-sm">Percentage of maximum marks, latest {trend.length} exams.</p><BarSeries data={trend} xKey="exam" bars={[{ key: "Marks", color: "#2b8cff" }]} height={220} /></Card>}
+          {trend.length > 1 && <Card><h2 className="h2 mb-2">Marks over time</h2><p className="muted mb-2 text-sm">Percentage of maximum marks, latest {trend.length} exams.</p><BarSeries data={trend} xKey="exam" bars={[{ key: "Marks", color: "#b83a55" }]} height={220} /></Card>}
           {weak.length > 0 && <Card><h2 className="h2 mb-3">Weakest chapters</h2><ul className="space-y-2 text-sm">{weak.map((v) => <li key={v.subject + v.chapter} className="flex justify-between gap-3"><span className="font-semibold">{v.chapter} <span className="muted font-normal">{SUBJECT_NAME[v.subject]}</span></span><span className="shrink-0">{v.right} right of {v.n}</span></li>)}</ul><p className="muted mt-3 text-xs">From the latest {recent.length} {recent.length === 1 ? "exam" : "exams"}.</p></Card>}
         </div>
       </div>

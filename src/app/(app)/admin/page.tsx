@@ -31,7 +31,7 @@ export default async function AdminDashboard() {
         <Stat icon={<Hourglass size={18} />} label="Focus sessions" value={<CountUp value={s.focusSessions} />} hint={hours(s.focusSec)} />
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2"><h2 className="h2 mb-3">Answers per day</h2>{s.daily.some((d) => d.answers) ? <BarSeries data={s.daily} xKey="day" bars={[{ key: "answers", name: "Answers", color: "#2b8cff" }]} /> : <p className="muted py-16 text-center text-sm">No answers in the last 14 days.</p>}</Card>
+        <Card className="lg:col-span-2"><h2 className="h2 mb-3">Answers per day</h2>{s.daily.some((d) => d.answers) ? <BarSeries data={s.daily} xKey="day" bars={[{ key: "answers", name: "Answers", color: "#b83a55" }]} /> : <p className="muted py-16 text-center text-sm">No answers in the last 14 days.</p>}</Card>
         <Card>
           <h2 className="h2 mb-3">Subject engagement</h2>
           <p className="muted mb-4 text-xs">Last 30 days</p>
@@ -44,7 +44,7 @@ export default async function AdminDashboard() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card>
           <h2 className="h2 mb-1">Quiz performance</h2><p className="muted mb-3 text-xs">Share of correct answers, last 30 days</p>
-          {s.bySubject.some((x) => x.answers) ? <ColoredBars data={s.bySubject.filter((x) => x.answers).map((x) => ({ name: x.name, value: x.accuracy, color: SUBJECT_META[x.slug]?.color ?? "#2b8cff" }))} height={180} /> : <p className="muted py-10 text-center text-sm">No answers yet.</p>}
+          {s.bySubject.some((x) => x.answers) ? <ColoredBars data={s.bySubject.filter((x) => x.answers).map((x) => ({ name: x.name, value: x.accuracy, color: SUBJECT_META[x.slug]?.color ?? "#b83a55" }))} height={180} /> : <p className="muted py-10 text-center text-sm">No answers yet.</p>}
           <p className="mt-3 border-t border-[var(--border)] pt-3 text-sm"><strong>{s.exams}</strong> {s.exams === 1 ? "exam" : "exams"} finished{s.examAverage !== null && <>, average <strong>{s.examAverage}%</strong></>}. <Link href="/admin/results" className="link">Marks</Link></p>
         </Card>
         <Card>
