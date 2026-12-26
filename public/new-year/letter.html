@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A letter for you, before 2027 · Team JEE EDGE 100</title>
+<meta name="description" content="A New Year letter to students from Team JEE EDGE 100.">
+<meta name="theme-color" content="#fbf4e8">
+<link rel="icon" href="/icon.svg">
+<style>
+  :root { --ink: #51443a; --soft: #7a6650; --gold: #96702f; --line: #e5d6b6; --serif: "EB Garamond", Garamond, "Palatino Linotype", Palatino, Georgia, "Noto Serif", serif; }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; min-height: 100svh; background: #fbf4e8; color: var(--ink); font-family: var(--serif); display: grid; place-items: center; padding: 32px 18px; overflow-x: hidden; }
+  a { color: var(--gold); text-underline-offset: 4px; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 6px; border-radius: 6px; }
+
+  .sky { position: fixed; inset: 0; pointer-events: none; }
+  .sky svg { position: absolute; width: 18px; fill: #c9a35f; animation: twinkle 5s ease-in-out infinite; }
+  @keyframes twinkle { 0%, 100% { opacity: .75; transform: none; } 50% { opacity: .15; transform: scale(.7); } }
+
+  /* the sealed envelope */
+  .envelope { grid-area: 1 / 1; display: block; width: min(420px, 100%); text-align: center; transition: opacity .7s ease, transform .9s ease; }
+  .art { position: relative; display: block; aspect-ratio: 420 / 270; perspective: 1100px; filter: drop-shadow(0 16px 26px rgba(122, 96, 60, .16)); }
+  .art > * { position: absolute; }
+  .back { inset: 0; background: #ead9bd; border-radius: 10px; }
+  .sheet { z-index: 1; left: 7%; right: 7%; top: 6%; height: 86%; background: #fffdf8; border: 1px solid var(--line); border-radius: 5px; transition: transform 1.1s cubic-bezier(.3, .7, .2, 1) .55s; }
+  .front, .flap { inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .front { z-index: 2; }
+  .flap { z-index: 3; transform-origin: 50% 0; transition: transform .8s ease, z-index 0s .4s; }
+  .seal { z-index: 4; left: 50%; top: 56%; width: 62px; height: 62px; margin: -31px 0 0 -31px; transition: opacity .3s ease; animation: breathe 3.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.06); } }
+  .envelope em { display: block; overflow-wrap: anywhere; margin-top: 30px; font-size: 27px; }
+  .envelope small { display: block; margin-top: 6px; font-size: 18px; color: var(--soft); }
+  .opening .flap { transform: rotateX(180deg); z-index: 0; }
+  .opening .seal { opacity: 0; }
+  .opening .sheet { transform: translateY(-38%); }
+  .read .envelope { opacity: 0; transform: translateY(40px); pointer-events: none; visibility: hidden; transition: opacity .7s ease, transform .9s ease, visibility 0s .7s; }
+
+  /* the letter */
+  .letter:focus { outline: none; }
+  .letter { grid-area: 1 / 1; position: relative; width: min(620px, 100%); background: #fffdf8; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 18px 50px rgba(122, 96, 60, .13); padding: clamp(34px, 8vw, 68px) clamp(24px, 8vw, 66px); font-size: 20px; line-height: 1.65; }
+  .letter p + p, .letter h1 + p { margin-top: 1.05em; }
+  .letter h1 { font-size: 34px; font-style: italic; font-weight: 400; line-height: 1.25; }
+  .date { color: var(--soft); font-size: 18px; margin-bottom: 26px; }
+  .sign { font-size: 29px; font-style: italic; color: var(--gold); line-height: 1.3; }
+  .sign svg { display: block; width: 190px; margin-top: 2px; }
+  .sign path { fill: none; stroke: #c9a35f; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+  .after { margin-top: 38px; padding-top: 22px; border-top: 1px solid var(--line); font-size: 18px; color: var(--soft); display: flex; flex-wrap: wrap; gap: 8px 24px; }
+  .js:not(.read) .letter { display: none; }
+  html:not(.js) .envelope { display: none; }
+  .js.read .letter { animation: unfold 1.1s cubic-bezier(.2, .7, .2, 1); }
+  @keyframes unfold { from { opacity: 0; clip-path: inset(0 0 72% 0); transform: translateY(46px); } to { opacity: 1; clip-path: inset(0 0 0 0); transform: none; } }
+  .js.read .letter > * { animation: ink 1.1s ease both; animation-delay: calc(.6s + var(--n, 0) * .38s); }
+  @keyframes ink { from { opacity: 0; transform: translateY(8px); } }
+  .js.read .sign path { animation: pen 1.4s ease 5s both; }
+  @keyframes pen { from { stroke-dashoffset: 1; } }
+
+  @media (max-width: 480px) { .letter { font-size: 18.5px; } .letter h1 { font-size: 29px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+<script>document.documentElement.className = "js";</script>
+</head>
+<body>
+  <div class="sky" id="sky" aria-hidden="true"></div>
+
+  <button class="envelope" id="open" type="button">
+    <span class="art" aria-hidden="true">
+      <span class="back"></span>
+      <svg class="flap" viewBox="0 0 420 270"><path d="M8 2H412Q420 4 414 11L226 158Q210 170 194 158L6 11Q0 4 8 2Z" fill="#efdfc3" stroke="#dcc598" stroke-width="1.5"/></svg>
+      <span class="sheet"></span>
+      <svg class="front" viewBox="0 0 420 270"><path d="M0 10 210 160 420 10V260a10 10 0 0 1-10 10H10a10 10 0 0 1-10-10Z" fill="#f3e6cd" stroke="#dcc598" stroke-width="1.5"/><path d="M4 266 172 134M416 266 248 134" stroke="#dcc598" stroke-width="1.5"/></svg>
+      <svg class="seal" viewBox="-31 -31 62 62"><circle r="30" fill="#d3a59b"/><circle r="23" fill="none" stroke="#f2d9d1" stroke-width="1.5"/><path d="M0-13C1-3 3-1 13 0 3 1 1 3 0 13-1 3-3 1-13 0-3-1-1-3 0-13Z" fill="#fbf0ea"/></svg>
+    </span>
+    <em>A letter for <span id="for">you</span>, before 2027</em>
+    <small>Tap to open</small>
+  </button>
+
+  <main class="letter" id="letter" tabindex="-1">
+    <p class="date">December 2026</p>
+    <h1>Dear <span id="name">student</span>,</h1>
+    <p>Before you make a single resolution, we'd like you to look back for a minute.</p>
+    <p>Think of the chapter that made no sense in June and feels ordinary now. The morning you didn't want to sit down, and did. The doubt you finally asked out loud. Nobody gave you marks for any of that, but it is the real story of your year.</p>
+    <p>There were hard days in it too. A score you didn't want to show anyone. An evening when everybody else seemed to be miles ahead. We hope you were kind to yourself then, and if you weren't, you can start now. One test is a few hours of your life. One difficult chapter is a few pages. You are so much bigger than either.</p>
+    <p>So for 2027, we won't ask you to be perfect. Come back to your desk a little more often than you walk away from it. Keep the small promises you make to yourself. When something finally clicks, stop and enjoy it before you turn the page. And on the days you can't quite believe in yourself, borrow some of our belief until yours returns.</p>
+    <p>Sleep well. Eat properly. Call the people who love you. They were proud of you long before any rank.</p>
+    <p>Happy New Year. We can't wait to see who you become.</p>
+    <p class="sign">With love,<br>Team JEE EDGE 100<svg viewBox="0 0 190 16" aria-hidden="true"><path pathLength="1" d="M3 9C40 2 70 14 104 7S160 4 187 9"/></svg></p>
+    <p class="after"><a href="https://planner-27.onrender.com">Your 2027 planner</a><a href="https://two027-journal.onrender.com/">Your 2027 journal</a></p>
+  </main>
+
+<script>
+  const root = document.documentElement, sky = document.getElementById("sky"), letter = document.getElementById("letter");
+  [[8, 12], [21, 30], [12, 68], [30, 88], [72, 8], [88, 24], [80, 60], [92, 84], [50, 5], [63, 94]].forEach(([x, y], i) => {
+    sky.insertAdjacentHTML("beforeend", `<svg viewBox="-10 -10 20 20" style="left:${x}%;top:${y}%;width:${11 + (i % 3) * 5}px;animation-delay:${-i * 0.9}s"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg>`);
+  });
+  // The name comes after "#to=" in the link, so it is never sent to the server. Only letters are accepted; anything else keeps "student".
+  let to = "";
+  try { to = decodeURIComponent(location.hash.replace(/^#to=/, "").replace(/\+/g, " ")).trim(); } catch {}
+  if (location.hash.startsWith("#to=") && /^[\p{L}\p{M}][\p{L}\p{M} .'’-]{0,39}$/u.test(to)) for (const id of ["name", "for"]) document.getElementById(id).textContent = to;
+  [...letter.children].forEach((el, i) => el.style.setProperty("--n", i));
+  document.getElementById("open").addEventListener("click", () => {
+    if (root.classList.contains("opening")) return;
+    root.classList.add("opening");
+    setTimeout(() => { root.classList.add("read"); scrollTo(0, 0); letter.focus({ preventScroll: true }); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1500);
+  });
+</script>
+</body>
+</html>

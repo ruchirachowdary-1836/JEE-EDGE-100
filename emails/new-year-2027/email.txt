@@ -1,0 +1,35 @@
+Dear {{ contact.FIRSTNAME | default:"student" }},
+
+We hope this finds you with a warm cup of something and a few quiet minutes to yourself. It has been a long year. You've carried a lot of chapters, a lot of tests, and probably a few worries you never mentioned to anyone.
+
+So before the calendar turns, we wanted to give you something. Three small gifts, made with you in mind. They're yours to keep, and there's nothing you need to do in return.
+
+
+YOUR 2027 PLANNER
+For the days when everything feels like too much at once. Put your study schedule in one place, set your goals, build habits slowly, and watch the small ticks add up through the year.
+https://planner-27.onrender.com
+
+YOUR 2027 JOURNAL
+A quiet place that never gives you marks. There's a page for every day of 2027, for your thoughts, your little victories and the story of how you got here. One day you'll love reading it back.
+https://two027-journal.onrender.com/
+
+A LETTER FROM US
+We wrote you something for the last days of December. Open it when you have a minute to yourself, and keep it for the days you need it.
+https://jee-edge-100-sl1u.onrender.com/new-year/letter.html#to={{ contact.FIRSTNAME }}
+
+
+One more thing, and please hold on to it. Your JEE journey will never come down to one test, one bad day or one difficult chapter. Those things happen to every student, including the ones who look like they have it all worked out.
+
+What carries you is smaller and kinder than that. Showing up again tomorrow. Keeping a promise to yourself when nobody is checking. Solving a question that beat you last month, and letting yourself be happy about it. Trust the work you're putting in. It's changing you, even in the weeks when you can't see it.
+
+We hope 2027 is gentle with you. We hope it brings good sleep, clear mornings, and many moments when something finally makes sense.
+
+Happy New Year. We're so glad you're here.
+
+With love,
+Team JEE EDGE 100
+
+
+What you write in the planner and journal stays in your own browser, so use the same device and save a backup now and then.
+
+You're receiving this because you have an account at JEE EDGE 100 (https://jee-edge-100-sl1u.onrender.com). If you'd rather not get notes like this, reply with the word "stop" and we won't send any more.

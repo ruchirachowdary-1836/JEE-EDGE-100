@@ -11,3 +11,9 @@ pages-site/.next
 pages-site/out
 pages-site/next-env.d.ts
 pages-build.log
+
+# student addresses for email sending
+emails/**/students.csv
+emails/**/sent.log
+emails/**/stop.txt
+emails/**/sender.txt
