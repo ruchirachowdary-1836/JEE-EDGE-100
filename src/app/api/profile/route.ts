@@ -15,6 +15,11 @@ const profileSchema = z.object({
   dailyQuestionTarget: z.number().int().min(5).max(400),
   reviewDays: z.array(z.number().int().min(1).max(90)).min(2, "Use at least two review gaps").max(8).refine((d) => d.every((x, i) => i === 0 || x > d[i - 1]), "Each review gap must be longer than the one before").or(z.array(z.never()).length(0)).optional(),
   onBoards: z.boolean().optional(),
+  targetExam: z.enum(["MAIN", "ADVANCED", "BOTH"]).optional(),
+  advancedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date").nullable().optional(),
+  targetMainScore: z.number().int().min(0).max(300, "JEE Main is out of 300").nullable().optional(),
+  targetAdvancedScore: z.number().int().min(0).max(400).nullable().optional(),
+  prepLevel: z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"]).optional(),
 });
 
 export const PATCH = handler(async (req) => {
@@ -26,11 +31,10 @@ export const PATCH = handler(async (req) => {
   const { name, phone, className, school, city, state } = input;
   if (phone === "" && (await db.user.findUniqueOrThrow({ where: { id: user.id }, select: { phone: true } })).phone) throw new HttpError(400, "Enter a valid phone number.");
   await db.user.update({ where: { id: user.id }, data: { name, phone, className, school, city, state } });
-  await db.studentProfile.upsert({
-    where: { userId: user.id },
-    create: { userId: user.id, examDate, dailyHours: input.dailyHours, dailyQuestionTarget: input.dailyQuestionTarget, reviewDays: input.reviewDays, onBoards: input.onBoards },
-    update: { examDate, dailyHours: input.dailyHours, dailyQuestionTarget: input.dailyQuestionTarget, reviewDays: input.reviewDays, onBoards: input.onBoards },
-  });
+  const advancedDate = input.advancedDate ? new Date(`${input.advancedDate}T09:00:00+05:30`) : input.advancedDate === undefined ? undefined : null;
+  if (advancedDate && Number.isNaN(advancedDate.getTime())) throw new HttpError(400, "Invalid JEE Advanced date.");
+  const data = { examDate, advancedDate, dailyHours: input.dailyHours, dailyQuestionTarget: input.dailyQuestionTarget, reviewDays: input.reviewDays, onBoards: input.onBoards, targetExam: input.targetExam, targetMainScore: input.targetMainScore, targetAdvancedScore: input.targetAdvancedScore, prepLevel: input.prepLevel };
+  await db.studentProfile.upsert({ where: { userId: user.id }, create: { userId: user.id, ...data }, update: data });
   return { ok: true };
 });
 

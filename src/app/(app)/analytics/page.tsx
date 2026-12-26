@@ -4,8 +4,11 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { chapterScores, masteryFor } from "@/lib/learn";
 import { LEVELS } from "@/lib/mastery";
-import { accurateButSlow, byDifficulty, calendar, estimate, marksLost, oftenSkipped, selection, steadiness, timeSinks, type Ans, type MockAns } from "@/lib/insights";
+import { accurateButSlow, byDifficulty, calendar, estimate, marksLost, oftenSkipped, paceAccuracy, revisionEffect, selection, steadiness, timeSinks, type Ans, type MockAns } from "@/lib/insights";
 import { answersOpen, type ExamSummary, type MockPattern } from "@/lib/exam";
+import { readinessFor } from "@/lib/readiness-server";
+import { accessFor } from "@/lib/entitlements";
+import { ReadinessPanel } from "@/components/ReadinessPanel";
 import { maxMarks } from "@/lib/scoring";
 import { Card, PageHeader, ProgressBar, ProgressRing, Stat } from "@/components/ui";
 import { BarSeries, ColoredBars, LineSeries, RadarMastery } from "@/components/charts";
@@ -21,14 +24,18 @@ function List({ title, hint, rows, none }: { title: string; hint: string; rows: 
 
 export default async function AnalyticsPage() {
   const user = await requireUser(), uid = user.id;
-  const [mastery, attempts, mocks, repeated, revisions, totals] = await Promise.all([
+  const [mastery, attempts, mocks, repeated, revisions, totals, ready, trail, access] = await Promise.all([
     masteryFor(uid),
-    db.attempt.findMany({ where: { userId: uid }, orderBy: { createdAt: "asc" }, select: { isCorrect: true, timeTakenSec: true, createdAt: true, question: { select: { approxTimeSec: true, level: true, difficulty: true, subject: { select: { slug: true } }, chapter: { select: { slug: true, name: true } }, topic: { select: { slug: true, name: true } } } } } }),
+    db.attempt.findMany({ where: { userId: uid }, orderBy: { createdAt: "asc" }, select: { isCorrect: true, timeTakenSec: true, createdAt: true, questionId: true, question: { select: { approxTimeSec: true, level: true, difficulty: true, subject: { select: { slug: true } }, chapter: { select: { slug: true, name: true } }, topic: { select: { slug: true, name: true } } } } } }),
     db.mockAttempt.findMany({ where: { userId: uid, status: "SUBMITTED", score: { not: null } }, orderBy: { submittedAt: "asc" }, include: { mockExam: { select: { title: true, pattern: true, ranked: true, closesAt: true, durationMin: true } }, responses: { select: { isCorrect: true, marks: true, timeSpentSec: true, questionId: true } } } }),
     db.mistakeEntry.findMany({ where: { userId: uid, resolved: false, OR: [{ category: "CONCEPTUAL" }, { occurrences: { gt: 1 } }] }, orderBy: { occurrences: "desc" }, take: 6, select: { occurrences: true, question: { select: { id: true, conceptTested: true, topic: { select: { name: true, slug: true } } } } } }),
     db.studyEvent.findMany({ where: { userId: uid, kind: "REVISION", createdAt: { gte: new Date(Date.now() - 28 * 86400_000) } }, select: { createdAt: true } }),
     Promise.all([db.formula.count({ where: { publishStatus: "PUBLISHED" } }), db.reviewCard.count({ where: { userId: uid, cardType: "FORMULA", intervalDays: { gte: 7 } } })]),
+    readinessFor(uid),
+    db.readinessSnapshot.findMany({ where: { userId: uid }, orderBy: { day: "desc" }, take: 120, select: { exam: true, day: true, score: true } }),
+    accessFor(uid),
   ]);
+  const scoreDays = [...new Set(trail.map((t) => t.day))].sort().slice(-60).map((day) => ({ day: day.slice(5), Main: trail.find((t) => t.day === day && t.exam === "MAIN")?.score ?? null, Advanced: trail.find((t) => t.day === day && t.exam === "ADVANCED")?.score ?? null }));
   const asked = new Map((await db.question.findMany({ where: { id: { in: [...new Set(mocks.flatMap((m) => m.responses.map((r) => r.questionId)))] } }, select: { id: true, type: true, approxTimeSec: true, difficulty: true, subject: { select: { slug: true } }, chapter: { select: { slug: true, name: true } } } })).map((q) => [q.id, q]));
   const ans: Ans[] = attempts.map((a) => ({ ok: a.isCorrect, sec: a.timeTakenSec, target: a.question.approxTimeSec, topic: a.question.topic?.name ?? a.question.chapter.name, topicSlug: a.question.topic?.slug ?? "", chapter: a.question.chapter.name, chapterSlug: a.question.chapter.slug, subject: a.question.subject.slug, level: a.question.level, difficulty: a.question.difficulty, at: a.createdAt.getTime() }));
   // a ranked test joins the breakdown once its answers are open; its score shows at once
@@ -45,6 +52,7 @@ export default async function AnalyticsPage() {
   const weeks = calendar(perDay, istDay()), revisionDays = new Set(revisions.map((r) => istDay(r.createdAt))).size;
   const now = Date.now();
   const trend = Array.from({ length: 8 }, (_, i) => { const end = now - (7 - i) * 7 * 86400_000, l = ans.filter((a) => a.at > end - 7 * 86400_000 && a.at <= end); return { week: i === 7 ? "Now" : `−${7 - i}w`, Accuracy: l.length ? acc(l) : null, Questions: l.length }; });
+  const pace = paceAccuracy(ans), effect = revisionEffect(attempts.map((a) => ({ q: a.questionId, ok: a.isCorrect, at: a.createdAt.getTime() }))), deep = user.role === "ADMIN" || access.can("ANALYTICS_DEEP");
   const lost = marksLost(inTests), slow = accurateButSlow(ans.filter((a) => a.topicSlug)), sinks = timeSinks(ans.filter((a) => a.topicSlug)), skipped = oftenSkipped(inTests);
 
   return (
@@ -52,9 +60,13 @@ export default async function AnalyticsPage() {
       <PageHeader title="Rank Analytics" subtitle="Worked out from your saved answers and tests." actions={<Link href="/rankings" className="btn-ghost">Test rankings</Link>} />
       {!ans.length && !tests.length && <Card className="mb-6"><p className="text-sm">Answer a few questions in the <Link href="/gym" className="link">Question Gym</Link> and your charts will fill in.</p></Card>}
       <Panels label="Analytics" panels={[
-        { key: "readiness", label: "Readiness", content: <div className="space-y-6">
+        { key: "readiness", label: "Readiness", content: <div className="space-y-6" id="readiness">
+          {deep ? <>
+            <div className="grid gap-6 lg:grid-cols-2"><Card><ReadinessPanel r={ready.MAIN} /></Card><Card><ReadinessPanel r={ready.ADVANCED} /></Card></div>
+            <Card><h2 className="h2">How your readiness has moved</h2><p className="muted mb-3 text-sm">One point for each day you visit. The score is the sum of the parts above. It does not predict marks, a percentile or a rank.</p>{scoreDays.length > 1 ? <LineSeries data={scoreDays} xKey="day" lines={[{ key: "Main", name: "JEE Main", color: "#2b8cff" }, { key: "Advanced", name: "JEE Advanced", color: "#8b5cf6" }]} yMax={100} height={220} /> : <None>The line starts on your second day here.</None>}</Card>
+          </> : <Card><None>Readiness scores and their trend are part of premium access.</None></Card>}
           <div className="grid gap-6 lg:grid-cols-3">
-            <Card className="flex flex-col items-center text-center"><h2 className="h2 mb-3 self-start">Overall readiness</h2><ProgressRing value={readiness()} size={150} stroke={12} sub="of 100" /><p className="muted mt-3 text-xs">Your chapter scores, where chapters with more weight count more. You have tried {coverage}% of topics.</p></Card>
+            <Card className="flex flex-col items-center text-center"><h2 className="h2 mb-3 self-start">Chapter average</h2><ProgressRing value={readiness()} size={150} stroke={12} sub="of 100" /><p className="muted mt-3 text-xs">Your chapter scores, where chapters with more weight count more. You have tried {coverage}% of topics.</p></Card>
             <Card><h2 className="h2 mb-2">By subject</h2><RadarMastery data={SUBJECTS.map((s) => ({ subject: SUBJECT_META[s].name, value: readiness(s) }))} /></Card>
             <Card><h2 className="h2 mb-2">Next full paper</h2>{est ? <><div className="font-display text-4xl font-bold">{est.low} to {est.high}</div><p className="text-sm">out of 300, most likely near {est.mid}</p><p className="muted mt-3 text-xs">From your last {est.papers} full papers here. About 4 times in 5, a similar paper would land in this range. It is not a prediction of your JEE score, percentile or rank.</p></> : <None>Finish three full 300-mark papers in the <Link href="/exams" className="link">Exam Simulator</Link> to see a score range. You have {tests.filter((t) => t.s.max === 300).length}.</None>}</Card>
           </div>
@@ -71,6 +83,7 @@ export default async function AnalyticsPage() {
             <List title="Mistakes that repeat" hint="Wrong more than once, or marked as a concept problem" none="No repeated mistakes." rows={repeated.map((m) => ({ key: m.question.id, href: m.question.topic ? `/path/${m.question.topic.slug}` : "/mistakes", name: m.question.topic?.name ?? "Question", value: `${m.occurrences}×` }))} />
             <Card><h3 className="font-semibold">Choosing what to attempt</h3><p className="muted mb-3 text-xs">Across your tests</p>{inTests.length ? <dl className="space-y-2 text-sm">{([["Marks lost to negative marking", pick.negative], ["Wrong answers given in a hurry", `${pick.rushedWrong} of ${pick.wrong}`], ["Easy questions left blank", pick.easySkipped], ["Attempted", `${pick.tried} of ${pick.tried + pick.skipped}`]] as const).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt>{k}</dt><dd className="font-semibold">{v}</dd></div>)}</dl> : <None>Take a test to see this.</None>}</Card>
           </div>
+          <Card><h2 className="h2">Speed and accuracy</h2><p className="muted mb-3 text-sm">How often you are right at each pace, against the usual time for the question.</p>{pace.some((p) => p.n) ? <><BarSeries data={pace} xKey="pace" bars={[{ key: "accuracy", name: "Accuracy %", color: "#2b8cff" }]} yMax={100} /><p className="muted text-xs">{pace.map((p) => `${p.pace}: ${p.n}`).join(", ")} answers</p></> : <None>Answer some questions to see this.</None>}</Card>
           <div className="grid gap-6 lg:grid-cols-2">
             <Card><h2 className="h2 mb-2">Accuracy by level</h2><BarSeries data={byDifficulty(ans)} xKey="level" bars={[{ key: "accuracy", name: "Accuracy %", color: "#8b5cf6" }]} yMax={100} /><p className="muted text-xs">{byDifficulty(ans).map((d) => `${d.level}: ${d.n}`).join(", ")} answers</p></Card>
             <Card><h2 className="h2 mb-2">Accuracy by subject</h2><ColoredBars data={SUBJECTS.map((s) => ({ name: SUBJECT_META[s].name, value: acc(ans.filter((a) => a.subject === s)), color: SUBJECT_META[s].color }))} /><div className="mt-2 space-y-1 text-xs">{SUBJECTS.map((s) => { const l = ans.filter((a) => a.subject === s); return <div key={s} className="flex justify-between"><span>{SUBJECT_META[s].name}</span><span className="muted">{l.length} answers, {l.length ? fmtDuration(l.reduce((a, x) => a + x.sec, 0) / l.length) : "–"} each</span></div>; })}</div></Card>
@@ -82,6 +95,7 @@ export default async function AnalyticsPage() {
         </div> : <Card><None>No tests submitted yet. <Link href="/exams" className="link">Take one</Link>.</None></Card> },
         { key: "habits", label: "Habits", content: <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4"><Stat label="Answers given" value={ans.length} /><Stat label="Accuracy" value={ans.length ? `${acc(ans)}%` : "–"} /><Stat label="Days with revision" value={`${revisionDays} of 28`} /><Stat label="Formulas remembered" value={totals[1]} hint={`of ${totals[0]}, for a week or more`} /></div>
+          <Card><h2 className="h2">Is revision working?</h2><p className="muted mb-3 text-sm">Questions you first got wrong, then tried again at least a day later.</p>{effect.retried ? <ProgressBar value={Math.round((effect.fixed / effect.retried) * 100)} label={`${effect.fixed} of ${effect.retried} came right on the next try. ${effect.wrong - effect.retried} not tried again yet.`} color="bg-emerald-500" /> : <None>{effect.wrong ? <>You have {effect.wrong} to try again. Start in the <Link href="/mistakes" className="link">Mistake Notebook</Link>.</> : "Nothing to try again yet."}</None>}</Card>
           <Card><h2 className="h2 mb-3">Questions answered, last 12 weeks</h2><div className="overflow-x-auto"><div className="flex w-fit gap-1" role="img" aria-label={`${Object.keys(perDay).length} days with practice recorded`}>{weeks.map((w, i) => <div key={i} className="grid gap-1">{w.map((d, j) => <span key={j} title={d ? `${fmtDate(d.day)}: ${d.n}` : undefined} className={cn("h-5 w-5 rounded sm:h-6 sm:w-6", !d ? "opacity-0" : d.n === 0 ? "bg-[var(--surface-2)]" : "bg-electric-500")} style={d?.n ? { opacity: Math.min(1, 0.3 + d.n / 40) } : undefined} />)}</div>)}</div></div></Card>
           <div className="grid gap-6 lg:grid-cols-2"><Card><h2 className="h2 mb-2">Weekly accuracy</h2><LineSeries data={trend} xKey="week" lines={[{ key: "Accuracy", color: "#8b5cf6" }]} yMax={100} unit="%" /></Card><Card><h2 className="h2 mb-2">Questions per week</h2><BarSeries data={trend} xKey="week" bars={[{ key: "Questions", color: "#2b8cff" }]} /></Card></div>
         </div> },

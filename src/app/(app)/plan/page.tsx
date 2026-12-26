@@ -4,6 +4,7 @@ import { examDateFor } from "@/lib/queries";
 import { PHASES } from "@/lib/plan";
 import { PageHeader } from "@/components/ui";
 import { daysBetween, startOfIstDay, fmtDate } from "@/lib/utils";
+import { weekReport } from "@/lib/plan-server";
 import { PlanView, PlanSetup } from "./PlanClient";
 
 export const metadata = { title: "Study Planner" };
@@ -23,6 +24,7 @@ export default async function PlanPage() {
       initialCompleted={exam.profile?.completedChapterIds ?? []}
       hasPlan={!!plan}
       daysLeft={daysLeft}
+      goals={{ targetExam: exam.profile?.targetExam ?? "BOTH", prepLevel: exam.profile?.prepLevel ?? "INTERMEDIATE", main: exam.profile?.targetMainScore?.toString() ?? "", advanced: exam.profile?.targetAdvancedScore?.toString() ?? "", weak: exam.profile?.weakSubjects ?? [], strong: exam.profile?.strongSubjects ?? [] }}
     />
   );
   return (
@@ -37,6 +39,8 @@ export default async function PlanPage() {
           dailyHours={plan.dailyHours}
           tasks={plan.tasks.map((t) => ({ id: t.id, day: t.day, phase: t.phase, kind: t.kind, title: t.title, detail: t.detail, minutes: t.minutes, questionTarget: t.questionTarget, completed: !!t.completedAt, rescheduledFrom: t.rescheduledFrom, chapterSlug: t.chapter?.slug ?? null }))}
           setup={setup}
+          auto={!!(plan.basis as { auto?: boolean } | null)?.auto}
+          report={await weekReport(user.id)}
         />
       ) : setup}
     </div>

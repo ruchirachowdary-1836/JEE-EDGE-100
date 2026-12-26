@@ -9,11 +9,14 @@ import { api } from "@/lib/client";
 import { cn, fmtDuration, MISTAKE_LABELS } from "@/lib/utils";
 import { TYPE_LABEL, type QType } from "@/lib/advanced";
 import { MatchTable } from "@/components/MatchTable";
+import { Passage } from "@/components/Passage";
+import { ReportQuestion } from "@/components/ReportQuestion";
 import { Check } from "@/components/motion";
 import { SolutionSteps } from "@/components/StepReveal";
 
 export type CardQuestion = {
   id: string; type: QType; statement: string; matchLists?: unknown; level: number | null; difficulty: string; approxTimeSec: number;
+  exam?: string | null; passage?: { title: string; body: string } | null;
   source: string; pyqYear: number | null; pyqSession: string | null; pyqShift: string | null; sourceAttribution: string | null;
   chapter: { name: string; slug: string }; topic: { name: string; slug: string } | null;
   options: { id: string; label: string; text: string }[];
@@ -26,10 +29,11 @@ type Reveal = {
   related: { id: string; statement: string; topicSlug: string | null }[];
   levelUnlocked: number | null;
   xpGained: number;
+  mistakeCategory?: string | null;
 };
 
-export function QuestionCard({ q, index, context, path, bookmarked, lastResult, onAnswered }: {
-  q: CardQuestion; index?: number; context: "GYM" | "PYQ" | "REVISION" | "CHALLENGE"; bookmarked: boolean; path?: boolean;
+export function QuestionCard({ q, index, context, path, setId, bookmarked, lastResult, onAnswered }: {
+  q: CardQuestion; index?: number; context: "GYM" | "PYQ" | "REVISION" | "CHALLENGE"; bookmarked: boolean; path?: boolean; setId?: string;
   lastResult?: boolean | null; onAnswered?: (r: { isCorrect: boolean; levelUnlocked: number | null }) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
@@ -70,9 +74,10 @@ export function QuestionCard({ q, index, context, path, bookmarked, lastResult, 
     setBusy(true);
     try {
       const r = await api<Reveal>("/api/attempts", {
-        body: { questionId: q.id, context, path, selectedOptionId: q.type === "MCQ" || q.type === "MATCH" ? selected : null, selectedOptionIds: q.type === "MULTIPLE" ? multi : undefined, numericalResponse: q.type === "NUMERICAL" ? Number(num) : null, timeTakenSec: Math.round((Date.now() - start.current) / 1000) },
+        body: { questionId: q.id, context, path, setId, selectedOptionId: q.type === "MCQ" || q.type === "MATCH" ? selected : null, selectedOptionIds: q.type === "MULTIPLE" ? multi : undefined, numericalResponse: q.type === "NUMERICAL" ? Number(num) : null, timeTakenSec: Math.round((Date.now() - start.current) / 1000) },
       });
       setReveal(r);
+      setCategory(r.mistakeCategory ?? "");
       onAnswered?.({ isCorrect: r.isCorrect, levelUnlocked: r.levelUnlocked });
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
@@ -102,11 +107,12 @@ export function QuestionCard({ q, index, context, path, bookmarked, lastResult, 
         {q.level && <span className="chip bg-violet-500/10 text-violet-500">Level {q.level}</span>}
         <span className={cn("chip", q.difficulty === "EASY" ? "bg-emerald-500/10 text-emerald-600" : q.difficulty === "MEDIUM" ? "bg-amber-500/10 text-amber-600" : "bg-rose-500/10 text-rose-600")}>{q.difficulty.toLowerCase()}</span>
         <span className={cn("chip", optionType && q.type !== "MCQ" ? "bg-rose-500/10 text-rose-600 dark:text-rose-300" : "bg-[var(--surface-2)]")}>{TYPE_LABEL[q.type]}</span>
-        {q.source === "PYQ" && <span className="chip bg-electric-500/10 text-electric-600">JEE Main {q.pyqYear}{q.pyqSession ? ` · ${q.pyqSession}` : ""}{q.pyqShift ? ` · ${q.pyqShift}` : ""}</span>}
+        {q.source === "PYQ" && <span className="chip bg-electric-500/10 text-electric-600">{q.exam === "ADVANCED" ? "JEE Advanced" : "JEE Main"} {q.pyqYear}{q.pyqSession ? ` · ${q.pyqSession}` : ""}{q.pyqShift ? ` · ${q.pyqShift}` : ""}</span>}
         {lastResult !== undefined && lastResult !== null && !reveal && <span className={cn("chip", lastResult ? "bg-emerald-500/10 text-emerald-600" : "bg-rose-500/10 text-rose-600")}>last attempt: {lastResult ? "correct" : "incorrect"}</span>}
         <span className="muted ml-auto flex items-center gap-1"><Clock size={13} /> {fmtDuration(reveal ? 0 : elapsed)} / ~{fmtDuration(q.approxTimeSec)}</span>
       </div>
 
+      <Passage passage={q.passage} />
       <Rich text={q.statement} className="text-[15px]" />
       {q.type === "MATCH" && <MatchTable lists={q.matchLists} />}
       {q.type === "MULTIPLE" && !reveal && <p className="muted mt-2 text-xs">One or more options may be correct. Tick every option you are sure of: a wrong tick costs marks under the JEE Advanced scheme.</p>}
@@ -185,7 +191,7 @@ export function QuestionCard({ q, index, context, path, bookmarked, lastResult, 
           </section>
 
           <div className="rounded-xl border border-[var(--border)] p-3">
-            <div className="mb-2 flex items-center gap-1 text-xs font-bold uppercase"><NotebookPen size={13} /> {reveal.isCorrect ? "Was this a lucky guess?" : "Added to your mistake notebook — classify it"}</div>
+            <div className="mb-2 flex items-center gap-1 text-xs font-bold uppercase"><NotebookPen size={13} /> {reveal.isCorrect ? "Was this a lucky guess?" : reveal.mistakeCategory ? "Added to your mistake notebook. We guessed the type: change it if it is wrong" : "Added to your mistake notebook. Choose its type"}</div>
             <div className="grid gap-2 sm:grid-cols-[220px_1fr_auto]">
               <select className="input" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Mistake category">
                 <option value="">Choose error type…</option>
@@ -208,6 +214,7 @@ export function QuestionCard({ q, index, context, path, bookmarked, lastResult, 
           <div className="flex flex-wrap gap-2">
             <button className="btn-ghost" onClick={retry}>Try again</button>
             <BookmarkButton itemType="QUESTION" itemId={q.id} initial={bookmarked} small />
+            <ReportQuestion id={q.id} />
           </div>
         </div>
       )}

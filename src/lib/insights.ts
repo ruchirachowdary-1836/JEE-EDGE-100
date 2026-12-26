@@ -59,3 +59,14 @@ export function calendar(days: Record<string, number>, today: string, weeks = 12
   const end = new Date(`${today}T00:00:00Z`), back = (end.getUTCDay() + 6) % 7, from = end.getTime() - (back + (weeks - 1) * 7) * 86400_000;
   return Array.from({ length: weeks }, (_, w) => Array.from({ length: 7 }, (_, d) => { const day = new Date(from + (w * 7 + d) * 86400_000).toISOString().slice(0, 10); return day > today ? null : { day, n: days[day] ?? 0 }; }));
 }
+/** Accuracy at each pace: how long an answer took against the usual time for that question. */
+export function paceAccuracy(list: { ok: boolean; sec: number; target: number }[]) {
+  const timed = list.filter((x) => x.sec > 0 && x.target > 0);
+  return ([["Under half the time", 0, 0.5], ["Up to the usual time", 0.5, 1], ["Up to 1.5 times", 1, 1.5], ["Longer", 1.5, Infinity]] as const).map(([pace, lo, hi]) => { const g = timed.filter((x) => x.sec / x.target > lo && x.sec / x.target <= hi); return { pace, n: g.length, accuracy: g.length ? Math.round((g.filter((x) => x.ok).length / g.length) * 100) : 0 }; });
+}
+/** Of the questions first answered wrong and tried again at least a day later, how many came right on that next try. Oldest first. */
+export function revisionEffect(list: { q: string; ok: boolean; at: number }[]) {
+  const by = group(list, (x) => x.q).filter((g) => !g[0].ok);
+  const again = by.flatMap((g) => g.find((x) => x.at - g[0].at >= 86400_000) ?? []);
+  return { wrong: by.length, retried: again.length, fixed: again.filter((x) => x.ok).length };
+}

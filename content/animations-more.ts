@@ -186,10 +186,52 @@ export const MORE_ANIMATIONS: AnimationSeed[] = [
     realLife: "Working out whether a road will pass inside the range of a signal tower.",
     jee: "Use the distance from the centre. It is almost always quicker than solving the quadratic.",
   },
+  {
+    key: "limits", title: "Limits from both sides", subject: "mathematics", chapter: "limits-continuity-differentiability", topic: "limits-and-continuity",
+    intro: "Two points close in on the same x, one from each side. The limit exists only when they head for the same height.",
+    steps: [
+      { title: "Start apart", body: "The purple point is on the left of $a$ and the orange one on the right." },
+      { title: "Close in", body: "For $\\dfrac{\\sin x}{x}$ both heights go to 1, although the function has no value at 0." },
+      { title: "A hole", body: "$\\dfrac{x^2-1}{x-1}$ equals $x+1$ everywhere except at $x = 1$, so the limit there is 2." },
+      { title: "A jump", body: "$\\dfrac{|x|}{x}$ goes to $-1$ from the left and $1$ from the right, so the limit does not exist." },
+    ],
+    math: "$\\lim_{x\\to a}f(x) = L$ exactly when $\\lim_{x\\to a^-}f(x) = \\lim_{x\\to a^+}f(x) = L$. The function is continuous at $a$ when $f(a) = L$ too.",
+    realLife: "A speedometer shows a limit: distance over time as the time interval shrinks.",
+    jee: "Check both sides whenever a modulus, a greatest-integer function or a piecewise definition appears.",
+  },
+  {
+    key: "probability", title: "Dice and probability", subject: "mathematics", chapter: "statistics-probability", topic: "probability",
+    intro: "Throw dice again and again. The shares wander at first, then settle near the probabilities.",
+    steps: [
+      { title: "A few throws", body: "With 10 throws the bars are uneven. That does not mean the die is unfair." },
+      { title: "More throws", body: "The shares start to move towards $\\dfrac16$." },
+      { title: "Many throws", body: "After thousands of throws every bar is close to its line." },
+      { title: "Two dice", body: "Sums are not equally likely: 7 can happen in 6 ways out of 36, but 12 in only one." },
+    ],
+    math: "$P(E) = \\dfrac{\\text{favourable outcomes}}{\\text{all equally likely outcomes}}$. For two dice, $P(\\text{sum} = s) = \\dfrac{6-|s-7|}{36}$.",
+    realLife: "Insurance works because shares settle down over many customers, although one customer cannot be predicted.",
+    jee: "Count outcomes that are equally likely. For two dice those are the 36 ordered pairs, not the 11 sums.",
+  },
+  {
+    key: "mechanism", title: "SN1 and SN2 reactions", subject: "chemistry", chapter: "haloalkanes-haloarenes", topic: "haloalkanes-and-haloarenes",
+    intro: "Watch a hydroxide ion replace bromide in one step or in two, and follow the energy as it happens.",
+    steps: [
+      { title: "Before SN2", body: "The nucleophile comes in on the side opposite the leaving group." },
+      { title: "Transition state", body: "One bond is half made and the other half broken. The other three groups lie flat." },
+      { title: "Inversion", body: "The three groups have turned over, like an umbrella in the wind." },
+      { title: "SN1 instead", body: "The leaving group goes first and leaves a flat carbocation, which can be attacked from either side." },
+    ],
+    math: "SN2: rate $= k[RX][Nu^-]$. SN1: rate $= k[RX]$, because the slow step involves only the halide.",
+    realLife: "Many medicines work in one mirror-image form only, so chemists choose SN2 when they need to control the shape.",
+    jee: "SN2 is fastest for methyl and $1^\\circ$ halides because of less crowding. SN1 is fastest for $3^\\circ$, allylic and benzylic halides because the carbocation is stable.",
+  },
 ];
 
 /** One worked JEE-style example for each simulation, shown after its exam notes. */
 export const EXAMPLES: Record<string, string> = {
+  limits: "$\\lim_{x\\to0}\\dfrac{1-\\cos x}{x^2} = \\lim_{x\\to0}\\dfrac{2\\sin^2(x/2)}{x^2} = \\dfrac12$, the same from both sides.",
+  probability: "Two dice are thrown. $P(\\text{sum at least } 10) = \\dfrac{3+2+1}{36} = \\dfrac16$.",
+  mechanism: "Which reacts fastest by SN2: $CH_3Br$, $C_2H_5Br$ or $(CH_3)_3CBr$? $CH_3Br$, because its carbon is the least crowded.",
   projectile: "A ball is thrown at $20$ m/s at $30^\\circ$. Then $T = \\dfrac{2(20)(0.5)}{10} = 2$ s, $H = \\dfrac{10^2}{20} = 5$ m and $R = 20\\cos30^\\circ\\times2 = 20\\sqrt3$ m.",
   shm: "How long does a particle take to go from $x = A/2$ to $x = A$? On the circle this is a turn from $60^\\circ$ to $0^\\circ$, one sixth of a revolution, so the time is $T/6$.",
   efield: "Charges $4q$ and $q$ are $d$ apart. The field is zero at distance $x$ from $4q$ where $\\dfrac{4}{x^2} = \\dfrac{1}{(d-x)^2}$. So $x = 2(d-x)$ and $x = \\dfrac{2d}{3}$.",

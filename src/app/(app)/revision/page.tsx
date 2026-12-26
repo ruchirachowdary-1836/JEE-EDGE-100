@@ -56,6 +56,11 @@ export default async function RevisionPage({ searchParams }: { searchParams: { d
     return { day, label: at.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }), cards: cardDates.filter((c) => on(c.dueAt) === day).length, mistakes: mistakeDates.filter((m) => on(m.nextReviewAt) === day).length, topics: mastery.filter((t) => { const due = topicRevisionDue(t, gaps); return due && on(due) === day; }).slice(0, 4) };
   });
 
+  // exam priority: heavy chapters, low score, already started
+  const priority = [...scores.values()].filter((c) => c.tried > 0 || c.topics.some((t) => t.notesDone)).map((c) => ({ ...c, need: Math.round((c.planWeight * (100 - c.score)) / 5) })).sort((a, b) => b.need - a.need).slice(0, 6);
+  const start = startOfIstDay(), late = cardDates.filter((c) => c.dueAt < start).length, lateSlips = mistakeDates.filter((m) => m.nextReviewAt < start).length, lateTopics = mastery.filter((t) => { const due = topicRevisionDue(t, gaps); return due && due < start; }).length;
+  const week = ahead.slice(0, 7).reduce((a, d) => a + d.cards + d.mistakes + d.topics.length, 0), t0 = ahead[0];
+
   // Revision tracks built from chapter planning priority; topics with notes link to their revision sheet.
   const topicsWithNotes = chapters.flatMap((c) => c.topics.filter((t) => t.note?.publishStatus === "PUBLISHED").map((t) => ({ ...t, chapter: c.name, subject: c.subject.slug })));
   const bySubject = (s: string) => chapters.filter((c) => c.subject.slug === s);
@@ -89,6 +94,11 @@ export default async function RevisionPage({ searchParams }: { searchParams: { d
             <div className="muted text-sm">{d.n} cards · <span className="font-semibold text-amber-500">{d.due} due</span></div>
           </Link>
         ))}
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <Card><h2 className="h2 mb-3">What is waiting</h2><dl className="space-y-3 text-sm">{([["Overdue from earlier days", late + lateSlips + lateTopics], ["Due by the end of today", t0.cards + t0.mistakes + t0.topics.length], ["Due in the next 7 days", week]] as const).map(([k, n]) => <div key={k} className="flex justify-between gap-3"><dt>{k}</dt><dd className="font-display text-lg font-bold">{n}</dd></div>)}</dl><p className="muted mt-3 text-xs">Clear overdue mistakes first, then cards. Today&apos;s number includes the overdue ones.</p>{lateSlips > 0 && <Link href="/mistakes" className="btn-primary mt-3">Start with {lateSlips} {lateSlips === 1 ? "mistake" : "mistakes"}</Link>}</Card>
+        <Card className="lg:col-span-2"><h2 className="h2">Revise these for the exam</h2><p className="muted mb-3 text-sm">Chapters you have started, ordered by planning weight and how far the score is from full.</p>{priority.length ? <ul className="grid gap-2 sm:grid-cols-2">{priority.map((c) => <li key={c.slug}><Link href={`/chapter/${c.slug}`} className="flex justify-between gap-3 rounded-xl border border-[var(--border)] p-3 text-sm transition hover:border-electric-500"><span className="font-semibold">{c.name}</span><span className="muted shrink-0">score {c.score}, weight {c.planWeight} of 5</span></Link></li>)}</ul> : <p className="muted text-sm">Chapters appear here once you study or practise them.</p>}</Card>
       </div>
 
       <Card className="mt-6">

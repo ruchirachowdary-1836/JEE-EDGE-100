@@ -45,6 +45,11 @@ export const questionSchema = z
     pyqShift: z.string().max(60).optional().nullable(),
     pyqDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
     sourceAttribution: z.string().max(500).optional().nullable(),
+    /** MAIN, ADVANCED or BOTH; left out, it follows from the question type and level */
+    exam: z.enum(["MAIN", "ADVANCED", "BOTH"]).optional().nullable(),
+    /** paragraph-based questions: rows with the same title share one paragraph */
+    passageTitle: z.string().trim().max(200).optional().nullable(),
+    passageBody: z.string().trim().max(20000).optional().nullable(),
   })
   .superRefine((q, ctx) => {
     if (q.type !== "NUMERICAL") {
@@ -53,16 +58,18 @@ export const questionSchema = z
       if ((q.type === "MCQ" || q.type === "MATCH") && n !== 1) ctx.addIssue({ code: "custom", path: ["options"], message: "Exactly one option must be correct" });
       if (q.type === "MULTIPLE" && n < 1) ctx.addIssue({ code: "custom", path: ["options"], message: "At least one option must be correct" });
       if (q.type === "MATCH" && !q.matchLists) ctx.addIssue({ code: "custom", path: ["matchLists"], message: "Matching-list questions need List-I and List-II" });
-      if (q.type !== "MCQ" && q.source === "PYQ") ctx.addIssue({ code: "custom", path: ["type"], message: "JEE Main PYQs are single-correct or numerical" });
+      if (q.type !== "MCQ" && q.source === "PYQ" && q.exam !== "ADVANCED") ctx.addIssue({ code: "custom", path: ["type"], message: "JEE Main PYQs are single-correct or numerical. Set exam to ADVANCED for a JEE Advanced PYQ" });
     } else if (q.numericalAnswer === null || q.numericalAnswer === undefined) {
       ctx.addIssue({ code: "custom", path: ["numericalAnswer"], message: "Numerical questions need an answer" });
     }
     if (q.source === "PYQ") {
       if (!q.pyqYear) ctx.addIssue({ code: "custom", path: ["pyqYear"], message: "PYQs need the exam year" });
-      if (!q.pyqSession) ctx.addIssue({ code: "custom", path: ["pyqSession"], message: "PYQs need the session (e.g. January)" });
-      if (!q.pyqShift) ctx.addIssue({ code: "custom", path: ["pyqShift"], message: "PYQs need the shift" });
+      if (!q.pyqSession) ctx.addIssue({ code: "custom", path: ["pyqSession"], message: q.exam === "ADVANCED" ? "JEE Advanced PYQs need the paper (Paper 1 or Paper 2)" : "PYQs need the session (e.g. January)" });
+      if (!q.pyqShift && q.exam !== "ADVANCED") ctx.addIssue({ code: "custom", path: ["pyqShift"], message: "PYQs need the shift" });
       if (!q.sourceAttribution || q.sourceAttribution.trim().length < 5) ctx.addIssue({ code: "custom", path: ["sourceAttribution"], message: "PYQs need a source attribution (licensed/official source)" });
     }
+    if (q.passageBody && !q.passageTitle) ctx.addIssue({ code: "custom", path: ["passageTitle"], message: "Give the paragraph a title" });
+    if (q.exam === "MAIN" && (q.type === "MULTIPLE" || q.type === "MATCH")) ctx.addIssue({ code: "custom", path: ["exam"], message: "This question type is not used in JEE Main" });
     if (q.source === "PRACTICE" && !q.level) ctx.addIssue({ code: "custom", path: ["level"], message: "Practice questions need a Gym level (1–5)" });
   });
 

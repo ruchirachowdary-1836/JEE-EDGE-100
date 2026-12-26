@@ -25,6 +25,7 @@ export default async function SettingsPage() {
         reviewDays={profile?.reviewDays ?? []}
         defaultDays={settings.srs.mistakeReviewDays}
         onBoards={profile?.onBoards ?? true}
+        goals={{ targetExam: profile?.targetExam ?? "BOTH", prepLevel: profile?.prepLevel ?? "INTERMEDIATE", advancedDate: profile?.advancedDate ? new Date(profile.advancedDate.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10) : "", main: profile?.targetMainScore?.toString() ?? "", advanced: profile?.targetAdvancedScore?.toString() ?? "" }}
       />
     </div>
   );

@@ -6,8 +6,10 @@ import { Loader2, Trash2 } from "lucide-react";
 import { api } from "@/lib/client";
 import type { AdvancedPattern, ExamPattern } from "@/lib/config";
 
-export function MockBuilder({ pattern, advanced, chapters }: { pattern: ExamPattern; advanced: AdvancedPattern; chapters: { slug: string; name: string }[] }) {
+export function MockBuilder({ pattern, advanced: advanced1, advanced2, chapters }: { pattern: ExamPattern; advanced: AdvancedPattern; advanced2: AdvancedPattern; chapters: { slug: string; name: string }[] }) {
   const [paper, setPaper] = useState<"MAIN" | "ADVANCED">("MAIN");
+  const [paperNo, setPaperNo] = useState<1 | 2>(1);
+  const advanced = paperNo === 2 ? advanced2 : advanced1;
   const [series, setSeries] = useState("");
   const [chapterSlug, setChapter] = useState("");
   const [opens, setOpens] = useState("");
@@ -26,7 +28,7 @@ export function MockBuilder({ pattern, advanced, chapters }: { pattern: ExamPatt
   const [busy, setBusy] = useState(false);
   const build = async () => {
     setMsg(""); setBusy(true);
-    try { const r = await api<{ count: number }>("/api/admin/mocks", { body: { title, kind, durationMin: duration, sections: sections.filter((s) => paper === "ADVANCED" || s.mcq + s.numerical > 0), sources, onlyVerified, paper, series, chapterSlug, opensAt: iso(opens), closesAt: iso(closes), ranked, proctoring } }); setMsg(`Created as draft with ${r.count} questions. Publish it from the list.`); router.refresh(); }
+    try { const r = await api<{ count: number }>("/api/admin/mocks", { body: { title, kind, durationMin: duration, sections: sections.filter((s) => paper === "ADVANCED" || s.mcq + s.numerical > 0), sources, onlyVerified, paper, paperNo, series, chapterSlug, opensAt: iso(opens), closesAt: iso(closes), ranked, proctoring } }); setMsg(`Created as draft with ${r.count} questions. Publish it from the list.`); router.refresh(); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   return (
@@ -37,7 +39,7 @@ export function MockBuilder({ pattern, advanced, chapters }: { pattern: ExamPatt
         <div><label className="label">Duration (min)</label><input type="number" className="input" value={duration} onChange={(e) => setDuration(Number(e.target.value))} /></div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <div><label className="label" htmlFor="mb-paper">Paper</label><select id="mb-paper" className="input" value={paper} onChange={(e) => { const v = e.target.value as "MAIN" | "ADVANCED"; setPaper(v); setDuration(v === "ADVANCED" ? advanced.durationMin : pattern.durationMin); }}><option value="MAIN">JEE Main</option><option value="ADVANCED">JEE Advanced</option></select></div>
+        <div><label className="label" htmlFor="mb-paper">Paper</label><select id="mb-paper" className="input" value={paper === "MAIN" ? "0" : String(paperNo)} onChange={(e) => { const v = Number(e.target.value); setPaper(v ? "ADVANCED" : "MAIN"); if (v) setPaperNo(v as 1 | 2); setDuration(v === 2 ? advanced2.durationMin : v === 1 ? advanced1.durationMin : pattern.durationMin); }}><option value="0">JEE Main</option><option value="1">JEE Advanced Paper 1</option><option value="2">JEE Advanced Paper 2</option></select></div>
         <div><label className="label" htmlFor="mb-series">Series</label><select id="mb-series" className="input" value={series} onChange={(e) => setSeries(e.target.value)}><option value="">None</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="FULL">Full-length</option><option value="SUBJECT">Subject</option><option value="CHAPTER">Chapter</option></select></div>
         <div><label className="label" htmlFor="mb-opens">Opens</label><input id="mb-opens" type="datetime-local" className="input" value={opens} onChange={(e) => setOpens(e.target.value)} /></div>
         <div><label className="label" htmlFor="mb-closes">Closes</label><input id="mb-closes" type="datetime-local" className="input" value={closes} onChange={(e) => setCloses(e.target.value)} /></div>

@@ -43,6 +43,7 @@ export const MISTAKE_LABELS: Record<string, string> = {
   INTERPRETATION: "Question interpretation error",
   TIME_MANAGEMENT: "Time-management error",
   GUESSING: "Guessing error",
+  SILLY: "Silly mistake",
 };
 
 export const REVIEW_LABELS: Record<string, string> = {

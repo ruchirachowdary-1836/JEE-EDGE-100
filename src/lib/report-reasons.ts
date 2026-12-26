@@ -1,0 +1,1 @@
+export const REPORT_REASONS = { WRONG_ANSWER: "The marked answer is wrong", WRONG_SOLUTION: "The solution has a mistake", UNCLEAR: "The question is unclear or incomplete", TYPO: "Spelling or formula display", WRONG_TOPIC: "Wrong chapter, topic or level", OTHER: "Something else" } as const;

@@ -1,3 +1,4 @@
+import { fullStatement } from "@/lib/statement";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { Card, PageHeader, Stat, Empty } from "@/components/ui";
@@ -62,7 +63,7 @@ export default async function MistakesPage() {
           </div>
           <MistakeList ai={ai} entries={entries.map(({ question: { attempts, numericalAnswer, options, ...question }, ...e }) => ({ ...e, question: { ...question, options: options.map(({ id, label, text }) => ({ id, label, text })) }, last: attempts[0], numericalAnswer, all: options })).map((e) => ({
             causes: diagnose({ type: e.question.type, answer: e.numericalAnswer, given: e.last?.numericalResponse ?? null, optionNote: e.all.find((o) => o.id === e.last?.selectedOptionId)?.explanation ?? "", sec: e.last?.timeTakenSec ?? 0, target: e.question.approxTimeSec, occurrences: e.occurrences }),
-            id: e.id, questionId: e.questionId, statement: e.question.statement, chapter: e.question.chapter.name, topic: e.question.topic?.name ?? null,
+            id: e.id, questionId: e.questionId, statement: fullStatement(e.question), chapter: e.question.chapter.name, topic: e.question.topic?.name ?? null,
             selectedAnswer: e.selectedAnswer, correctAnswer: e.correctAnswer, category: e.category, observation: e.observation, occurrences: e.occurrences,
             resolved: e.resolved, due: !e.resolved && e.nextReviewAt <= now, nextReviewAt: e.nextReviewAt.toISOString(), reviewCount: e.reviewCount,
             solution: e.question.solution, concept: e.question.conceptTested, mistakes: e.question.commonMistakes,

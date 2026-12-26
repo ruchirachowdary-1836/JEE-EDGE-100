@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Clock, ChevronLeft, ChevronRight, CloudOff, Loader2, AlertTriangle, Maximize, User } from "lucide-react";
+import { Clock, ChevronLeft, ChevronRight, CloudOff, Loader2, AlertTriangle, Keyboard, Maximize, User } from "lucide-react";
 import { Rich, Inline } from "@/components/Rich";
 import { MatchTable } from "@/components/MatchTable";
+import { Passage } from "@/components/Passage";
 import { Proctor } from "@/components/exam/Proctor";
 import { Saver } from "@/components/exam/saver";
 import { canFullscreen, closeCamera, enterFullscreen, leaveFullscreen } from "@/components/exam/camera";
@@ -14,7 +15,7 @@ import { cn, SUBJECT_META } from "@/lib/utils";
 import type { QType, TypeMarks } from "@/lib/scoring";
 
 type State = "NOT_VISITED" | "NOT_ANSWERED" | "ANSWERED" | "MARKED" | "ANSWERED_MARKED";
-type Q = { id: string; section: string; type: QType; statement: string; matchLists?: unknown; options: { id: string; label: string; text: string }[]; selectedOptionId: string | null; selectedOptionIds: string[]; numericalResponse: number | null; state: State };
+type Q = { id: string; section: string; type: QType; statement: string; matchLists?: unknown; passage?: { title: string; body: string } | null; options: { id: string; label: string; text: string }[]; selectedOptionId: string | null; selectedOptionIds: string[]; numericalResponse: number | null; state: State };
 type Draft = { opt: string | null; many: string[]; num: string };
 const TYPE_TEXT: Record<QType, string> = { MCQ: "One correct option", MULTIPLE: "One or more correct options", MATCH: "Match the lists: one correct option", NUMERICAL: "Type a number" };
 const asDraft = (q?: Q): Draft => ({ opt: q?.selectedOptionId ?? null, many: q?.selectedOptionIds ?? [], num: q?.numericalResponse?.toString() ?? "" });
@@ -39,6 +40,9 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
   const [draft, setDraftState] = useState<Draft>(asDraft(initial[0]));
   const [waiting, setWaiting] = useState(0);
   const [full, setFull] = useState(true);
+  const [away, setAway] = useState(0);
+  const [awayShown, setAwayShown] = useState(false);
+  const [help, setHelp] = useState(false);
   const [leaveTry, setLeaveTry] = useState(false);
   const saver = useRef<Saver | null>(null);
   const draftKey = `jee-draft:${attemptId}`;
@@ -89,6 +93,16 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
     document.addEventListener("fullscreenchange", fs);
     return () => { window.removeEventListener("popstate", back); document.removeEventListener("fullscreenchange", fs); };
   }, []);
+
+  // without a camera check the page only notes when the test was left. It warns, and changes nothing else.
+  useEffect(() => {
+    if (proctor) return;
+    const tell = (kind: string) => api<{ interruptions?: number }>(`/api/exams/${attemptId}/events`, { body: { kind } }).then((r) => { if (r.interruptions !== undefined) setAway(r.interruptions); }, () => {});
+    const leftIt = (kind: string) => { if (submittedRef.current) return; setAwayShown(true); void tell(kind); };
+    const hidden = () => { if (document.hidden) leftIt("TAB_HIDDEN"); }, blur = () => { if (!document.hidden) leftIt("WINDOW_BLUR"); };
+    document.addEventListener("visibilitychange", hidden); window.addEventListener("blur", blur);
+    return () => { document.removeEventListener("visibilitychange", hidden); window.removeEventListener("blur", blur); };
+  }, [attemptId, proctor]);
 
   const submit = useCallback(async () => {
     if (submittedRef.current) return;
@@ -173,6 +187,26 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
     return c;
   }, [qs, idx]);
 
+  // letters, not numbers, so typing a numerical answer never triggers one
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || confirm || leaveTry || submitting) return;
+    if (help) { if (e.key === "Escape" || e.key === "?") setHelp(false); return; }
+    const box = e.target as HTMLElement;
+    if (box.tagName === "INPUT" && !["radio", "checkbox"].includes((box as HTMLInputElement).type)) { if (e.key === "Enter") { e.preventDefault(); saveNext(false); } return; }
+    const k = e.key.toLowerCase(), opt = /^[a-f]$/.test(k) ? cur.options[k.charCodeAt(0) - 97] : undefined;
+    if (opt && cur.type !== "NUMERICAL") setDraft({ ...draft, ...(cur.type === "MULTIPLE" ? { many: draft.many.includes(opt.id) ? draft.many.filter((x) => x !== opt.id) : [...draft.many, opt.id] } : { opt: opt.id }) });
+    else if (k === "s") saveNext(false);
+    else if (k === "m") saveNext(true);
+    else if (k === "x") clear();
+    else if (k === "arrowright" && box.tagName !== "INPUT") { if (idx < qs.length - 1) leave(idx + 1); }
+    else if (k === "arrowleft" && box.tagName !== "INPUT") { if (idx > 0) leave(idx - 1); }
+    else if (k === "?") setHelp(true);
+    else return;
+    e.preventDefault();
+  };
+  useEffect(() => { const on = (e: KeyboardEvent) => keys.current(e); window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on); }, []);
+
   const mm = Math.max(0, Math.floor(remaining / 60000));
   const ss = Math.max(0, Math.floor((remaining % 60000) / 1000));
   const hh = Math.floor(mm / 60);
@@ -187,6 +221,7 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
         </div>
         <div className="ml-auto flex items-center gap-2">
           {waiting > 0 && <span className="chip bg-amber-500/15 text-amber-700 dark:text-amber-300" role="status"><CloudOff size={13} /> {waiting} {waiting === 1 ? "answer" : "answers"} waiting to be sent</span>}
+          <button className="btn-ghost !py-1.5 text-xs" onClick={() => setHelp(true)}><Keyboard size={14} /> Shortcuts</button>
           {!full && !proctor && canFullscreen() && <button className="btn-ghost !py-1.5 text-xs" onClick={() => void enterFullscreen().catch(() => {})}><Maximize size={14} /> Full screen</button>}
         </div>
         <div className={cn("flex items-center gap-2 rounded-xl px-4 py-2 font-mono text-lg font-bold tabular-nums", low ? "bg-rose-500/15 text-rose-500" : "bg-electric-500/10 text-electric-600 dark:text-electric-300")} aria-live="polite">
@@ -212,6 +247,7 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
             <span className="muted">{TYPE_TEXT[cur.type]}</span>
           </div>
           <div className="flex-1 overflow-y-auto p-5">
+            <Passage passage={cur.passage} />
             <Rich text={cur.statement} className="text-[15px]" />
             {cur.type === "MATCH" && <MatchTable lists={cur.matchLists} />}
             {cur.type !== "NUMERICAL" ? (
@@ -247,6 +283,7 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
         </main>
 
         <aside className="card card-pad h-fit lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+          {!proctor && <p className="muted mb-3 text-xs">{away > 0 ? `You left this page ${away} ${away === 1 ? "time" : "times"}. ` : ""}This page notes when you switch tab or window. It cannot see phones, other devices or screenshots, and it never changes your marks.</p>}
           {proctor && <Proctor attemptId={attemptId} {...proctor} />}
           <div className="mb-3 grid grid-cols-2 gap-2 text-[11px]">
             {(Object.keys(STATE_LABEL) as State[]).map((s) => (
@@ -269,6 +306,19 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
         </aside>
       </div>
 
+      {awayShown && !proctor && !confirm && !leaveTry && !submitting && (
+        <div className="fixed inset-x-0 top-0 z-40 flex justify-center p-3" role="alert"><div className="card flex max-w-xl flex-wrap items-center gap-3 !border-amber-500 p-3 text-sm shadow-xl"><AlertTriangle size={18} className="shrink-0 text-amber-500" /><span className="flex-1">You left the test page. The timer kept running. This is noted on your result, but it does not change your marks.</span><button className="btn-primary !py-1.5" onClick={() => setAwayShown(false)}>Continue</button></div></div>
+      )}
+      {help && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" onClick={() => setHelp(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" className="card card-pad w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+            <h2 className="h2 mb-3">Keyboard shortcuts</h2>
+            <dl className="mb-4 grid grid-cols-[90px_1fr] gap-y-2 text-sm">{([["A to F", "Choose an option"], ["S", "Save and go to the next question"], ["M", "Save, mark for review and go on"], ["X", "Clear the answer"], ["← →", "Previous or next question"], ["Enter", "Save a typed number and go on"], ["?", "Open or close this list"]] as const).map(([k, l]) => <div key={k} className="contents"><dt><kbd className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-xs">{k}</kbd></dt><dd>{l}</dd></div>)}</dl>
+            <p className="muted mb-4 text-xs">The real exam may not offer these, so practise with the mouse as well.</p>
+            <button className="btn-primary w-full" autoFocus onClick={() => setHelp(false)}>Close</button>
+          </div>
+        </div>
+      )}
       {leaveTry && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="alertdialog" aria-labelledby="leave-title">
           <div className="card card-pad w-full max-w-md">

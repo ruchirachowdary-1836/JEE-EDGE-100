@@ -42,7 +42,7 @@ export function parseXlsx(bytes: Uint8Array): string[][] {
   return rows.filter((r) => r.some((x) => x.trim()));
 }
 
-export const COLUMNS = ["source", "type", "chapterSlug", "topicSlug", "level", "difficulty", "statement", "optionA", "optionB", "optionC", "optionD", "correct", "whyA", "whyB", "whyC", "whyD", "numericalAnswer", "tolerance", "solution", "conceptTested", "formulaUsed", "whyFormula", "altMethod", "commonMistakes", "approxTimeSec", "pyqYear", "pyqSession", "pyqShift", "pyqDate", "sourceAttribution"] as const;
+export const COLUMNS = ["source", "type", "chapterSlug", "topicSlug", "level", "difficulty", "statement", "optionA", "optionB", "optionC", "optionD", "correct", "whyA", "whyB", "whyC", "whyD", "numericalAnswer", "tolerance", "solution", "conceptTested", "formulaUsed", "whyFormula", "altMethod", "commonMistakes", "approxTimeSec", "pyqYear", "pyqSession", "pyqShift", "pyqDate", "sourceAttribution", "exam", "passageTitle", "passageBody"] as const;
 
 /** Turns sheet rows, with the column names in the first row, into questions for the importer. The server checks each one. */
 export function rowsToQuestions(rows: string[][]) {
@@ -62,6 +62,7 @@ export function rowsToQuestions(rows: string[][]) {
       options: type === "NUMERICAL" ? [] : (["A", "B", "C", "D"] as const).flatMap((L) => (get(`option${L}`) ? [{ text: get(`option${L}`), isCorrect: right.has(L), explanation: get(`why${L}`) }] : [])),
       numericalAnswer: num("numericalAnswer"), ...(num("tolerance") !== null ? { numericalTolerance: num("tolerance") } : {}), solution: get("solution"), conceptTested: get("conceptTested"), formulaUsed: get("formulaUsed"), whyFormula: get("whyFormula"), altMethod: get("altMethod") || null, commonMistakes: get("commonMistakes"),
       ...(num("approxTimeSec") !== null ? { approxTimeSec: num("approxTimeSec") } : {}), pyqYear: num("pyqYear"), pyqSession: get("pyqSession") || null, pyqShift: get("pyqShift") || null, pyqDate: date || null, sourceAttribution: get("sourceAttribution") || null,
+      exam: get("exam").toUpperCase() || null, passageTitle: get("passageTitle") || null, passageBody: get("passageBody") || null,
     };
   });
 }

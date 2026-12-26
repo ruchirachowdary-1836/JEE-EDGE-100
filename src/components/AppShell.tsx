@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Wallpaper } from "@/components/Wallpaper";
 import { Fold } from "@/components/motion";
+import { NoteBell } from "@/components/NoteBell";
 import { clearPacks } from "@/lib/offline";
 
 type Item = { href: string; label: string; icon: LucideIcon; about?: string };
@@ -31,10 +32,12 @@ const NAV: Section[] = [
     { href: "/downloads", label: "Offline Study", icon: Download, about: "Save chapters on this device" },
   ]},
   { group: "Practise", icon: Dumbbell, also: ["/q"], items: [
+    { href: "/practice", label: "Adaptive Practice", icon: Sparkles, about: "Sets built from your scores" },
     { href: "/gym", label: "Question Gym", icon: Dumbbell, about: "Questions by topic, in five levels" },
     { href: "/bank", label: "Question Search", icon: Search, about: "Find a question or a note" },
-    { href: "/pyq", label: "PYQ Library", icon: Archive, about: "Past JEE Main papers" },
+    { href: "/pyq", label: "PYQ Library", icon: Archive, about: "Past papers and question trends" },
     { href: "/quiz", label: "Quiz Generator", icon: ListChecks, about: "A quick quiz on what you choose" },
+    { href: "/advanced", label: "Advanced Arena", icon: Trophy, about: "JEE Advanced formats and part marks" },
     { href: "/arena", label: "Formula Arena", icon: Swords, about: "Race the clock on formulas" },
   ]},
   { group: "Test", icon: Timer, items: [
@@ -80,6 +83,7 @@ const ADMIN_NAV: { group: string; items: Item[] }[] = [
     { href: "/admin/flashcards", label: "Flashcards", icon: Layers },
     { href: "/admin/formulas", label: "Formulas", icon: Sigma },
     { href: "/admin/questions", label: "Questions & PYQs", icon: FileQuestion },
+    { href: "/admin/reports", label: "Question reports", icon: Flag },
     { href: "/admin/questions/quality", label: "Quality checks", icon: ShieldCheck },
     { href: "/admin/animations", label: "Interactive lessons", icon: Clapperboard },
     { href: "/admin/mocks", label: "Mock exams", icon: Timer },
@@ -248,7 +252,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{user.name}</span><span className="muted block text-xs">Profile and settings</span></span>
         <Settings size={16} className="muted transition-transform duration-500 group-hover:rotate-90" />
       </Link>
-      <div className="mt-2 flex gap-2"><button onClick={logout} className="btn-ghost flex-1"><LogOut size={16} /> Log out</button><ThemeToggle /></div>
+      <div className="mt-2 flex gap-2"><button onClick={logout} className="btn-ghost flex-1"><LogOut size={16} /> Log out</button><NoteBell up /><ThemeToggle /></div>
       {logoutFailed && <p className="mt-2 text-xs text-rose-500" role="alert">Could not log out. Check your connection and try again.</p>}
     </div>
   );
@@ -268,7 +272,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
       {/* mobile top bar */}
       <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)]/90 px-4 py-3 backdrop-blur lg:hidden">
         <Logo />
-        <button className="btn-ghost !px-2.5" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={18} /></button>
+        <div className="flex gap-2"><NoteBell /><button className="btn-ghost !px-2.5" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={18} /></button></div>
       </header>
       <AnimatePresence>
         {open && (

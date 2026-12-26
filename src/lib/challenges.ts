@@ -65,9 +65,13 @@ export async function missionsFor(userId: string) {
 
 export type BoardRow = { userId: string; name: string; points: number; solved: number; rank: number };
 /** This week's points: each question counts once, by its level. Time spent, page views and repeats count for nothing. */
-export async function weeklyBoard(): Promise<BoardRow[]> {
-  const since = weekOpens();
-  const right = await db.attempt.findMany({ where: { isCorrect: true, createdAt: { gte: since, lt: new Date(since.getTime() + WEEK) }, user: { role: "STUDENT" } }, distinct: ["userId", "questionId"], select: { userId: true, questionId: true, question: { select: { level: true } }, user: { select: { name: true, profile: { select: { onBoards: true } } } } } });
+export const weeklyBoard = (subject?: string) => pointsBoard(weekOpens(), new Date(weekOpens().getTime() + WEEK), subject);
+/** The same points over the calendar month, in Indian time. */
+export const monthlyBoard = (subject?: string) => pointsBoard(monthOpens(), new Date(Date.now() + 60_000), subject);
+export const monthOpens = (day = istDay()) => new Date(`${day.slice(0, 7)}-01T00:00:00+05:30`);
+
+async function pointsBoard(since: Date, until: Date, subject?: string): Promise<BoardRow[]> {
+  const right = await db.attempt.findMany({ where: { isCorrect: true, createdAt: { gte: since, lt: until }, user: { role: "STUDENT" }, ...(subject ? { question: { subject: { slug: subject } } } : {}) }, distinct: ["userId", "questionId"], select: { userId: true, questionId: true, question: { select: { level: true } }, user: { select: { name: true, profile: { select: { onBoards: true } } } } } });
   const fresh = right.filter((r) => !isSample(r.userId));
   const users = [...new Set(fresh.map((r) => r.userId))];
   const before = new Set((await db.attempt.findMany({ where: { userId: { in: users }, questionId: { in: [...new Set(fresh.map((r) => r.questionId))] }, isCorrect: true, createdAt: { lt: since } }, distinct: ["userId", "questionId"], select: { userId: true, questionId: true } })).map((r) => `${r.userId}:${r.questionId}`));
@@ -80,6 +84,22 @@ export async function weeklyBoard(): Promise<BoardRow[]> {
   }
   const rows = [...by].map(([userId, u]) => ({ userId, ...u })).sort((a, b) => b.points - a.points);
   return rows.map((r) => ({ ...r, rank: 1 + rows.filter((x) => x.points > r.points).length }));
+}
+
+export const IMPROVE_MIN = 20;
+export type ImproveRow = { userId: string; name: string; before: number; now: number; gain: number; rank: number };
+/** Who raised their accuracy most: the last 14 days against the 14 before, with enough different questions in both. */
+export async function improvementBoard(): Promise<ImproveRow[]> {
+  const cut = new Date(startOfIstDay().getTime() - 13 * 86400_000), from = new Date(cut.getTime() - 14 * 86400_000);
+  const rows = await db.$queryRaw<{ userId: string; late: boolean; n: number; ok: number }[]>`
+    SELECT f."userId", f."createdAt" >= ${cut} AS late, COUNT(*)::int AS n, (COUNT(*) FILTER (WHERE f."isCorrect"))::int AS ok
+    FROM (SELECT DISTINCT ON (a."userId", a."questionId") a."userId", a."isCorrect", a."createdAt" FROM "Attempt" a JOIN "User" u ON u.id = a."userId" AND u.role = 'STUDENT' ORDER BY a."userId", a."questionId", a."createdAt") f
+    WHERE f."createdAt" >= ${from} GROUP BY 1, 2 HAVING COUNT(*) >= ${IMPROVE_MIN}`;
+  const ids = [...new Set(rows.map((r) => r.userId))].filter((id) => !isSample(id) && rows.filter((r) => r.userId === id).length === 2);
+  const users = new Map((await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, profile: { select: { onBoards: true } } } })).map((u) => [u.id, u]));
+  const pct = (id: string, late: boolean) => { const r = rows.find((x) => x.userId === id && x.late === late)!; return Math.round((r.ok / r.n) * 100); };
+  const list = ids.map((id) => { const before = pct(id, false), now = pct(id, true); return { userId: id, name: boardName(users.get(id)!), before, now, gain: now - before }; }).filter((r) => r.gain > 0).sort((a, b) => b.gain - a.gain);
+  return list.map((r) => ({ ...r, rank: 1 + list.filter((x) => x.gain > r.gain).length }));
 }
 
 /** Best finished Formula Arena run of each student this week. */

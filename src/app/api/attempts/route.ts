@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { MistakeCategory } from "@prisma/client";
+import { autoCategory } from "@/lib/mistake-category";
 import { db } from "@/lib/db";
 import { apiUser, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
@@ -16,6 +18,8 @@ const schema = z.object({
   context: z.enum(["GYM", "PYQ", "REVISION", "CHALLENGE"]),
   /** a learning-path question: it has no level lock, and a wrong answer still goes to the notebook */
   path: z.boolean().optional(),
+  /** the practice set this question was opened from */
+  setId: z.string().max(60).optional(),
   selectedOptionId: z.string().nullable().optional(),
   /** MULTIPLE questions: every option ticked */
   selectedOptionIds: z.array(z.string()).max(10).optional(),
@@ -42,8 +46,13 @@ export const POST = handler(async (req) => {
   await blockDuringMock(user.id, q.id);
   if (input.context === "CHALLENGE" && !(await inChallenge(q.id))) throw new HttpError(400, "This question is not in the current challenge.");
 
-  // Enforce Gym level locks on the server, not just in the UI.
-  if (input.context === "GYM" && q.topicId && q.level && q.level > 1) {
+  const set = input.setId ? await db.practiceSet.findUnique({ where: { id: input.setId } }) : null;
+  if (input.setId) {
+    if (!set || set.userId !== user.id || !set.questionIds.includes(q.id)) throw new HttpError(404, "This question is not in that practice set.");
+    if (set.durationMin && Date.now() > set.startedAt.getTime() + set.durationMin * 60_000 + 15_000) throw new HttpError(409, "The time for this set is over.");
+  }
+  // Enforce Gym level locks on the server, not just in the UI. A set the student built has no locks.
+  if (input.context === "GYM" && !set && q.topicId && q.level && q.level > 1) {
     const s = (await topicStats(user.id, [q.topicId])).get(q.topicId);
     if ((s?.levelUnlocked ?? 1) < q.level) throw new HttpError(403, `Level ${q.level} is locked. Clear level ${q.level - 1} first.`);
   }
@@ -88,20 +97,24 @@ export const POST = handler(async (req) => {
     data: {
       userId: user.id, questionId: q.id, context: input.context, isCorrect, timeTakenSec: input.timeTakenSec,
       selectedOptionId: q.type === "MULTIPLE" ? null : input.selectedOptionId ?? null, selectedOptionIds: q.type === "MULTIPLE" ? input.selectedOptionIds ?? [] : [],
-      numericalResponse: input.numericalResponse ?? null, marks,
+      numericalResponse: input.numericalResponse ?? null, marks, setId: set?.id ?? null,
       // a device clock can be wrong: accept times from the last 30 days, never the future
       ...(input.offline ? { clientId: input.offline.id, createdAt: new Date(Math.min(Date.now(), Math.max(Date.now() - 30 * 86400_000, input.offline.at))) } : {}),
     },
   });
   if (!stored.count) return { already: true };
 
+  let category: MistakeCategory | null = null;
   // REVISION re-attempts are scheduled from the mistake notebook, which records their outcome itself.
   if (!isCorrect && (input.context !== "REVISION" || input.path)) {
     const next = new Date(Date.now() + ((await reviewDaysFor(user.id))[0] ?? 1) * 86400_000);
+    const where = { userId_questionId: { userId: user.id, questionId: q.id } }, old = await db.mistakeEntry.findUnique({ where, select: { categoryBy: true, occurrences: true } });
+    category = autoCategory({ type: q.type, answer: q.numericalAnswer, given: input.numericalResponse ?? null, optionNote: q.options.find((o) => o.id === input.selectedOptionId)?.explanation ?? "", sec: input.timeTakenSec, target: q.approxTimeSec, occurrences: (old?.occurrences ?? 0) + 1, solvedBefore });
+    const guess = old?.categoryBy === "STUDENT" ? {} : { category, categoryBy: "AUTO" };
     await db.mistakeEntry.upsert({
-      where: { userId_questionId: { userId: user.id, questionId: q.id } },
-      create: { userId: user.id, questionId: q.id, selectedAnswer: selectedText, correctAnswer: correctAnswerText, nextReviewAt: next },
-      update: { selectedAnswer: selectedText, occurrences: { increment: 1 }, resolved: false, reviewCount: 0, nextReviewAt: next },
+      where,
+      create: { userId: user.id, questionId: q.id, selectedAnswer: selectedText, correctAnswer: correctAnswerText, nextReviewAt: next, category, categoryBy: "AUTO" },
+      update: { ...guess, selectedAnswer: selectedText, occurrences: { increment: 1 }, resolved: false, reviewCount: 0, nextReviewAt: next },
     });
   }
 
@@ -118,7 +131,8 @@ export const POST = handler(async (req) => {
 
   const levelUnlocked = q.topicId ? (await topicStats(user.id, [q.topicId])).get(q.topicId)?.levelUnlocked ?? 1 : null;
 
-  const reveal: Reveal & { levelUnlocked: number | null; xpGained: number } = {
+  const reveal: Reveal & { levelUnlocked: number | null; xpGained: number; mistakeCategory: MistakeCategory | null } = {
+    mistakeCategory: category,
     isCorrect, xpGained, marks, markScheme: q.type === "MULTIPLE" ? ADVANCED_SCHEME.multiple.note : q.type === "MATCH" ? ADVANCED_SCHEME.match.note : null, correctOptionId: correct?.id ?? null, correctAnswerText, numericalAnswer: q.numericalAnswer,
     solution: q.solution, conceptTested: q.conceptTested, formulaUsed: q.formulaUsed, whyFormula: q.whyFormula,
     altMethod: q.altMethod, commonMistakes: q.commonMistakes, prerequisites, approxTimeSec: q.approxTimeSec,

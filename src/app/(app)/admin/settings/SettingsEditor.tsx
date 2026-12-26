@@ -8,6 +8,9 @@ import type { AppSettings } from "@/lib/config";
 const DESCRIPTIONS: Record<keyof AppSettings, string> = {
   examPattern: "Questions per subject, duration and marking scheme used by the simulator and the full-mock assembler.",
   advancedPattern: "Questions of each type per subject and marks for each type in a JEE Advanced style paper. Check it against the current official paper.",
+  advancedPattern2: "The same for Paper 2. The starting values are not taken from an official paper: check them before you publish a Paper 2 mock.",
+  readiness: "How much each part counts in the JEE Main and JEE Advanced readiness scores. Each set must add up to 100.",
+  plans: "Free and premium access. While \"enabled\" is false every student gets everything. Turning it on limits the features listed in premiumFeatures (ADVANCED_ARENA, ANALYTICS_DEEP, OFFLINE) to premium accounts. No payment is taken here.",
   proctor: "Camera-checked tests: warnings before an attempt is flagged, face check on or off, seconds between saved pictures (0 saves none) and days before pictures are deleted.",
   ai: "AI help: on or off, and how many requests each student may make in a day. It also needs an API key on the server.",
   examDates: "Preset exam dates students can choose for their countdown.",

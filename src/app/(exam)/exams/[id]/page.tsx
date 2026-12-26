@@ -17,7 +17,7 @@ export default async function ExamRoom({ params }: { params: { id: string } }) {
         include: {
           items: {
             orderBy: { order: "asc" },
-            include: { question: { select: { id: true, type: true, statement: true, matchLists: true, options: { select: { id: true, label: true, text: true }, orderBy: { order: "asc" } } } } },
+            include: { question: { select: { id: true, type: true, statement: true, matchLists: true, passage: { select: { title: true, body: true } }, options: { select: { id: true, label: true, text: true }, orderBy: { order: "asc" } } } } },
           },
         },
       },
@@ -45,7 +45,7 @@ export default async function ExamRoom({ params }: { params: { id: string } }) {
       questions={attempt.mockExam.items.map((it) => {
         const r = resp.get(it.questionId);
         return {
-          id: it.question.id, section: it.section, type: it.question.type, statement: it.question.statement, matchLists: it.question.matchLists, options: it.question.options,
+          id: it.question.id, section: it.section, type: it.question.type, statement: it.question.statement, matchLists: it.question.matchLists, passage: it.question.passage, options: it.question.options,
           selectedOptionId: r?.selectedOptionId ?? null, selectedOptionIds: r?.selectedOptionIds ?? [], numericalResponse: r?.numericalResponse ?? null, state: r?.state ?? "NOT_VISITED",
         };
       })}
