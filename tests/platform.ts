@@ -216,6 +216,22 @@ async function main() {
     must(await admin.req("POST", "/api/admin/questions", { questions: [q] }), 409, "copy imported"); const bad = must(await admin.req("PUT", "/api/admin/questions", { ...q, options: q.options.map((o) => ({ ...o, text: "Same" })) }), 200, "draft").id; must(await admin.req("POST", "/api/admin/review", { model: "question", id: bad, publishStatus: "PUBLISHED" }), 400, "broken question published");
     expect((await db.auditLog.count({ where: { target: `question:${id}` } })) === 2, "not logged"); for (const x of [id, bad]) must(await admin.req("DELETE", `/api/admin/questions?id=${x}`), 200, "delete");
   });
+  await check("students get a lasting roll number and an ID card once their class and college are known", async () => {
+    const setClass = async (c: Client, className: string, school = "Test College") => must(await c.req("PATCH", "/api/profile", { name: `Test ${c.label.toUpperCase()}`, className, school, examDate: "2028-01-20", dailyHours: 6, dailyQuestionTarget: 60 }), 200, "profile");
+    const roll = async (c: Client) => (await db.user.findUniqueOrThrow({ where: { id: ids[c.label] } })).rollNo;
+    const home = async (c: Client) => String((await c.req("GET", "/dashboard")).body);
+    expect((await home(D)).includes("Add your class and college"), "no request for class and college"); expect((await roll(D)) === null, "roll number before the class is known");
+    await Promise.all([setClass(A, "Class 12"), setClass(B, "Class 12"), setClass(C, "Class 11"), setClass(D, "Class 12 passed (repeater)")]);
+    const [a, b, c, d] = await Promise.all([A, B, C, D].map(roll)), year = Number(a?.slice(0, 2));
+    expect([a, b, c, d].every((r) => /^\d\dJE\d{3,}$/.test(r ?? "")), `format ${[a, b, c, d]}`); expect(new Set([a, b, c, d]).size === 4, `repeated number ${[a, b, c, d]}`);
+    expect(b!.startsWith(`${year}JE`) && d!.startsWith(`${year}JE`) && c!.startsWith(`${year + 1}JE`), `batch ${[a, b, c, d]}`);
+    const page = await home(A); for (const s of [a!, "Test College", "jee.edge100@gmail.com", "Founder"]) expect(page.includes(s), `card has no ${s}`);
+    await setClass(A, "Class 12 passed (repeater)", "Another College"); expect((await roll(A)) === a, "roll number changed within the batch");
+    await setClass(A, "Class 11"); const moved = await roll(A); expect(moved!.startsWith(`${year + 1}JE`) && moved !== c, `corrected class kept ${moved}`);
+    await setClass(D, "", ""); expect((await home(D)).includes("Add your class and college") && (await roll(D)) === d, "emptied details");
+    expect(String((await admin.req("GET", `/admin/students?q=${b}`)).body).includes(b!), "admin cannot search by roll number");
+    return [a, b, c, d, moved].join(", ");
+  });
   await check("announcements reach the dashboard and go when deleted", async () => {
     const id = must(await admin.req("POST", "/api/admin/announcements", { title: `P-TEST news ${tag}`, body: "Hello https://example.com/a.", days: 1 }), 200, "create").id; await db.announcement.update({ where: { id }, data: { expiresAt: new Date(0) } }); const all = String((await A.req("GET", "/announcements")).body); expect(all.includes(`P-TEST news ${tag}`) && all.includes('href="https://example.com/a"'), "an ended announcement is missing from the full list, or its link does not work"); expect(String((await A.req("GET", "/dashboard")).body).includes(`P-TEST news ${tag}`), "not shown"); must(await admin.req("DELETE", `/api/admin/announcements?id=${id}`), 200, "delete"); expect(!String((await A.req("GET", "/dashboard")).body).includes(`P-TEST news ${tag}`), "still shown");
   });

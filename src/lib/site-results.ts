@@ -109,12 +109,12 @@ export async function appReport(attemptId: string, userId?: string): Promise<Rep
 }
 
 // ───────── Every account, including students who have not taken an exam yet ─────────
-export type StudentRow = { source: "site" | "app"; id: string; name: string; email: string; phone: string; className: string; school: string; place: string; joinedAt: Date; exams: number; average: number | null; best: number | null; lastExamAt: Date | null };
+export type StudentRow = { source: "site" | "app"; id: string; name: string; /** study app only */ rollNo: string; email: string; phone: string; className: string; school: string; place: string; joinedAt: Date; exams: number; average: number | null; best: number | null; lastExamAt: Date | null };
 
 export async function allStudents(): Promise<StudentRow[]> {
   const [site, app, { rows }] = await Promise.all([
     db.siteStudent.findMany(),
-    db.user.findMany({ where: { role: "STUDENT" }, select: { ...APP_STUDENT, createdAt: true } }),
+    db.user.findMany({ where: { role: "STUDENT" }, select: { ...APP_STUDENT, rollNo: true, createdAt: true } }),
     allResults(),
   ]);
   const byStudent = new Map<string, ResultRow[]>();
@@ -124,15 +124,15 @@ export async function allStudents(): Promise<StudentRow[]> {
     return { exams: list.length, average: p.length ? Math.round(p.reduce((a, b) => a + b, 0) / p.length) : null, best: p.length ? Math.max(...p) : null, lastExamAt: list[0]?.takenAt ?? null };
   };
   return [
-    ...site.map((s): StudentRow => ({ source: "site", id: s.id, name: s.name, email: s.email, phone: s.phone, className: s.className, school: s.school, place: place(s), joinedAt: s.createdAt, ...marks(`site:${s.id}`) })),
-    ...app.map((u): StudentRow => ({ source: "app", id: u.id, name: u.name, email: u.email, phone: u.phone, className: u.className, school: u.school, place: place(u), joinedAt: u.createdAt, ...marks(`app:${u.id}`) })),
+    ...site.map((s): StudentRow => ({ source: "site", id: s.id, name: s.name, rollNo: "", email: s.email, phone: s.phone, className: s.className, school: s.school, place: place(s), joinedAt: s.createdAt, ...marks(`site:${s.id}`) })),
+    ...app.map((u): StudentRow => ({ source: "app", id: u.id, name: u.name, rollNo: u.rollNo ?? "", email: u.email, phone: u.phone, className: u.className, school: u.school, place: place(u), joinedAt: u.createdAt, ...marks(`app:${u.id}`) })),
   ].sort((a, b) => b.joinedAt.getTime() - a.joinedAt.getTime());
 }
 
 export type StudentFilter = { q?: string; show?: string; sort?: string };
 export function filterStudents(rows: StudentRow[], f: StudentFilter) {
   const q = f.q?.trim().toLowerCase();
-  const out = rows.filter((r) => (!q || [r.name, r.email, r.phone, r.school, r.place, r.className].some((v) => v.toLowerCase().includes(q))) && (f.show === "none" ? !r.exams : f.show === "taken" ? r.exams > 0 : true));
+  const out = rows.filter((r) => (!q || [r.name, r.rollNo, r.email, r.phone, r.school, r.place, r.className].some((v) => v.toLowerCase().includes(q))) && (f.show === "none" ? !r.exams : f.show === "taken" ? r.exams > 0 : true));
   if (f.sort === "high") out.sort((a, b) => (b.average ?? -999) - (a.average ?? -999));
   if (f.sort === "low") out.sort((a, b) => (a.average ?? 999) - (b.average ?? 999));
   if (f.sort === "exams") out.sort((a, b) => b.exams - a.exams);

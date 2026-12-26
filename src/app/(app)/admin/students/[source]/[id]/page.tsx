@@ -42,7 +42,7 @@ export default async function StudentRecord({ params }: { params: { source: stri
   const trend = [...recent].reverse().map((r) => ({ exam: fmtDate(r.takenAt), Marks: pct(r.score, r.max) }));
   return (
     <div>
-      <PageHeader eyebrow={s.source === "app" ? "Study app student" : "Public site student"} title={s.name} subtitle={`Joined ${fmtDate(s.joinedAt)}${site ? ` · last seen ${fmtDate(site.lastSeenAt)}` : ""}`} actions={<Link href="/admin/students" className="btn-ghost">All students</Link>} />
+      <PageHeader eyebrow={s.source === "app" ? "Study app student" : "Public site student"} title={s.name} subtitle={`${s.rollNo ? `Roll no. ${s.rollNo} · ` : ""}Joined ${fmtDate(s.joinedAt)}${site ? ` · last seen ${fmtDate(site.lastSeenAt)}` : ""}`} actions={<Link href="/admin/students" className="btn-ghost">All students</Link>} />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Exams finished" value={s.exams} /><Stat label="Average marks" value={s.average === null ? "—" : `${s.average}%`} /><Stat label="Best marks" value={s.best === null ? "—" : `${s.best}%`} /><Stat label="Last exam" value={s.lastExamAt ? fmtDate(s.lastExamAt) : "—"} />
       </div>

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { apiUser, createSession, hashPassword, verifyPassword, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
 import { phoneSchema } from "@/lib/phone";
+import { rollFor } from "@/lib/roll";
 
 const str = (max: number) => z.string().trim().max(max).optional();
 const profileSchema = z.object({
@@ -29,8 +30,10 @@ export const PATCH = handler(async (req) => {
   if (Number.isNaN(examDate.getTime())) throw new HttpError(400, "Invalid exam date.");
   if (examDate.getTime() < Date.now() - 86400_000) throw new HttpError(400, "The exam date must be in the future.");
   const { name, phone, className, school, city, state } = input;
-  if (phone === "" && (await db.user.findUniqueOrThrow({ where: { id: user.id }, select: { phone: true } })).phone) throw new HttpError(400, "Enter a valid phone number.");
+  const before = await db.user.findUniqueOrThrow({ where: { id: user.id }, select: { phone: true, className: true } });
+  if (phone === "" && before.phone) throw new HttpError(400, "Enter a valid phone number.");
   await db.user.update({ where: { id: user.id }, data: { name, phone, className, school, city, state } });
+  if (className !== undefined && className !== before.className) await rollFor(user.id, true);
   const advancedDate = input.advancedDate ? new Date(`${input.advancedDate}T09:00:00+05:30`) : input.advancedDate === undefined ? undefined : null;
   if (advancedDate && Number.isNaN(advancedDate.getTime())) throw new HttpError(400, "Invalid JEE Advanced date.");
   const data = { examDate, advancedDate, dailyHours: input.dailyHours, dailyQuestionTarget: input.dailyQuestionTarget, reviewDays: input.reviewDays, onBoards: input.onBoards, targetExam: input.targetExam, targetMainScore: input.targetMainScore, targetAdvancedScore: input.targetAdvancedScore, prepLevel: input.prepLevel };

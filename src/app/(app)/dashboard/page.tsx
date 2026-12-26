@@ -21,6 +21,8 @@ import { dailyFor } from "@/lib/daily-server";
 import { readinessFor } from "@/lib/readiness-server";
 import { ReadinessPanel } from "@/components/ReadinessPanel";
 import { Announcements } from "./Announcements";
+import { IdCard } from "./IdCard";
+import { rollFor } from "@/lib/roll";
 import { masteryFor, nextTopics, recoveryList } from "@/lib/learn";
 import { missionsFor } from "@/lib/challenges";
 
@@ -57,7 +59,7 @@ export default async function Dashboard() {
     weekFor(uid),
     focusView(timer),
     db.subject.findMany({ select: { id: true, slug: true } }),
-    db.user.findUnique({ where: { id: uid }, select: { className: true, school: true } }),
+    db.user.findUnique({ where: { id: uid }, select: { className: true, school: true, rollNo: true } }),
     db.announcement.findMany({ where: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, orderBy: { createdAt: "desc" }, take: 3, select: { id: true, title: true, body: true } }),
     db.announcement.findMany({ orderBy: { createdAt: "desc" }, take: 3, select: { id: true, title: true, createdAt: true } }),
     masteryFor(uid),
@@ -66,6 +68,7 @@ export default async function Dashboard() {
     db.mockExam.findMany({ where: { publishStatus: "PUBLISHED", ownerId: null, closesAt: { gt: now }, opensAt: { not: null }, attempts: { none: { userId: uid } } }, orderBy: { opensAt: "asc" }, take: 4, select: { id: true, title: true, opensAt: true, closesAt: true, durationMin: true, paper: true } }),
     db.mistakeEntry.groupBy({ by: ["category"], where: { userId: uid, resolved: false }, _count: true }),
   ]);
+  const rollNo = about?.className && about.school ? about.rollNo ?? (await rollFor(uid)) : null;
   const daily = await dailyFor(uid, topics);
   const moveDays = [1, 2, 3, 7].map((d) => { const at = new Date(Date.now() + d * 86400_000); return { value: istDay(at), label: d === 1 ? "Tomorrow" : fmtDate(at) }; });
   const slipTotal = slips.reduce((a, s) => a + s._count, 0);
@@ -112,6 +115,7 @@ export default async function Dashboard() {
 
       <Announcements items={news} />
 
+      <div className={cn("grid grid-cols-1 gap-6", user.role === "STUDENT" && "xl:grid-cols-[minmax(0,1fr)_360px]")}>
       <div className="card bg-hero card-pad flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h1 className="h1">Welcome back, {user.name.split(" ")[0]}</h1>
@@ -123,6 +127,8 @@ export default async function Dashboard() {
           <div className="text-sm font-semibold">days to exam</div>
           <div className="muted text-xs">{fmtDate(exam.date)} · <Link href="/settings" className="link">change</Link></div>
         </div>
+      </div>
+      {user.role === "STUDENT" && <IdCard card={rollNo && about ? { name: user.name, rollNo, className: about.className, college: about.school } : null} />}
       </div>
 
       <section>

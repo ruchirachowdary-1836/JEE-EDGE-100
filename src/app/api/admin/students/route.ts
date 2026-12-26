@@ -5,6 +5,7 @@ import { audit } from "@/lib/audit";
 import { csvResponse, istStamp } from "@/lib/csv";
 import { db } from "@/lib/db";
 import { normalizePhone } from "@/lib/phone";
+import { rollFor } from "@/lib/roll";
 import { isSample } from "@/lib/sample";
 import { allStudents, filterStudents } from "@/lib/site-results";
 
@@ -13,8 +14,8 @@ export const GET = handler(async (req) => {
   await apiUser("ADMIN");
   const p = new URL(req.url).searchParams;
   const list = filterStudents(await allStudents(), { q: p.get("q") ?? "", show: p.get("show") ?? "", sort: p.get("sort") ?? "" });
-  const head = ["Name", "Email", "Phone", "Class", "School", "City / State", "Joined", "Exams", "Average %", "Best %", "Last exam"];
-  return csvResponse([head, ...list.map((s) => [s.name, s.email, s.phone, s.className, s.school, s.place, istStamp(s.joinedAt), s.exams, s.average ?? "", s.best ?? "", s.lastExamAt ? istStamp(s.lastExamAt) : ""])], "jee-edge-100-students.csv");
+  const head = ["Name", "Roll no.", "Email", "Phone", "Class", "School", "City / State", "Joined", "Exams", "Average %", "Best %", "Last exam"];
+  return csvResponse([head, ...list.map((s) => [s.name, s.rollNo, s.email, s.phone, s.className, s.school, s.place, istStamp(s.joinedAt), s.exams, s.average ?? "", s.best ?? "", s.lastExamAt ? istStamp(s.lastExamAt) : ""])], "jee-edge-100-students.csv");
 });
 
 const ref = { source: z.enum(["site", "app"]), id: z.string().min(1) };
@@ -81,8 +82,10 @@ export const PATCH = handler(async (req) => {
     return { ok: true };
   }
 
+  const before = await db.user.findUnique({ where: { id }, select: { className: true } });
   const { count } = await db.user.updateMany({ where: { id, role: "STUDENT" }, data: { name, email, phone, className, school, city, state } });
   if (!count) throw new HttpError(404, "Student not found.");
+  if (before?.className !== className) await rollFor(id, true);
 
   const hasProfileUpdate = examDate !== undefined || dailyHours !== undefined || dailyQuestionTarget !== undefined || streak !== undefined || longestStreak !== undefined;
   if (hasProfileUpdate) {

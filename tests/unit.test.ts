@@ -18,6 +18,7 @@ import { blockers, duplicates, mathProblem } from "../src/lib/question-checks";
 import { parseCsv, parseXlsx, rowsToQuestions } from "../src/lib/sheet";
 import { postProblem } from "../src/lib/community-rules";
 import { rankList } from "../src/lib/scoring";
+import { batchOf, rollText } from "../src/lib/roll";
 import { isNewWarning } from "../src/lib/proctor";
 import { arenaScore } from "../src/lib/arena";
 import { estimate, marksLost } from "../src/lib/insights";
@@ -330,4 +331,12 @@ test("smart notes without AI: cards and quiz use only lines from the text", () =
 test("seeded picks are the same for everyone and never repeat a question", () => {
   const list = Array.from({ length: 50 }, (_, i) => i);
   const a = pickSeeded(list, 10, "day-1"); assert.deepEqual(a, pickSeeded(list, 10, "day-1")); assert.equal(new Set(a).size, 10); assert.notDeepEqual(a, pickSeeded(list, 10, "day-2"));
+});
+
+test("roll numbers start with the year the student sits JEE", () => {
+  const dec = new Date("2026-12-26T12:00:00+05:30"), july = new Date("2027-07-01T12:00:00+05:30");
+  assert.equal(rollText(batchOf("Class 12", dec)!, 1), "27JE001"); assert.equal(rollText(batchOf("Class 11", dec)!, 1), "28JE001");
+  assert.equal(batchOf("Class 12 passed (repeater)", dec), 2027); assert.equal(batchOf(" ", dec), null);
+  assert.equal(batchOf("Class 12", july), 2028, "a Class 11 student who moves up stays in the 2028 batch");
+  assert.equal(rollText(2027, 1204), "27JE1204");
 });

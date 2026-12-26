@@ -162,6 +162,8 @@ model User {
   school          String              @default("")
   city            String              @default("")
   state           String              @default("")
+  /// 27JE001: exam year, then a number in that year. Given by src/lib/roll.ts once the class is known.
+  rollNo          String?             @unique
   passwordHash    String
   role            Role                @default(STUDENT)
   createdAt       DateTime            @default(now())
@@ -1113,6 +1115,12 @@ model StudyDoc {
 }
 
 // ───────────────────────────── Administration ─────────────────────────────
+
+/// The last roll number given in each exam year, so none is ever used twice.
+model RollCounter {
+  batch Int @id
+  last  Int @default(0)
+}
 
 model Announcement {
   id        String    @id @default(cuid())

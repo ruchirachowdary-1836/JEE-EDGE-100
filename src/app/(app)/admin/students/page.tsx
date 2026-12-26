@@ -27,7 +27,7 @@ export default async function StudentsAdmin({ searchParams }: { searchParams: St
         <Stat icon={<UserX size={18} />} label="No exam yet" value={all.filter((s) => !s.exams).length} />
       </div>
       <form className="card card-pad mb-4 flex flex-wrap items-end gap-3" action="/admin/students">
-        <label className="min-w-[14rem] flex-1 text-sm font-semibold">Search<input name="q" className="input mt-1" placeholder="Name, email, phone, school or city" defaultValue={searchParams.q} /></label>
+        <label className="min-w-[14rem] flex-1 text-sm font-semibold">Search<input name="q" className="input mt-1" placeholder="Name, roll no., email, phone, school or city" defaultValue={searchParams.q} /></label>
         <label className="text-sm font-semibold">Show<select name="show" className="input mt-1" defaultValue={searchParams.show ?? ""}><option value="">All students</option><option value="taken">With exams</option><option value="none">No exam yet</option></select></label>
         <label className="text-sm font-semibold">Order<select name="sort" className="input mt-1" defaultValue={searchParams.sort ?? ""}><option value="">Newest first</option><option value="high">Highest average</option><option value="low">Lowest average</option><option value="exams">Most exams</option><option value="name">Name</option></select></label>
         <button className="btn-primary">Apply</button>
@@ -39,7 +39,7 @@ export default async function StudentsAdmin({ searchParams }: { searchParams: St
             <thead><tr className="muted border-b border-[var(--border)] text-left text-xs uppercase"><th className="p-3">Student</th><th className="p-3">Contact</th><th className="p-3">School / place</th><th className="p-3 text-right">Exams</th><th className="p-3 text-right">Average</th><th className="p-3 text-right">Best</th><th className="p-3">Last exam</th><th className="p-3">Joined</th></tr></thead>
             <tbody>{list.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((s) => (
               <tr key={s.source + s.id} className="border-b border-[var(--border)] last:border-0">
-                <td className="p-3"><Link className="link font-semibold" href={`/admin/students/${s.source}/${s.id}`}>{s.name}</Link><div className="muted text-xs">{s.source === "app" ? "Study app" : s.className}</div></td>
+                <td className="p-3"><Link className="link font-semibold" href={`/admin/students/${s.source}/${s.id}`}>{s.name}</Link><div className="muted text-xs">{s.source === "app" ? [s.rollNo, "Study app"].filter(Boolean).join(" · ") : s.className}</div></td>
                 <td className="p-3 text-xs"><div>{s.email}</div><div className="muted">{s.phone || "—"}</div></td>
                 <td className="p-3 text-xs">{[s.school, s.place].filter(Boolean).join(" · ") || "—"}</td>
                 <td className="p-3 text-right">{s.exams}</td>

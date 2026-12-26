@@ -13,7 +13,7 @@ const W = 210, H = 297, M = 16, CW = W - 2 * M, BOTTOM = H - 22;
 const SITE = typeof window === "undefined" ? "" : process.env.NEXT_PUBLIC_RESULTS_API?.replace(/\/+$/, "") || window.location.origin;
 
 /** The built-in PDF fonts cover Latin text only. */
-const clean = (s: string) => s.replace(/[−‐‑]/g, "-").replace(/₹/g, "Rs. ").replace(/[→⇒]/g, "to").replace(/[^\x20-\x7e\xa0-\xff–—‘’“”•…]/g, "");
+export const clean = (s: string) => s.replace(/[−‐‑]/g, "-").replace(/₹/g, "Rs. ").replace(/[→⇒]/g, "to").replace(/[^\x20-\x7e\xa0-\xff–—‘’“”•…]/g, "");
 
 export function buildMarksheet(r: ReportInput): jsPDF {
   const a = analyse(r);
@@ -118,8 +118,8 @@ export function buildMarksheet(r: ReportInput): jsPDF {
   // signature + stamp
   const sy = 237;
   doc.addImage(STAMP.data, "PNG", W / 2 - 21, sy - 5, 42, 42, "stamp", "FAST");
-  const sw = 46, sh = (sw * SIGNATURE.h) / SIGNATURE.w;
-  doc.addImage(SIGNATURE.data, "PNG", W - M - sw - 2, sy + 1, sw, sh, "sign", "FAST");
+  const sw = 50, sh = (sw * SIGNATURE.h) / SIGNATURE.w;
+  doc.addImage(SIGNATURE.data, "PNG", W - M - sw - 1, sy + 23 - sh, sw, sh, "sign", "FAST");
   doc.setDrawColor(...INK); doc.setLineWidth(0.3); doc.line(W - M - 52, sy + 24.5, W - M, sy + 24.5); doc.line(M, sy + 24.5, M + 48, sy + 24.5);
   font("times", "bold", 11); text("Ruchira Chowdary", W - M - 26, sy + 29.5, { align: "center" }); text(new Date(r.takenAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }), M + 24, sy + 22.5, { align: "center" });
   font("helvetica", "normal", 8, GREY); text("Founder, JEE EDGE 100", W - M - 26, sy + 33.8, { align: "center" }); text("Date of examination", M + 24, sy + 29.5, { align: "center" });
@@ -184,12 +184,12 @@ export function buildMarksheet(r: ReportInput): jsPDF {
 }
 
 /** Names in Indian scripts are drawn by the browser, because the PDF fonts are Latin only. */
-function nameImage(s: string) {
+export function nameImage(s: string, color = "#18204a") {
   if (typeof document === "undefined") return null;
   const cv = document.createElement("canvas"), g = cv.getContext("2d");
   if (!g) return null;
   const f = "600 64px system-ui, sans-serif"; g.font = f;
-  cv.width = Math.ceil(g.measureText(s).width) + 8; cv.height = 92; g.font = f; g.fillStyle = "#18204a"; g.textBaseline = "middle"; g.fillText(s, 4, 46);
+  cv.width = Math.ceil(g.measureText(s).width) + 8; cv.height = 92; g.font = f; g.fillStyle = color; g.textBaseline = "middle"; g.fillText(s, 4, 46);
   return { data: cv.toDataURL("image/png"), w: cv.width, h: cv.height };
 }
 
