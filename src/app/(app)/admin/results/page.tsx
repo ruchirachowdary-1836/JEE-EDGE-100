@@ -59,7 +59,7 @@ export default async function ResultsAdmin({ searchParams }: { searchParams: Res
             </table>
           </Card>
           {pages > 1 && <div className="mb-6 flex items-center justify-center gap-3 text-sm">{page > 1 && <Link className="btn-ghost" href={`/admin/results?${qs({ page: String(page - 1) })}`}>Previous</Link>}<span>Page {page} of {pages}</span>{page < pages && <Link className="btn-ghost" href={`/admin/results?${qs({ page: String(page + 1) })}`}>Next</Link>}</div>}
-          <Card><h2 className="h2 mb-2">Marks distribution</h2><p className="muted mb-2 text-sm">Exams listed above, by percentage of maximum marks.</p><BarSeries data={dist} xKey="band" bars={[{ key: "Exams", color: "#2b8cff" }]} height={220} /></Card>
+          <Card><h2 className="h2 mb-2">Marks distribution</h2><p className="muted mb-2 text-sm">Exams listed above, by percentage of maximum marks.</p><BarSeries data={dist} xKey="band" bars={[{ key: "Exams", color: "#b83a55" }]} height={220} /></Card>
         </>
       )}
     </div>

@@ -1,50 +1,75 @@
-import { CheckCircle2, Flame, Layers, Play, Timer } from "lucide-react";
-import { ProgressBar, ProgressRing } from "@/components/ui";
-import { SUBJECT_META } from "@/lib/utils";
+import type { CSSProperties } from "react";
 
-function Atom({ className }: { className: string }) {
-  return (
-    <svg viewBox="-50 -50 100 100" className={className} aria-hidden>
-      {[0, 60, 120].map((r) => <g key={r} transform={`rotate(${r})`}><ellipse rx="44" ry="16" fill="none" stroke="#4aa8ff" strokeOpacity="0.55" strokeWidth="1.2" /></g>)}
-      <circle r="5" fill="#8b5cf6" />
-      <g style={{ animation: "orbit 14s linear infinite" }}><circle cx="44" r="3" fill="#7cc4ff" /></g>
-    </svg>
-  );
-}
+/** Order in which the bubbles on the answer sheet are filled: one choice per row. */
+const FILLED = [1, 3, 0, 2, 1];
+const at = (i: number) => ({ "--i": i }) as CSSProperties;
+const BURST = ["∫", "π", "Σ", "θ", "√", "λ", "Δ", "∞"];
 
-function Geometry({ className }: { className: string }) {
-  return (
-    <svg viewBox="0 0 120 110" className={className} fill="none" stroke="#a78bfa" strokeWidth="1.4" strokeOpacity="0.7" aria-hidden>
-      <circle cx="60" cy="58" r="44" /><path d="M22 80 98 80 60 14Z" /><path d="M60 14V80" strokeDasharray="4 4" /><path d="M60 72h8v8" />
-    </svg>
-  );
-}
-
-/** A drawing of the student dashboard. The figures are an example and the caption says so. */
+/** A JEE student's year in one drawing: the answer sheet fills in, a projectile flies to 2027, an atom and a benzene ring turn.
+ *  Everything is drawn in its finished state, so it still makes sense with motion switched off. */
 export function HeroArt() {
   return (
-    <figure className="relative mx-auto w-full max-w-xl">
-      <Atom className="breathe absolute -right-6 -top-14 h-28 w-28 sm:-right-12" />
-      <Geometry className="breathe absolute -bottom-10 -left-8 h-24 w-24 sm:-left-14" />
-      <div className="glass relative space-y-4 p-4 shadow-2xl shadow-electric-600/20 sm:p-6" aria-hidden>
-        <div className="flex items-center justify-between">
-          <div><div className="text-xs font-bold uppercase tracking-[0.18em] text-electric-600 dark:text-electric-300">Today</div><div className="font-display text-lg font-semibold">Continue: Rotational Motion</div></div>
-          <span className="chip bg-orange-500/15 text-orange-700 dark:text-orange-300"><Flame size={13} /> streak</span>
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          {(["physics", "chemistry", "mathematics"] as const).map((s, i) => (
-            <div key={s} className="flex flex-col items-center gap-2 rounded-xl border border-[var(--border)] p-3 text-xs font-semibold">
-              <ProgressRing value={[72, 54, 63][i]} size={64} stroke={6} color={SUBJECT_META[s].color} label={<span className="text-sm">{[72, 54, 63][i]}%</span>} />{SUBJECT_META[s].name}
-            </div>
+    <div className="mx-auto w-full max-w-xl" aria-hidden>
+      <svg viewBox="0 0 520 470" className="jee-art w-full overflow-visible">
+        <defs>
+          <linearGradient id="jee-wine" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#8f2340" /><stop offset="1" stopColor="#dd7386" /></linearGradient>
+          <linearGradient id="jee-area" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#dd7386" stopOpacity="0.45" /><stop offset="1" stopColor="#dd7386" stopOpacity="0" /></linearGradient>
+        </defs>
+
+        {/* the new year, with formula fireworks */}
+        <g transform="translate(405 82)">
+          {BURST.map((s, i) => { const a = ((i + 0.5) / BURST.length) * Math.PI * 2; return <text key={s} className="jee-burst" x={Math.cos(a) * 82} y={Math.sin(a) * 58 + 7} textAnchor="middle" fontSize="21" fontStyle="italic" fontFamily="Cambria, 'Times New Roman', serif" fill={i % 2 ? "#dba04a" : "#dd7386"} style={{ "--x": `${-Math.cos(a) * 82}px`, "--y": `${-Math.sin(a) * 58}px`, animationDelay: `${i * 0.05}s` } as CSSProperties}>{s}</text>; })}
+          <text className="jee-year" textAnchor="middle" y="13" fontSize="42" fontWeight="800" fill="url(#jee-wine)" style={{ fontFamily: "var(--font-display)" }}>2027</text>
+        </g>
+
+        {/* projectile: the range equation's parabola, from the ground up to the year */}
+        <path d="M22 440 Q 170 -110 338 82" fill="none" stroke="#dd7386" strokeWidth="2" strokeDasharray="3 8" strokeLinecap="round" opacity="0.75" />
+        <circle r="8" fill="url(#jee-wine)" className="jee-ball" style={{ offsetPath: "path('M22 440 Q 170 -110 338 82')" } as CSSProperties} />
+
+        {/* answer sheet */}
+        <g transform="rotate(-4 265 280)">
+          <rect x="140" y="150" width="256" height="282" rx="20" fill="var(--surface)" stroke="var(--border)" strokeWidth="1.5" />
+          <path d="M140 194V170a20 20 0 0 1 20-20H376a20 20 0 0 1 20 20V194Z" fill="url(#jee-wine)" />
+          <text x="162" y="178" fontSize="15" fontWeight="700" fill="#fff">Answer sheet</text>
+          <g transform="translate(366 172)" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round"><circle r="11" /><path d="M0 0V-7" className="jee-hand" /><path d="M0 0H5" /></g>
+          {FILLED.map((pick, r) => (
+            <g key={r} transform={`translate(0 ${222 + r * 42})`}>
+              <text x="168" y="5" fontSize="14" fontWeight="600" textAnchor="middle" fill="var(--muted)">{r + 1}</text>
+              {["A", "B", "C", "D"].map((l, c) => <g key={l} transform={`translate(${212 + c * 46} 0)`}>
+                <circle r="13" fill="none" stroke="var(--muted)" strokeOpacity="0.55" strokeWidth="1.5" />
+                <text y="4.5" fontSize="12" textAnchor="middle" fill="var(--muted)">{l}</text>
+                {c === pick && <circle r="13" fill="url(#jee-wine)" className="jee-fill" style={at(r)} />}
+              </g>)}
+            </g>
           ))}
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] p-3"><Timer className="text-violet-500" size={22} /><div className="flex-1"><div className="font-display text-xl font-bold tabular-nums">24:12</div><div className="muted text-xs">Focus session</div></div><span className="grid h-8 w-8 place-items-center rounded-full bg-electric-500 text-white"><Play size={14} /></span></div>
-          <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] p-3"><Layers className="text-electric-500" size={22} /><div className="flex-1"><div className="mb-1 text-sm font-semibold">Flashcards</div><ProgressBar value={60} color="bg-violet-500" /></div></div>
-        </div>
-        <div className="flex items-center gap-2 text-sm"><CheckCircle2 size={16} className="text-emerald-500" /> Practise 20 questions on torque</div>
-      </div>
-      <figcaption className="muted mt-3 text-center text-xs">Example of the student dashboard. Yours shows your own activity.</figcaption>
-    </figure>
+          <g className="jee-pencil"><g transform="translate(258 390) rotate(35)"><path d="M0 0 6 -14H-6Z" fill="#f0d3b0" /><path d="M0 0 2 -5H-2Z" fill="#4a1622" /><rect x="-6" y="-66" width="12" height="52" fill="#dba04a" /><rect x="-6" y="-74" width="12" height="9" rx="2" fill="#dd7386" /></g></g>
+        </g>
+
+        {/* atom */}
+        <g transform="translate(62 150)">
+          {[0, 60, 120].map((r, i) => <g key={r} transform={`rotate(${r})`}><ellipse rx="50" ry="18" fill="none" stroke="#dd7386" strokeOpacity="0.65" strokeWidth="1.5" /><circle r="4" fill="#dba04a" className="jee-electron" style={{ offsetPath: "path('M-50 0A50 18 0 1 1 50 0A50 18 0 1 1 -50 0')", animationDelay: `${-i * 1.3}s` } as CSSProperties} /></g>)}
+          <circle r="7" fill="url(#jee-wine)" />
+        </g>
+
+        {/* benzene ring */}
+        <g transform="translate(462 262)"><g className="jee-spin" fill="none" stroke="#dba04a" strokeWidth="2.5" strokeLinejoin="round"><path d="M0-34 29.4-17V17L0 34-29.4 17V-17Z" /><circle r="19" strokeDasharray="7 5" /></g></g>
+
+        {/* area under a curve */}
+        <g transform="translate(410 440)" fill="none" stroke="var(--muted)" strokeWidth="1.5" strokeLinecap="round">
+          <path d="M8-8C30-62 58-62 78-34S100-20 104-24V0H8Z" fill="url(#jee-area)" stroke="none" className="jee-area" /><path d="M0-84V0H112" /><path d="M8-8C30-62 58-62 78-34S100-20 104-24" stroke="#b83a55" strokeWidth="2.5" pathLength={1} className="jee-curve" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+/** A travelling wave with a particle riding along it, from today to exam day. */
+export function WaveLine() {
+  const wave = Array.from({ length: 121 }, (_, i) => `${i ? "L" : "M"}${i * 10} ${(30 - Math.sin((i / 120) * Math.PI * 8) * 14).toFixed(1)}`).join("");
+  return (
+    <div className="mt-8" aria-hidden>
+      <svg viewBox="0 0 1200 60" className="jee-art w-full overflow-visible"><path d={wave} fill="none" stroke="#dd7386" strokeOpacity="0.5" strokeWidth="2.5" /><circle r="8" fill="#b83a55" className="jee-rider" style={{ offsetPath: `path('${wave}')` } as CSSProperties} /></svg>
+      <div className="mt-1 flex justify-between text-xs font-bold uppercase tracking-widest text-electric-600 dark:text-electric-300"><span>Today</span><span>Exam day</span></div>
+    </div>
   );
 }

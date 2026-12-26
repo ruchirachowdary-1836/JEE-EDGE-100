@@ -18,7 +18,7 @@ export function BarSeries({ data, xKey, bars, height = 240, yMax, unit = "" }: {
         <CartesianGrid strokeDasharray="3 3" opacity={0.15} vertical={false} />
         <XAxis dataKey={xKey} {...axis} interval={0} />
         <YAxis {...axis} domain={[0, yMax ?? "auto"]} unit={unit} />
-        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(43,140,255,0.06)" }} />
+        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(184,58,85,0.06)" }} />
         {bars.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} />}
         {bars.map((b) => <Bar key={b.key} dataKey={b.key} name={b.name ?? b.key} fill={b.color} radius={[6, 6, 0, 0]} maxBarSize={42} />)}
       </BarChart>
@@ -34,7 +34,7 @@ export function ColoredBars({ data, height = 220, yMax = 100, unit = "%" }: { da
         <CartesianGrid strokeDasharray="3 3" opacity={0.15} vertical={false} />
         <XAxis dataKey="name" {...axis} />
         <YAxis {...axis} domain={[0, yMax]} unit={unit} />
-        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(43,140,255,0.06)" }} />
+        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(184,58,85,0.06)" }} />
         <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={48}>
           {data.map((d) => <Cell key={d.name} fill={d.color} />)}
         </Bar>
@@ -68,7 +68,7 @@ export function RadarMastery({ data, height = 260 }: { data: { subject: string; 
         <PolarGrid opacity={0.3} />
         <PolarAngleAxis dataKey="subject" tick={{ fontSize: 11, fill: "currentColor" }} />
         <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-        <Radar dataKey="value" stroke="#8b5cf6" fill="#8b5cf6" fillOpacity={0.3} />
+        <Radar dataKey="value" stroke="#c07f1c" fill="#c07f1c" fillOpacity={0.3} />
         <Tooltip contentStyle={tooltipStyle} />
       </RadarChart>
     </ResponsiveContainer>

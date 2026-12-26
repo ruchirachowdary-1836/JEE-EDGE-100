@@ -85,7 +85,7 @@ export default async function ResultPage({ params }: { params: { id: string } })
         </Card>
         <Card>
           <h2 className="h2 mb-2">Time spent per question (seconds)</h2>
-          <BarSeries data={timeData} xKey="q" bars={[{ key: "seconds", color: "#2b8cff" }]} height={220} />
+          <BarSeries data={timeData} xKey="q" bars={[{ key: "seconds", color: "#b83a55" }]} height={220} />
           <div className="mt-3">
             <div className="mb-1 text-xs font-bold uppercase">Mistake classification</div>
             {Object.keys(catCounts).length === 0 ? <p className="muted text-xs">Classify your wrong answers below to see the breakdown.</p> : (

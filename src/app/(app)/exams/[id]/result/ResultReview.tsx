@@ -57,7 +57,7 @@ export function ResultReview({ attemptId, items }: { attemptId: string; items: I
               )}
               <div className="grid gap-2 text-sm md:grid-cols-2">
                 <div className="rounded-lg bg-[var(--surface-2)] p-3"><div className="text-xs font-bold uppercase text-electric-500">Concept</div><Rich text={i.concept} /></div>
-                <div className="rounded-lg bg-[var(--surface-2)] p-3"><div className="text-xs font-bold uppercase text-violet-500">Formula</div><Rich text={i.formula} /></div>
+                <div className="rounded-lg bg-[var(--surface-2)] p-3"><div className="text-xs font-bold uppercase text-purple-600">Formula</div><Rich text={i.formula} /></div>
               </div>
               <div><div className="mb-1 text-xs font-bold uppercase">Solution</div><Rich text={i.solution} className="text-sm" /></div>
               <div className="rounded-lg border-l-4 border-amber-500 bg-amber-500/5 p-3 text-sm"><div className="text-xs font-bold uppercase text-amber-600">Common mistakes</div><Rich text={i.mistakes} /></div>

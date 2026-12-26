@@ -213,7 +213,7 @@ function Runner({ active, byId, onChange, onSubmit }: { active: Active; byId: Ma
           )}
           <div className="mt-5 flex flex-wrap gap-2">
             <button className="btn-ghost" disabled={i === 0} onClick={() => setI(i - 1)}><ChevronLeft size={16} /> Previous</button>
-            <button className={cn("btn-ghost", r.marked && "!border-violet-500 !text-violet-500")} onClick={() => set({ marked: !r.marked })}><Flag size={15} /> {r.marked ? "Marked" : "Mark for review"}</button>
+            <button className={cn("btn-ghost", r.marked && "!border-purple-600 !text-purple-600")} onClick={() => set({ marked: !r.marked })}><Flag size={15} /> {r.marked ? "Marked" : "Mark for review"}</button>
             <button className="btn-ghost" onClick={() => set({ opt: null, num: "" })}>Clear</button>
             <button className="btn-primary ml-auto" disabled={i === active.ids.length - 1} onClick={() => setI(i + 1)}>Save &amp; next <ChevronRight size={16} /></button>
           </div>
@@ -229,7 +229,7 @@ function Runner({ active, byId, onChange, onSubmit }: { active: Active; byId: Ma
                 {active.ids.map((x, k) => {
                   if (byId.get(x)?.subject !== s) return null;
                   const rx = active.resp[x];
-                  return <button key={x} onClick={() => setI(k)} aria-label={`Question ${k + 1}`} className={cn("h-9 rounded-lg text-xs font-bold", k === i && "ring-2 ring-electric-500", rx?.marked ? "bg-violet-500 text-white" : answered(rx) ? "bg-emerald-500 text-white" : rx?.visited ? "bg-rose-500/15 text-rose-600" : "bg-[var(--surface-2)]")}>{k + 1}</button>;
+                  return <button key={x} onClick={() => setI(k)} aria-label={`Question ${k + 1}`} className={cn("h-9 rounded-lg text-xs font-bold", k === i && "ring-2 ring-electric-500", rx?.marked ? "bg-purple-600 text-white" : answered(rx) ? "bg-emerald-500 text-white" : rx?.visited ? "bg-rose-500/15 text-rose-600" : "bg-[var(--surface-2)]")}>{k + 1}</button>;
                 })}
               </div>
             </div>

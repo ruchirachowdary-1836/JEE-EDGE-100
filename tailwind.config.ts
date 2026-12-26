@@ -6,12 +6,13 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        midnight: { 950: "#050816", 900: "#0a1028", 850: "#0e1533", 800: "#131c40", 700: "#1c2754", 600: "#28356b" },
-        electric: { 300: "#7cc4ff", 400: "#4aa8ff", 500: "#2b8cff", 600: "#1a6fe0", 700: "#1457b3" },
-        violet: { 300: "#c4b5fd", 400: "#a78bfa", 500: "#8b5cf6", 600: "#7c3aed" },
-        phy: "#38bdf8",
-        chem: "#34d399",
-        math: "#f472b6",
+        // The names are older than the colours: "electric" is the burgundy brand colour, "violet" its lighter copper-rose partner.
+        midnight: { 950: "#120509", 900: "#1b0a10", 850: "#220d14", 800: "#2e131c", 700: "#47202c", 600: "#5e2c3b" },
+        electric: { 300: "#f0a9b6", 400: "#dd7386", 500: "#b83a55", 600: "#8f2340", 700: "#6e1730" },
+        violet: { 300: "#f1cdbb", 400: "#e0a184", 500: "#b0614a", 600: "#8f4a36", 700: "#743a2a" },
+        phy: "#0e94c9",
+        chem: "#12a070",
+        math: "#8a6fe0",
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],

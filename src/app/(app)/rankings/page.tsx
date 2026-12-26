@@ -28,7 +28,7 @@ export default async function Rankings() {
           <h2 className="h2 mb-3">Your rank history</h2>
           {history.length ? (
             <>
-              {history.length > 1 && <LineSeries data={[...history].reverse().map((h) => ({ name: fmtDate(h.date), percentile: h.percentile }))} xKey="name" lines={[{ key: "percentile", name: "Percentile among participants", color: "#2b8cff" }]} yMax={100} height={200} />}
+              {history.length > 1 && <LineSeries data={[...history].reverse().map((h) => ({ name: fmtDate(h.date), percentile: h.percentile }))} xKey="name" lines={[{ key: "percentile", name: "Percentile among participants", color: "#b83a55" }]} yMax={100} height={200} />}
               <ul className="mt-3 divide-y divide-[var(--border)] text-sm">{history.map((h) => <li key={h.id}><Link href={`/rankings/${h.id}`} className="flex items-center justify-between gap-3 py-2.5 hover:underline"><span className="min-w-0 truncate">{h.title}</span><span className="shrink-0"><strong>Rank {h.rank}</strong> <span className="muted">of {h.of}</span></span></Link></li>)}</ul>
             </>
           ) : <p className="muted text-sm">Finish an open test on your first try and your rank will appear here after it closes.</p>}

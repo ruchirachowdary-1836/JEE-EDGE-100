@@ -35,7 +35,7 @@ export default async function UsagePage() {
     <div className="space-y-6">
       <PageHeader title="Platform use" subtitle="The last 30 days. Sample students and administrators are not counted, except in the AI figures." />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4"><Stat label="Questions answered" value={paths.toLocaleString("en-IN")} /><Stat label="Tests finished" value={mocks} /><Stat label="Came back after a week" value={weeks[0].joined ? `${weeks[0].back} of ${weeks[0].joined}` : "–"} hint="Students who joined 8 to 30 days ago" /><Stat label="AI requests" value={(ai._sum.requests ?? 0).toLocaleString("en-IN")} hint={aiSet.enabled ? `Up to ${aiSet.dailyLimit} a day each` : "Switched off"} /></div>
-      <Card><h2 className="h2 mb-3">Students studying each day</h2>{daily.some((d) => d.students) ? <BarSeries data={daily} xKey="day" bars={[{ key: "students", name: "Students", color: "#2b8cff" }]} /> : <p className="muted py-12 text-center text-sm">No activity yet.</p>}</Card>
+      <Card><h2 className="h2 mb-3">Students studying each day</h2>{daily.some((d) => d.students) ? <BarSeries data={daily} xKey="day" bars={[{ key: "students", name: "Students", color: "#b83a55" }]} /> : <p className="muted py-12 text-center text-sm">No activity yet.</p>}</Card>
       <div className="grid gap-6 lg:grid-cols-3">
         <Card><h2 className="h2 mb-3">What they open</h2>{kinds.length ? list(kinds.map((k) => [NAME[k.kind] ?? k.kind, k._count])) : <p className="muted text-sm">Nothing yet.</p>}</Card>
         <Card><h2 className="h2 mb-3">Other activity</h2>{list([["Formula Arena games", arena], ["Smart notes made", docs], ["Discussions started", threads], ["Replies posted", replies], ["Exam photos stored now", snaps]])}</Card>

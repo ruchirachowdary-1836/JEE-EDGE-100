@@ -23,7 +23,7 @@ const KIND_LINK: Record<string, (t: Task) => string> = {
   MOCK: () => "/exams",
   BUFFER: () => "/mistakes",
 };
-const PHASE_COLOR = ["", "#2b8cff", "#8b5cf6", "#f59e0b", "#10b981"];
+const PHASE_COLOR = ["", "#b83a55", "#0e94c9", "#c07f1c", "#12a070"];
 
 export function PlanSetup({ chapters, initialHours, initialCompleted, hasPlan, daysLeft, goals }: { chapters: { id: string; name: string; subject: string }[]; initialHours: number; initialCompleted: string[]; hasPlan: boolean; daysLeft: number; goals: { targetExam: string; prepLevel: string; main: string; advanced: string; weak: string[]; strong: string[] } }) {
   const router = useRouter();

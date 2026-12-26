@@ -36,7 +36,7 @@ export default async function TestRanking({ params }: { params: { id: string } }
             <Stat label="Time" value={fmtDuration(me.usedSec)} />
           </div>}
           <div className="grid gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-2"><h2 className="h2 mb-2">How marks were spread</h2><BarSeries data={distribution(scores, max)} xKey="range" bars={[{ key: "students", name: "Students", color: "#2b8cff" }]} height={220} /></Card>
+            <Card className="lg:col-span-2"><h2 className="h2 mb-2">How marks were spread</h2><BarSeries data={distribution(scores, max)} xKey="range" bars={[{ key: "students", name: "Students", color: "#b83a55" }]} height={220} /></Card>
             <Card><h2 className="h2 mb-3">Subject rank</h2>{me ? <ul className="space-y-3 text-sm">{subjects.map((s) => <li key={s} className="flex items-center justify-between"><span style={{ color: SUBJECT_META[s]?.color }} className="font-semibold">{SUBJECT_META[s]?.name ?? s}</span><span><strong>{subjectRank(rows, s, user.id)}</strong> <span className="muted">of {rows.length}, {me.perSubject[s]?.score ?? 0} marks</span></span></li>)}</ul> : <p className="muted text-sm">You have no ranked attempt in this test.</p>}</Card>
           </div>
           <div className="card overflow-x-auto">

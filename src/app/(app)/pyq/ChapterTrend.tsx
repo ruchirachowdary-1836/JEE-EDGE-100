@@ -14,7 +14,7 @@ export async function ChapterTrend() {
     <Card className="mb-8 overflow-x-auto">
       <h2 className="h2">Which chapters came up</h2><p className="muted mb-3 text-sm">Counted from the {total} past {total === 1 ? "question" : "questions"} sorted by chapter so far, not from every paper.</p>
       <table className="w-full min-w-[520px] text-sm"><thead><tr className="muted text-xs"><th className="p-2 text-left">Chapter</th>{years.map((y) => <th key={y} className="p-2">{y}</th>)}<th className="p-2">All</th></tr></thead>
-        <tbody>{table.map((t) => <tr key={t.id} className="border-t border-[var(--border)]"><td className="p-2"><Link className="link" href={`/pyq?chapter=${t.slug}`}>{t.name}</Link></td>{t.by.map((n, i) => <td key={years[i]} className="p-1 text-center"><span className="block rounded-md py-1" style={{ background: n ? `rgba(43,140,255,${0.12 + 0.5 * (n / top)})` : undefined }}>{n || "–"}</span></td>)}<td className="p-2 text-center font-semibold">{t.all}</td></tr>)}</tbody></table>
+        <tbody>{table.map((t) => <tr key={t.id} className="border-t border-[var(--border)]"><td className="p-2"><Link className="link" href={`/pyq?chapter=${t.slug}`}>{t.name}</Link></td>{t.by.map((n, i) => <td key={years[i]} className="p-1 text-center"><span className="block rounded-md py-1" style={{ background: n ? `rgba(184,58,85,${0.12 + 0.5 * (n / top)})` : undefined }}>{n || "–"}</span></td>)}<td className="p-2 text-center font-semibold">{t.all}</td></tr>)}</tbody></table>
     </Card>
   );
 }

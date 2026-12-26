@@ -42,7 +42,7 @@ export function Reveal({ children, className, i = 0 }: { children: ReactNode; cl
   return <div ref={ref} className={className} style={{ "--i": i } as CSSProperties}>{children}</div>;
 }
 
-const COLORS = ["#2b8cff", "#8b5cf6", "#34d399", "#f59e0b", "#f472b6"];
+const COLORS = ["#b83a55", "#c07f1c", "#34d399", "#f0a9b6", "#f8ecee"];
 export function Confetti() {
   return (
     <div className="pointer-events-none absolute inset-0 z-10" aria-hidden>
