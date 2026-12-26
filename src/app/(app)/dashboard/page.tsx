@@ -23,6 +23,8 @@ import { ReadinessPanel } from "@/components/ReadinessPanel";
 import { Announcements } from "./Announcements";
 import { IdCard } from "./IdCard";
 import { rollFor } from "@/lib/roll";
+import { ensureTimetable } from "@/lib/timetable";
+import { when } from "@/lib/timetable-plan";
 import { masteryFor, nextTopics, recoveryList } from "@/lib/learn";
 import { missionsFor } from "@/lib/challenges";
 
@@ -65,7 +67,7 @@ export default async function Dashboard() {
     masteryFor(uid),
     missionsFor(uid),
     readinessFor(uid),
-    db.mockExam.findMany({ where: { publishStatus: "PUBLISHED", ownerId: null, closesAt: { gt: now }, opensAt: { not: null }, attempts: { none: { userId: uid } } }, orderBy: { opensAt: "asc" }, take: 4, select: { id: true, title: true, opensAt: true, closesAt: true, durationMin: true, paper: true } }),
+    db.mockExam.findMany({ where: { publishStatus: "PUBLISHED", ownerId: null, closesAt: { gt: now }, opensAt: { not: null }, attempts: { none: { userId: uid } } }, orderBy: { opensAt: "asc" }, take: 7, select: { id: true, title: true, opensAt: true, closesAt: true, durationMin: true, paper: true } }),
     db.mistakeEntry.groupBy({ by: ["category"], where: { userId: uid, resolved: false }, _count: true }),
   ]);
   const rollNo = about?.className && about.school ? about.rollNo ?? (await rollFor(uid)) : null;
@@ -199,7 +201,7 @@ export default async function Dashboard() {
 
       <section>
         <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Card><div className="mb-3 flex items-center justify-between"><h2 className="h2">Upcoming tests</h2><Link href="/exams" className="link text-sm">All tests</Link></div>{tests.length ? <ul className="space-y-2 text-sm">{tests.map((t) => <li key={t.id} className="flex justify-between gap-3"><span><span className="font-semibold">{t.title}</span><span className="muted block text-xs">{t.paper === "ADVANCED" ? "JEE Advanced" : "JEE Main"}, {t.durationMin} min</span></span><span className="muted shrink-0 text-right text-xs">{t.opensAt! <= now ? <>Open now<br />Closes {fmtDate(t.closesAt!)}</> : <>Opens {fmtDate(t.opensAt!)}</>}</span></li>)}</ul> : <p className="muted text-sm">No scheduled test is waiting. You can start a full mock at any time.</p>}</Card>
+          <Card><div className="mb-3 flex items-center justify-between"><h2 className="h2">Upcoming tests</h2><Link href="/exams" className="link text-sm">All tests</Link></div>{tests.length ? <ul className="space-y-2 text-sm">{tests.map((t) => <li key={t.id} className="flex justify-between gap-3"><span><span className="font-semibold">{t.title}</span><span className="muted block text-xs">{t.paper === "ADVANCED" ? "JEE Advanced" : "JEE Main"}, {t.durationMin} min</span></span><span className="muted shrink-0 text-right text-xs">{t.opensAt! <= now ? <>Open now<br />Closes {when(t.closesAt!)}</> : <>Opens {when(t.opensAt!)}</>}</span></li>)}</ul> : <p className="muted text-sm">No scheduled test is waiting. You can start a full mock at any time.</p>}</Card>
           <Card><div className="mb-3 flex items-center justify-between"><h2 className="h2">Open mistakes</h2><Link href="/mistakes" className="link text-sm">Mistake notebook</Link></div>{slipTotal ? <ul className="space-y-2">{slips.sort((a, b) => b._count - a._count).slice(0, 5).map((s) => <li key={s.category ?? "none"}><ProgressBar value={Math.round((s._count / slipTotal) * 100)} label={`${s.category ? MISTAKE_LABELS[s.category] : "Type not chosen"} (${s._count})`} color="bg-rose-500" /></li>)}</ul> : <p className="muted text-sm">No open mistakes. Questions you get wrong are kept here.</p>}</Card>
         </div>
         <h2 className="h2 mb-3">Your record</h2>

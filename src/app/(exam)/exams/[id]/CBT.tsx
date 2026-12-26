@@ -241,7 +241,7 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
       </div>
 
       <div className="grid flex-1 gap-4 p-4 lg:grid-cols-[1fr_300px]">
-        <main className="card flex flex-col">
+        <main className="card exam-seal flex flex-col">
           <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3 text-sm">
             <span className="font-bold">Question {idx + 1} of {qs.length}</span>
             <span className="muted">{TYPE_TEXT[cur.type]}</span>

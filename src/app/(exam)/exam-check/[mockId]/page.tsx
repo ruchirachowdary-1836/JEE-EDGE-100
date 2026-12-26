@@ -3,12 +3,14 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/config";
 import { settleIfExpired, type MockPattern } from "@/lib/exam";
+import { ensureTimetable, fillPaper, isScheduled } from "@/lib/timetable";
 import { CheckIn } from "./CheckIn";
 
 export const metadata = { title: "Before you start" };
 
 export default async function ExamCheck({ params }: { params: { mockId: string } }) {
   const user = await requireUser();
+  if (isScheduled(params.mockId)) { await ensureTimetable(); if (await db.mockExam.count({ where: { id: params.mockId, opensAt: { lte: new Date() } } })) await fillPaper(params.mockId); }
   const [mock, settings] = await Promise.all([db.mockExam.findUnique({ where: { id: params.mockId }, include: { items: { select: { question: { select: { type: true } } } } } }), getSettings()]);
   if (!mock || (mock.publishStatus !== "PUBLISHED" && mock.ownerId !== user.id)) notFound();
   const live = await db.mockAttempt.findFirst({ where: { userId: user.id, mockExamId: mock.id, status: "IN_PROGRESS" } });

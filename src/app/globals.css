@@ -219,3 +219,28 @@ html:not(.dark) .wall-orb { opacity: 0.7; }
   /* the long home page: sections further down are laid out only when they come near */
   #home main > section:not(:first-child) { content-visibility: auto; contain-intrinsic-size: auto 700px; }
 }
+
+/* ───────── Test papers: the founder's seal behind the question on screen, and the printed JEE EDGE 100 paper ───────── */
+.exam-seal { position: relative; isolation: isolate; }
+.exam-seal::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url("/brand/seal.webp") center / min(300px, 60%) no-repeat; opacity: 0.09; pointer-events: none; }
+.dark .exam-seal::before { opacity: 0.16; }
+.paper { --text: #18204a; --muted: #5f6373; --border: #d0cabc; --surface: #fff; --surface-2: #faf6ec; color: #18204a; background: #fff; font-family: "Times New Roman", Times, serif; position: relative; border: 3px solid #18204a; outline: 1px solid #8c2f1b; outline-offset: -8px; }
+.paper strong, .paper code { color: inherit !important; background: none; }
+.paper .katex { font-size: 1.02em; }
+.paper-seal { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-around; align-items: center; overflow: hidden; pointer-events: none; }
+.paper-seal img { width: min(420px, 62%); height: auto; opacity: 0.09; }
+.paper-frame, .paper-seal .print-only { display: none; }
+.paper table.sheet { width: 100%; border-collapse: collapse; position: relative; }
+.paper .edge { height: 26px; padding: 0 28px; }
+@page paper { size: A4; margin: 0; }
+@media print {
+  html, body { background: #fff !important; }
+  .paper { page: paper; border: 0; outline: 0; box-shadow: none; margin: 0; max-width: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .paper-frame { display: block; position: fixed; inset: 6mm; border: 0.7mm solid #18204a; outline: 0.25mm solid #8c2f1b; outline-offset: -1.7mm; }
+  .paper-seal { position: fixed; justify-content: center; }
+  .paper-seal img { width: 125mm; } .paper-seal img:not(:first-child) { display: none; }
+  .paper .edge { height: 17mm; padding: 9mm 15mm 0; vertical-align: top; }
+  .paper .foot { height: 17mm; padding: 4mm 15mm 0; }
+  .paper .question { break-inside: avoid; } .paper h2, .paper h3 { break-after: avoid; }
+  .paper .answers { break-before: page; }
+}

@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import {
   LayoutDashboard, House, ChevronDown, type LucideIcon, CalendarRange, BarChart3, BookOpen, Clapperboard, Sigma, FlaskConical, Dumbbell,
-  Archive, Users, ClipboardList, Timer, NotebookPen, Repeat, Settings, ShieldCheck, LogOut, Menu, X, Sun, Moon, Target, Trophy, Hourglass, Layers, FolderOpen, FileQuestion, SlidersHorizontal, UserCog, Mail, Library, GraduationCap, Atom, Shapes, Sparkles, Search, Swords, Medal, Route, WandSparkles, MessagesSquare, Flag, Megaphone, ScrollText, Camera, HeartPulse, ListChecks, Download,
+  Archive, Users, ClipboardList, Timer, NotebookPen, Repeat, Settings, ShieldCheck, LogOut, Menu, X, Sun, Moon, Target, Trophy, Hourglass, Layers, FolderOpen, FileQuestion, SlidersHorizontal, UserCog, Mail, Library, GraduationCap, Atom, Shapes, Sparkles, Search, Swords, Medal, Route, WandSparkles, MessagesSquare, Flag, Megaphone, ScrollText, Camera, HeartPulse, ListChecks, Download, CalendarDays,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Wallpaper } from "@/components/Wallpaper";
@@ -87,6 +87,7 @@ const ADMIN_NAV: { group: string; items: Item[] }[] = [
     { href: "/admin/reports", label: "Question reports", icon: Flag },
     { href: "/admin/questions/quality", label: "Quality checks", icon: ShieldCheck },
     { href: "/admin/animations", label: "Interactive lessons", icon: Clapperboard },
+    { href: "/admin/timetable", label: "Test timetable", icon: CalendarDays },
     { href: "/admin/mocks", label: "Mock exams", icon: Timer },
     { href: "/admin/settings", label: "Exam configuration", icon: SlidersHorizontal },
   ]},

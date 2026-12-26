@@ -2,6 +2,9 @@ import Link from "next/link";
 import { Activity, ClipboardList, FolderOpen, Hourglass, KeyRound, Layers, Mail, UserPlus, Users } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { platformStats } from "@/lib/platform";
+import { db } from "@/lib/db";
+import { ensureTimetable, SCHEDULED } from "@/lib/timetable";
+import { stateOf, when } from "@/lib/timetable-plan";
 import { Card, PageHeader, ProgressBar, Stat } from "@/components/ui";
 import { BarSeries, ColoredBars } from "@/components/charts";
 import { CountUp } from "@/components/motion";
@@ -12,7 +15,9 @@ export const metadata = { title: "Admin dashboard" };
 
 export default async function AdminDashboard() {
   await requireUser("ADMIN");
-  const s = await platformStats();
+  await ensureTimetable();
+  const now = new Date();
+  const [s, papers] = await Promise.all([platformStats(), db.mockExam.findMany({ where: { ...SCHEDULED, closesAt: { gt: now } }, orderBy: [{ opensAt: "asc" }, { id: "asc" }], take: 6, select: { id: true, title: true, publishStatus: true, opensAt: true, closesAt: true, _count: { select: { items: true } } } })]);
   const type: Record<string, string> = { FORMULA: "Formulas", CONCEPT: "Concepts", REACTION: "Reactions", NOTE: "From notes" };
   return (
     <div className="space-y-6">
@@ -30,6 +35,10 @@ export default async function AdminDashboard() {
         <Stat icon={<Activity size={18} />} label="Active in 7 days" value={<CountUp value={s.active} />} hint={s.students ? `${Math.round((s.active / s.students) * 100)}% of students` : undefined} />
         <Stat icon={<Hourglass size={18} />} label="Focus sessions" value={<CountUp value={s.focusSessions} />} hint={hours(s.focusSec)} />
       </div>
+      <Card>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="h2">Next papers</h2><Link href="/admin/timetable" className="link text-sm">Test timetable</Link></div>
+        {papers.length ? <ul className="grid gap-x-8 gap-y-2 text-sm md:grid-cols-2">{papers.map((p) => { const state = stateOf(p, now); return <li key={p.id} className="flex flex-wrap justify-between gap-x-3"><Link href={`/papers/${p.id}`} className="font-semibold hover:underline">{p.title}</Link><span className={state === "HOLD" ? "text-amber-600 dark:text-amber-300" : "muted"}>{state === "HOLD" ? "On hold" : state === "OPEN" ? `Open until ${when(p.closesAt!)}` : `Opens ${when(p.opensAt!)}`}</span></li>; })}</ul> : <p className="muted text-sm">The timetable has ended.</p>}
+      </Card>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2"><h2 className="h2 mb-3">Answers per day</h2>{s.daily.some((d) => d.answers) ? <BarSeries data={s.daily} xKey="day" bars={[{ key: "answers", name: "Answers", color: "#b83a55" }]} /> : <p className="muted py-16 text-center text-sm">No answers in the last 14 days.</p>}</Card>
         <Card>

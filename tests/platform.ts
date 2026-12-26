@@ -2,6 +2,7 @@
  * server and its database. Run: npm run build && npm run start, then npm run test:platform
  * Creates throwaway users p-*@test.local and removes everything it made at the end. */
 import { randomUUID } from "node:crypto";
+import { allSlots, slotOf } from "../src/lib/timetable-plan";
 import { BASE, check, Client, db, expect, results } from "./client";
 
 const tag = Date.now().toString(36), pw = "E2e-Passw0rd-long", mail = (n: string) => `p-${n}-${tag}@test.local`;
@@ -39,12 +40,12 @@ async function main() {
     return `${pages.length} pages`;
   });
   await check("new admin pages open for an admin only; new admin APIs refuse students and visitors", async () => {
-    const pages = ["", "/content", "/proctoring", "/moderation", "/announcements", "/audit", "/usage", "/questions", "/questions/quality", "/questions/draft", "/questions/import", "/mocks", "/settings", "/syllabus"];
+    const pages = ["", "/content", "/proctoring", "/moderation", "/announcements", "/audit", "/usage", "/questions", "/questions/quality", "/questions/draft", "/questions/import", "/mocks", "/timetable", "/settings", "/syllabus"];
     for (const p of pages) {
       const r = await admin.req("GET", "/admin" + p); expect(r.status === 200, `/admin${p}: ${r.status}`);
       const s = await A.req("GET", "/admin" + p); expect(s.status >= 300 && s.status < 400, `student opened /admin${p}: ${s.status}`);
     }
-    for (const [m, p] of [["POST", "/api/admin/proctor"], ["GET", "/api/admin/proctor/snapshot/x"], ["POST", "/api/admin/moderation"], ["POST", "/api/admin/announcements"], ["DELETE", "/api/admin/announcements?id=x"], ["POST", "/api/admin/ai"], ["POST", "/api/admin/mocks"]] as const) {
+    for (const [m, p] of [["POST", "/api/admin/proctor"], ["GET", "/api/admin/proctor/snapshot/x"], ["POST", "/api/admin/moderation"], ["POST", "/api/admin/announcements"], ["POST", "/api/admin/timetable"], ["DELETE", "/api/admin/announcements?id=x"], ["POST", "/api/admin/ai"], ["POST", "/api/admin/mocks"]] as const) {
       const b = m === "POST" ? {} : undefined;
       expect((await A.req(m, p, b)).status === 403, `student ${m} ${p}`); expect((await anon.req(m, p, b)).status === 401, `visitor ${m} ${p}`);
     }
@@ -234,6 +235,31 @@ async function main() {
   });
   await check("announcements reach the dashboard and go when deleted", async () => {
     const id = must(await admin.req("POST", "/api/admin/announcements", { title: `P-TEST news ${tag}`, body: "Hello https://example.com/a.", days: 1 }), 200, "create").id; await db.announcement.update({ where: { id }, data: { expiresAt: new Date(0) } }); const all = String((await A.req("GET", "/announcements")).body); expect(all.includes(`P-TEST news ${tag}`) && all.includes('href="https://example.com/a"'), "an ended announcement is missing from the full list, or its link does not work"); expect(String((await A.req("GET", "/dashboard")).body).includes(`P-TEST news ${tag}`), "not shown"); must(await admin.req("DELETE", `/api/admin/announcements?id=${id}`), 200, "delete"); expect(!String((await A.req("GET", "/dashboard")).body).includes(`P-TEST news ${tag}`), "still shown");
+  });
+  await check("the timetable: papers, admin publish, hold, time and question changes, and nothing early for students", async () => {
+    must({ status: (await A.req("GET", "/exams")).status, body: "" }, 200, "exams page");
+    const slots = allSlots(), rows = await db.mockExam.findMany({ where: { id: { in: slots.map((s) => s.id) } }, include: { items: { include: { question: true } } } }); expect(rows.length === slots.length, `${rows.length} of ${slots.length} papers made`);
+    const soon = rows.filter((r) => r.closesAt! > new Date() && r.opensAt!.getTime() < Date.now() + 13 * 86400_000); expect(soon.length > 0, "no papers soon");
+    for (const r of soon) { const s = slotOf(r.id)!, n = 3 * (s.each.mcq + s.each.numerical); expect(r.items.length === n && new Set(r.items.map((i) => i.questionId)).size === n && r.items.every((i) => i.question.publishStatus === "PUBLISHED" && !i.question.reserved), `${r.id} has ${r.items.length} questions`); }
+    const dpps = soon.filter((r) => r.series === "DPP"); for (const d of dpps) if (d.id.endsWith("-1")) { const two = dpps.find((x) => x.id === d.id.replace(/-1$/, "-2")); expect(!two || !two.items.some((i) => d.items.some((j) => j.questionId === i.questionId)), `${d.id} shares a question with DPP 2`); }
+    // a far paper no student has touched; put back at the end
+    const p = rows.filter((r) => r.series === "DPP" && r.opensAt!.getTime() > Date.now() + 40 * 86400_000).at(-1)!, act = (b: object) => admin.req("POST", "/api/admin/timetable", { id: p.id, ...b });
+    try {
+      const early = await A.req("GET", `/papers/${p.id}`); expect(early.status >= 300 && early.status < 400, `student opened a coming paper: ${early.status}`); must(await start(A, {}, p.id), 403, "early start");
+      expect((await admin.req("GET", `/papers/${p.id}`)).status === 200, "admin preview"); const items = await db.mockExamQuestion.findMany({ where: { mockExamId: p.id } }); expect(items.length === 12, `preview filled ${items.length}`);
+      must(await act({ action: "swap", questionId: items[0].questionId }), 200, "swap"); const after = await db.mockExamQuestion.findMany({ where: { mockExamId: p.id } }); expect(after.length === 12 && !after.some((i) => i.questionId === items[0].questionId), "question not changed");
+      must(await act({ action: "hold" }), 200, "hold"); expect((await A.req("GET", `/papers/${p.id}`)).status === 404, "held paper seen");
+      must(await act({ action: "time", opensAt: p.opensAt!.toISOString(), closesAt: p.opensAt!.toISOString() }), 400, "impossible time"); must(await act({ action: "on-time" }), 200, "on time");
+      must(await act({ action: "publish-now" }), 200, "publish now"); const live = await db.mockExam.findUniqueOrThrow({ where: { id: p.id } }); expect(live.opensAt! <= new Date() && live.closesAt!.getTime() - live.opensAt!.getTime() === p.closesAt!.getTime() - p.opensAt!.getTime(), "open time wrong");
+      const page = String((await A.req("GET", `/papers/${p.id}?answers=1`)).body); expect(page.includes("JEE EDGE 100") && page.includes("/brand/seal.webp"), "paper format"); expect(!page.includes("Answers and solutions") && !page.includes("Change question"), "answers shown before the test");
+      const at = must(await start(A, {}, p.id), 200, "start").attemptId; must(await act({ action: "swap", questionId: after[1].questionId }), 409, "swap after a start"); must(await A.req("POST", `/api/exams/${at}/submit`, {}), 200, "submit");
+      expect(String((await A.req("GET", `/papers/${p.id}?answers=1`)).body).includes("Answers and solutions"), "answers missing after the test");
+      const sunday = soon.find((r) => r.series === "WEEKLY" && r.opensAt! > new Date()); if (sunday) expect((await A.req("GET", `/papers/${sunday.id}`)).status !== 200, "weekly paper open early");
+    } finally {
+      await db.mockAttempt.deleteMany({ where: { mockExamId: p.id, userId: ids.a } }); await db.mockExamQuestion.deleteMany({ where: { mockExamId: p.id } });
+      await db.mockExam.update({ where: { id: p.id }, data: { opensAt: p.opensAt, closesAt: p.closesAt, publishStatus: p.publishStatus } }); await db.auditLog.deleteMany({ where: { target: p.id } });
+    }
+    return `${slots.length} papers, ${soon.length} filled`;
   });
   await check("the library is fully checked, and secrets are not in the browser code", async () => {
     const open = (await Promise.all([db.question.count({ where: { id: { startsWith: "seed-" }, reviewStatus: { not: "VERIFIED" } } }), db.note.count({ where: { reviewStatus: { not: "VERIFIED" } } }), db.formula.count({ where: { reviewStatus: { not: "VERIFIED" } } })])).reduce((a, b) => a + b); expect(open === 0, `${open} items waiting`);

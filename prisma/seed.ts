@@ -166,7 +166,9 @@ async function main() {
     };
     if (deleted.has(`question:${id}`)) continue; // an administrator removed it
     const saved = await save("question", id, { id }, q, data);
-    if (!saved.kept) await syncOptions(db, id, (q.options ?? []).map((o) => ({ text: o.text, isCorrect: !!o.correct, explanation: o.why })));
+    // most questions are written with the right option first, so the order is mixed once, the same way every time
+    const options = q.type === "MCQ" ? pickSeeded(q.options ?? [], q.options?.length ?? 0, id) : q.options ?? [];
+    if (!saved.kept) await syncOptions(db, id, options.map((o) => ({ text: o.text, isCorrect: !!o.correct, explanation: o.why })));
     seededIds.push({ id, subject: chapterSubject[chSlug], type: q.type, answer: q.answer, level: q.level });
   }
   // related questions: others in the same topic
@@ -219,7 +221,7 @@ async function main() {
     sections: ["physics", "chemistry", "mathematics"].map((subject) => ({ subject, mcq: 8, numerical: 2 })),
     marks: { correct: 4, incorrectMcq: -1, incorrectNumerical: -1, unattempted: 0 },
   };
-  await save("mockExam", mockId, { id: mockId }, pattern, { pattern, durationMin: 72, publishStatus: "PUBLISHED" }, { title: "Starter Mock 1 (30 questions)", kind: "CUSTOM",
+  await save("mockExam", mockId, { id: mockId }, pattern, { pattern, durationMin: 72, publishStatus: "PUBLISHED" }, { title: "JEE Main Starter Mock", kind: "CUSTOM",
       description: "A shortened mock in the JEE Main format (MCQ + numerical, +4/−1) built from the current question bank. Full 75-question mocks become available as the bank grows." });
   // Never rebuild a mock that students have attempted — their result pages depend on its question list.
   const attempted = await db.mockAttempt.count({ where: { mockExamId: mockId } });
@@ -244,7 +246,7 @@ async function main() {
     sections: ["physics", "chemistry", "mathematics"].map((subject) => ({ subject, mcq: 20, numerical: 5 })),
     marks: { correct: 4, incorrectMcq: -1, incorrectNumerical: -1, unattempted: 0 },
   };
-  await save("mockExam", fullId, { id: fullId }, fullPattern, { pattern: fullPattern, durationMin: 180, publishStatus: "PUBLISHED" }, { title: "Full Mock Test 1 (JEE Main pattern, 75 questions)", kind: "FULL",
+  await save("mockExam", fullId, { id: fullId }, fullPattern, { pattern: fullPattern, durationMin: 180, publishStatus: "PUBLISHED" }, { title: "JEE Main Full Mock 6", kind: "FULL",
       description: "75 questions — 20 MCQ + 5 numerical per subject, 180 minutes, +4/−1 — assembled from the original practice bank." });
   const fullAttempted = await db.mockAttempt.count({ where: { mockExamId: fullId } });
   if (!fullAttempted) {
@@ -269,7 +271,7 @@ async function main() {
   for (const m of MOCKS_2027) {
     const id = `seed-mock-${m.slug}`;
     const about = "75 original questions, medium to hard, written to the published 2027 syllabus and pattern. Not an official NTA paper. These questions are kept out of practice until you have taken the test.";
-    await save("mockExam", id, { id }, m.slug, { description: about }, { title: `JEE Main 2027 practice paper ${m.slug.slice(-1)}`, kind: "FULL", series: "FULL", durationMin: 180, pattern: { sections: fullPattern.sections, marks }, ranked: true, publishStatus: "PUBLISHED" });
+    await save("mockExam", id, { id }, m.slug, { description: about }, { title: `JEE Main Full Mock ${m.slug.slice(-1)}`, kind: "FULL", series: "FULL", durationMin: 180, pattern: { sections: fullPattern.sections, marks }, ranked: true, publishStatus: "PUBLISHED" });
     const items: { questionId: string; section: string }[] = [];
     for (const section of ["physics", "chemistry", "mathematics"] as const) {
       for (const [i, raw] of m[section].entries()) {
@@ -293,7 +295,7 @@ async function main() {
 
   console.log("Seeding the JEE Advanced practice paper…");
   const adv = DEFAULT_SETTINGS.advancedPattern, advId = "seed-advanced-1";
-  await save("mockExam", advId, { id: advId }, adv, {}, { title: "JEE Advanced practice paper 1", kind: "FULL", series: "FULL", paper: "ADVANCED", durationMin: adv.durationMin, ranked: true, publishStatus: "PUBLISHED", pattern: { sections: [], marks, types: adv.types }, description: "48 original questions in the four formats of the 2026 Paper 1, with its marks. Some of them also appear in Question Gym levels 4 and 5." });
+  await save("mockExam", advId, { id: advId }, adv, {}, { title: "JEE Advanced Full Mock 1", kind: "FULL", series: "FULL", paper: "ADVANCED", durationMin: adv.durationMin, ranked: true, publishStatus: "PUBLISHED", pattern: { sections: [], marks, types: adv.types }, description: "48 original questions in the four formats of the 2026 Paper 1, with its marks. Some of them also appear in Question Gym levels 4 and 5." });
   if (!(await db.mockAttempt.count({ where: { mockExamId: advId } }))) {
     const items = ["physics", "chemistry", "mathematics"].flatMap((section) => (["MCQ", "MULTIPLE", "NUMERICAL", "MATCH"] as const).flatMap((type) => {
       const list = seededIds.filter((q) => q.subject === section && q.type === type && q.level >= 4), n = adv.perSubject[type];

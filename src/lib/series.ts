@@ -7,6 +7,7 @@ import { isSample } from "./sample";
 import { rankList } from "./scoring";
 import { pickSeeded } from "./pick";
 import { settleIfExpired, type ExamSummary } from "./exam";
+import { LAST_DAY } from "./timetable-plan";
 
 const SUBJECTS = ["physics", "chemistry", "mathematics"] as const;
 const DAY = 86400_000;
@@ -27,7 +28,8 @@ function plans(): Plan[] {
   return [
     { id: `daily-${day}`, title: `Daily test, ${shortDay(day)}`, series: "DAILY", about: "Twelve questions, four from each subject. Open until midnight.", minutes: 28, opens: at(day), closes: dayEnd, sections: SUBJECTS.map((s) => ({ subject: s, mcq: 3, numerical: 1 })) },
     { id: `subject-${day}`, title: `${name} test, ${shortDay(day)}`, series: "SUBJECT", about: `Fifteen ${name} questions. The subject changes every day.`, minutes: 36, opens: at(day), closes: dayEnd, sections: [{ subject, mcq: 12, numerical: 3 }] },
-    { id: `weekly-${week}`, title: `Weekly test, week of ${shortDay(week)}`, series: "WEEKLY", about: "Thirty questions in JEE Main style. Open until Sunday night.", minutes: 72, opens: at(week), closes: weekEnd, sections: SUBJECTS.map((s) => ({ subject: s, mcq: 8, numerical: 2 })) },
+    // the timetable has its own weekly test every Sunday until it ends
+    ...(week <= LAST_DAY ? [] : [{ id: `weekly-${week}`, title: `Weekly test, week of ${shortDay(week)}`, series: "WEEKLY", about: "Thirty questions in JEE Main style. Open until Sunday night.", minutes: 72, opens: at(week), closes: weekEnd, sections: SUBJECTS.map((s) => ({ subject: s, mcq: 8, numerical: 2 })) }]),
   ];
 }
 

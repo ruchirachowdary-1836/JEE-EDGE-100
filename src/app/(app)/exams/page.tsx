@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { getSettings } from "@/lib/config";
 import { Card, PageHeader, Empty } from "@/components/ui";
 import { ensureSeries } from "@/lib/series";
+import { ensureTimetable, SCHEDULED } from "@/lib/timetable";
+import { Schedule } from "./Schedule";
 import { TestBuilder } from "./ExamClient";
 import { cn, fmtDate } from "@/lib/utils";
 
@@ -12,17 +14,18 @@ export const metadata = { title: "Exam Simulator" };
 
 export default async function ExamsPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
   const user = await requireUser();
-  await ensureSeries();
-  const now = new Date();
-  const [mocks, attempts, chapters, settings, bankCount] = await Promise.all([
-    db.mockExam.findMany({ where: { publishStatus: "PUBLISHED", ownerId: null, OR: [{ closesAt: null }, { closesAt: { gt: now } }] }, include: { _count: { select: { items: true } }, attempts: { where: { userId: user.id }, select: { id: true, status: true } } }, orderBy: [{ closesAt: "asc" }, { title: "asc" }] }),
+  await Promise.all([ensureSeries(), ensureTimetable()]);
+  const now = new Date(), week = new Date(now.getTime() + 7 * 86400_000), month = new Date(now.getTime() - 30 * 86400_000);
+  const [mocks, attempts, chapters, settings, bankCount, scheduled] = await Promise.all([
+    db.mockExam.findMany({ where: { publishStatus: "PUBLISHED", ownerId: null, NOT: SCHEDULED, OR: [{ closesAt: null }, { closesAt: { gt: now } }] }, include: { _count: { select: { items: true } }, attempts: { where: { userId: user.id }, select: { id: true, status: true } } }, orderBy: [{ closesAt: "asc" }, { title: "asc" }] }),
     db.mockAttempt.findMany({ where: { userId: user.id }, include: { mockExam: { select: { title: true, kind: true } } }, orderBy: { startedAt: "desc" }, take: 20 }),
     db.chapter.findMany({ orderBy: [{ subject: { order: "asc" } }, { order: "asc" }], select: { slug: true, name: true, subject: { select: { slug: true } }, _count: { select: { questions: { where: { publishStatus: "PUBLISHED", reserved: false, type: { in: ["MCQ", "NUMERICAL"] } } } } } } }),
     getSettings(),
     db.question.count({ where: { publishStatus: "PUBLISHED" } }),
+    db.mockExam.findMany({ where: { ...SCHEDULED, publishStatus: "PUBLISHED", opensAt: { lte: week }, closesAt: { gt: month } }, orderBy: [{ opensAt: "asc" }, { id: "asc" }], select: { id: true, title: true, description: true, series: true, ranked: true, opensAt: true, closesAt: true, durationMin: true, attempts: { where: { userId: user.id }, orderBy: { startedAt: "desc" }, select: { id: true, status: true } } } }),
   ]);
   const p = settings.examPattern;
-  const open = mocks.filter((m) => m.closesAt), full = mocks.filter((m) => !m.closesAt && m.paper !== "ADVANCED"), advanced = mocks.filter((m) => !m.closesAt && m.paper === "ADVANCED");
+  const open = mocks.filter((m) => m.closesAt), full = mocks.filter((m) => !m.closesAt && m.paper !== "ADVANCED").sort((a, b) => a.title.localeCompare(b.title, "en", { numeric: true })), advanced = mocks.filter((m) => !m.closesAt && m.paper === "ADVANCED");
   const fullCount = p.sections.reduce((a, s) => a + s.mcq + s.numerical, 0);
 
   return (
@@ -31,6 +34,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Record
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-4 lg:col-span-2">
+          <Schedule list={scheduled} now={now} />
           {mocks.length === 0 && <Empty title="No mock tests published yet">An administrator can assemble mocks from the question bank in the CMS.</Empty>}
           {([["Open now, with a ranking", open, "One counted attempt each. Answers and ranks appear when the test closes."], ["Full papers, JEE Main", full, `${p.name}: ${fullCount} questions, ${p.durationMin} minutes, +${p.marks.correct} for a right answer and ${p.marks.incorrectMcq} for a wrong one.`], ["JEE Advanced practice", advanced, "One paper with all four question types, marked like the 2026 paper."]] as const).map(([title, list, about]) => list.length > 0 && <section key={title} className="space-y-3 pb-3"><div><h2 className="h2">{title}</h2><p className="muted text-sm">{about}</p></div>
           {list.map((m) => { const live = m.attempts.find((a) => a.status === "IN_PROGRESS"), done = m.attempts.length > 0; return (

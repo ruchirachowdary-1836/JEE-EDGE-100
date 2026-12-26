@@ -6,6 +6,7 @@ import { body, handler } from "@/lib/api";
 import { getSettings } from "@/lib/config";
 import { settleIfExpired } from "@/lib/exam";
 import { fitsTypes, pickSet } from "@/lib/practice";
+import { fillPaper, isScheduled } from "@/lib/timetable";
 import { requireFeature } from "@/lib/entitlements";
 
 const schema = z.union([
@@ -43,9 +44,9 @@ export const POST = handler(async (req) => {
   if (input.mode === "mock") {
     const mock = await db.mockExam.findUnique({ where: { id: input.mockExamId }, include: { _count: { select: { items: true } } } });
     if (!mock || (mock.publishStatus !== "PUBLISHED" && mock.ownerId !== user.id)) throw new HttpError(404, "Mock test not found.");
-    if (mock._count.items === 0) throw new HttpError(400, "This mock test has no questions yet.");
-    mockExamId = mock.id;
     if (mock.opensAt && mock.opensAt.getTime() > Date.now()) throw new HttpError(403, "This test has not opened yet.");
+    if (mock._count.items === 0 && !(isScheduled(mock.id) && (await fillPaper(mock.id)))) throw new HttpError(400, "This mock test has no questions yet.");
+    mockExamId = mock.id;
     proctored = !!input.consent;
     if (proctored && mock.proctoring === "OFF") throw new HttpError(400, "This test is not camera-checked.");
     // resume an unfinished attempt instead of starting a duplicate

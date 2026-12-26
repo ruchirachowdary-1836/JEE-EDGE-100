@@ -19,6 +19,7 @@ Notes, practice questions, past papers, mock tests, flashcards and a study plan,
 | **Notes** | 114 topics in 54 chapters of Physics, Chemistry and Mathematics, matched to the official JEE Main 2027 syllabus |
 | **Practice** | 634 original questions in five levels, each with a full solution |
 | **Past papers** | 34 JEE Main question papers from 2022 and 2023, as clean PDFs |
+| **DPPs and weekly tests** | Two DPPs every Tuesday, Thursday and Saturday, and a ranked test every Sunday at 6 pm, until May 2027. Each can be printed |
 | **Mock tests** | Full JEE Main papers, a JEE Advanced pattern, a starter mock and a builder for your own tests |
 | **Flashcards** | 968 cards that come back just before you would forget them |
 | **Interactive lessons** | 31 simulations you can change, pause and step through |

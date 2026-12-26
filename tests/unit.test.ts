@@ -1,3 +1,4 @@
+import { allSlots, pickRested, slotOf, slotsFor } from "../src/lib/timetable-plan";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { marksFor, isNumericalCorrect } from "../src/lib/scoring";
@@ -339,4 +340,19 @@ test("roll numbers start with the year the student sits JEE", () => {
   assert.equal(batchOf("Class 12 passed (repeater)", dec), 2027); assert.equal(batchOf(" ", dec), null);
   assert.equal(batchOf("Class 12", july), 2028, "a Class 11 student who moves up stays in the 2028 batch");
   assert.equal(rollText(2027, 1204), "27JE1204");
+});
+
+test("the timetable has two DPPs on Tue, Thu and Sat and a test on Sunday at 6 pm, to the end of May 2027", () => {
+  const all = allSlots(), dayOf = (s: { day: string }) => new Date(`${s.day}T00:00:00Z`).getUTCDay();
+  assert.equal(new Set(all.map((s) => s.id)).size, all.length);
+  assert.equal(all[0].day, "2026-12-26"); assert.ok(all.at(-1)!.day <= "2027-05-31" && all.at(-1)!.day >= "2027-05-29");
+  for (const s of all) assert.ok(s.series === "DPP" ? [2, 4, 6].includes(dayOf(s)) : dayOf(s) === 0, s.id);
+  for (let t = Date.parse("2026-12-26"); t <= Date.parse("2027-05-31"); t += 86400_000) { const d = new Date(t), n = slotsFor(d.toISOString().slice(0, 10)).length; assert.equal(n, [1, 2, 0, 2, 0, 2, 0].map((_, i) => ([2, 4, 6].includes(i) ? 2 : i === 0 ? 1 : 0))[d.getUTCDay()]); }
+  const sunday = all.find((s) => s.series === "WEEKLY")!; assert.equal(sunday.opens.toISOString(), "2026-12-27T12:30:00.000Z", "6 pm in India");
+  assert.equal(slotOf(sunday.id)!.title, sunday.title); assert.equal(slotOf("dpp-2026-12-28-1"), null, "a Monday has no DPP"); assert.equal(slotOf("weekly-2026-12-21"), null);
+});
+test("papers take the questions that have rested longest", () => {
+  const pool = Array.from({ length: 6 }, (_, i) => ({ id: `q${i}`, chapterId: `c${i % 3}` })), last = new Map([["q0", 9], ["q1", 8], ["q2", 7]]);
+  assert.deepEqual(pickRested(pool, 3, last, (l) => [...l]).map((q) => q.id), ["q3", "q4", "q5"]);
+  const four = pickRested(pool, 4, last, (l) => [...l]).map((q) => q.id); assert.equal(four[3], "q2", "then the one used longest ago"); assert.equal(pickRested(pool, 9, last, (l) => [...l]).length, 6);
 });
