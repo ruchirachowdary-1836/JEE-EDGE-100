@@ -67,7 +67,10 @@ def main():
         if len(todo) > DAILY_LIMIT: todo = todo[:DAILY_LIMIT]; print(f"Only the first {DAILY_LIMIT} go today. Run it again tomorrow for the rest.")
         if not a.send or not todo: return print("Nothing was sent.")
         if input(f"Type SEND to email these {len(todo)} students: ").strip() != "SEND": return print("Nothing was sent.")
-    password = getpass.getpass(f"App password for {SENDER} (hidden as you type): ").replace(" ", "")
+    while True:
+        password = re.sub(r"[^a-z]", "", getpass.getpass(f"App password for {SENDER} (hidden as you type): ").lower())
+        if len(password) == 16: break
+        print(f"That had {len(password)} letters, but an app password has exactly 16. Try again, or press Ctrl+C to stop.")
     with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=60) as gmail:
         try: gmail.login(SENDER, password)
         except smtplib.SMTPAuthenticationError: sys.exit("Gmail refused the login. Use a 16-letter app password, not the normal password.")

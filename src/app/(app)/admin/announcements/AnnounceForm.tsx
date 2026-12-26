@@ -12,7 +12,7 @@ export function AnnounceForm() {
     <form onSubmit={go} className="card card-pad space-y-3">
       <div><label className="label" htmlFor="at">Title</label><input id="at" className="input" value={title} onChange={(e) => setTitle(e.target.value)} minLength={3} maxLength={120} required /></div>
       <div><label className="label" htmlFor="ab">Message</label><textarea id="ab" className="input min-h-24" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} /></div>
-      <div><label className="label" htmlFor="ad">Show for</label><select id="ad" className="input !w-auto" value={days} onChange={(e) => setDays(Number(e.target.value))}>{[1, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} {d === 1 ? "day" : "days"}</option>)}<option value={0}>No end date</option></select></div>
+      <div><label className="label" htmlFor="ad">Show at the top of the home page for</label><select id="ad" className="input !w-auto" value={days} onChange={(e) => setDays(Number(e.target.value))}>{[1, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} {d === 1 ? "day" : "days"}</option>)}<option value={0}>No end date</option></select></div>
       {err && <p role="alert" className="text-sm text-rose-500">{err}</p>}<button className="btn-primary">Publish to all students</button>
     </form>
   );

@@ -42,7 +42,7 @@ export default async function Dashboard() {
   const user = await requireUser();
   const uid = user.id, now = new Date(), todayStart = startOfIstDay();
   const { timer } = await settle(await loadTimer(uid));
-  const [subjects, exam, todayAttempts, totals, mocks, marks, dueCards, dueMistakes, events, plan, activity, week, focus, subjectRows, about, news, topics, missions, ready, tests, slips] = await Promise.all([
+  const [subjects, exam, todayAttempts, totals, mocks, marks, dueCards, dueMistakes, events, plan, activity, week, focus, subjectRows, about, news, posted, topics, missions, ready, tests, slips] = await Promise.all([
     syllabusWithStats(uid),
     examDateFor(uid),
     db.attempt.count({ where: { userId: uid, createdAt: { gte: todayStart } } }),
@@ -59,6 +59,7 @@ export default async function Dashboard() {
     db.subject.findMany({ select: { id: true, slug: true } }),
     db.user.findUnique({ where: { id: uid }, select: { className: true, school: true } }),
     db.announcement.findMany({ where: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, orderBy: { createdAt: "desc" }, take: 3, select: { id: true, title: true, body: true } }),
+    db.announcement.findMany({ orderBy: { createdAt: "desc" }, take: 3, select: { id: true, title: true, createdAt: true } }),
     masteryFor(uid),
     missionsFor(uid),
     readinessFor(uid),
@@ -135,6 +136,11 @@ export default async function Dashboard() {
             </Link>
           ))}
         </div>
+      </section>
+
+      <section>
+        <div className="mb-3 flex items-center justify-between"><h2 className="h2">Announcements</h2><Link href="/announcements" className="link shrink-0 whitespace-nowrap text-sm">All announcements</Link></div>
+        <Card>{posted.length ? <ul className="-my-2 divide-y divide-[var(--border)]">{posted.map((a) => <li key={a.id}><Link href={`/announcements#${a.id}`} className="flex items-center justify-between gap-4 py-3 text-sm hover:underline"><span className="min-w-0 break-words font-semibold">{a.title}</span><span className="muted shrink-0 text-xs">{fmtDate(a.createdAt)}</span></Link></li>)}</ul> : <p className="muted text-sm">Nothing yet. News from the team will appear here.</p>}</Card>
       </section>
 
       <section>

@@ -19,6 +19,7 @@ type Section = { group: string; icon: LucideIcon; items: Item[]; also?: string[]
 
 /** The student menu: Home plus five sections. "also" lists pages that belong to a section but are not in the menu. */
 const HOME: Item = { href: "/dashboard", label: "Home", icon: House };
+const NEWS: Item = { href: "/announcements", label: "Announcements", icon: Megaphone };
 const NAV: Section[] = [
   { group: "Learn", icon: BookOpen, also: ["/chapter", "/topic", "/labs/chemistry"], items: [
     { href: "/syllabus", label: "Master Notes", icon: BookOpen, about: "The whole syllabus, chapter by chapter" },
@@ -158,6 +159,7 @@ function StudentLinks({ path, isAdmin, id, onNavigate }: { path: string; isAdmin
     <nav className="space-y-1" aria-label="Main">
       {isAdmin && <NavLink item={{ href: "/admin", label: "Admin dashboard", icon: ShieldCheck }} active={false} onNavigate={onNavigate} />}
       <NavLink item={HOME} active={path === HOME.href} onNavigate={onNavigate} />
+      <NavLink item={NEWS} active={path === NEWS.href} onNavigate={onNavigate} />
       {NAV.map((s) => {
         const on = open === s.group, Icon = s.icon;
         return (
