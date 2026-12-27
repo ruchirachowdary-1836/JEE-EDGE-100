@@ -31,7 +31,7 @@ async function main() {
   for (const p of papers) await check(`${p.id}: one shift, one test, every answer right gives full marks`, async () => {
     const { id, score, summary, mock } = await sit(p.id, right);
     expect(mock.items.every((i) => i.questionId.startsWith(`pyq-${p.id}-q`)), "holds a question of another paper");
-    expect(new Set(mock.items.map((i) => i.questionId)).size === (p.paper === "B.Arch" ? 80 : p.questions), `${mock.items.length} questions`);
+    expect(new Set(mock.items.map((i) => i.questionId)).size === p.questions, `${mock.items.length} questions`);
     expect(score === 300 && summary.max === 300, `${score} of ${summary.max}`);
     expect(summary.incorrect === 0 && summary.unattempted === 0, JSON.stringify(summary).slice(0, 120));
     const html = await A.req("GET", `/exams/${id}/result`);

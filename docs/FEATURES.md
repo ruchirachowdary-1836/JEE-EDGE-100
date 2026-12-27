@@ -14,9 +14,10 @@ What is built, where it is, and how it was tested. "Suites" are `test:unit`, `te
 | **Reports and notifications** | Students report a question; an admin closes it; the student is told | `test:features` |
 | **Free and premium** | Off by default: everyone has everything. No payment is taken | `test:features` |
 | **Question Gym, Search, Quiz Generator** | 634 questions in five levels; filters; a quiz from the chapters you choose | Suites |
-| **PYQ Library** | 53 papers as PDFs and as tests, one test for each shift, with analysis and marksheet | `test:pyq`, browser |
+| **PYQ Library** | 52 papers as PDFs and as tests, one test for each shift, with analysis and marksheet | `test:pyq`, browser |
 | **Exam Simulator** | JEE Main and JEE Advanced patterns set separately; server clock; answers saved as you go, offline too; restore after a reload; one submission only; automatic closing at time | Suites, browser |
 | **Camera check** | Compulsory in every test: consent, camera test, full screen where the device has it, face count on the student's own device, event log, warnings, admin review. The questions are covered while the camera is off. Never ends a test or changes marks | Suites, browser with a simulated camera |
+| **Percentile and rank card** | Estimate for full 300-mark papers on the 2026 scale, with the shift range, NTA's 2026 cutoffs and next targets. On the result page and in the marksheet. Always labelled as an estimate | `test:unit`, browser |
 | **Practice after a test** | A test with a closing time is taken once while open and opens again 24 hours after it closes, outside the ranking | `test:unit`, `test:platform` |
 | **Rankings** | First attempts among students here. Not an All India Rank or an NTA percentile | Suites |
 | **Rank Analytics** | Marks lost, speed, accuracy, weak chapters and habits, from saved answers | Suites |
@@ -35,7 +36,7 @@ What is built, where it is, and how it was tested. "Suites" are `test:unit`, `te
 | Locking the computer | A website cannot do it. For a supervised room, use Safe Exam Browser or a kiosk account on managed machines |
 | Payments | Plans can be given by an admin, but nothing is sold |
 | Testimonials | There are no real ones yet |
-| Official rank or percentile | Only NTA and the IITs can give one |
+| Official rank or percentile | Only NTA and the IITs can give one. The percentile and rank card is an estimate |
 | Answer keys for the past papers | The supplied PDFs have none |
 | Automatic emails | There is no mail service. Password resets go through an admin |
 | Large Formula Arena | It draws on the 15 fully explained Formula Lab entries, so rounds repeat. More entries can be added in Admin, Formulas |

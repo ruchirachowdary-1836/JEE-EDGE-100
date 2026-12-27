@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { estimate, ESTIMATE_BASIS, ESTIMATE_NOTE } from "@/lib/percentile";
 import { answersOpen, answerText, chapterLabel, fileResults, settleIfExpired, type ExamSummary } from "@/lib/exam";
 import { Card, PageHeader, Stat } from "@/components/ui";
 import { BarSeries } from "@/components/charts";
@@ -37,6 +38,7 @@ export default async function ResultPage({ params }: { params: { id: string } })
   attempt.responses.forEach((r) => { if (r.mistakeCategory) catCounts[r.mistakeCategory] = (catCounts[r.mistakeCategory] ?? 0) + 1; });
   const timeData = attempt.mockExam.items.map((it, i) => ({ q: `${i + 1}`, seconds: resp.get(it.questionId)?.timeSpentSec ?? 0 }));
 
+  const est = estimate(s);
   return (
     <div>
       <PageHeader eyebrow={`Submitted ${attempt.submittedAt ? fmtDate(attempt.submittedAt) : ""}`} title={attempt.mockExam.title} subtitle="Every mark, every minute and every mistake — read the analysis before taking the next test."
@@ -49,6 +51,23 @@ export default async function ResultPage({ params }: { params: { id: string } })
         <Stat label="Unattempted" value={s.unattempted} />
         <Stat label="Accuracy" value={`${s.accuracy}%`} hint={`time used ${fmtDuration(s.timeSec)}`} />
       </div>
+
+      {est && (
+        <Card className="mt-6">
+          <h2 className="h2">Percentile and rank card</h2>
+          <p className="muted text-sm">If you had scored these marks in JEE Main 2026.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl border border-[var(--border)] p-4"><div className="muted text-sm">Estimated percentile</div><div className="font-display text-3xl font-bold">{est.percentile}</div><div className="muted mt-1 text-xs">{est.percentileRange}</div></div>
+            <div className="rounded-xl border border-[var(--border)] p-4"><div className="muted text-sm">Estimated All India Rank</div><div className="font-display text-3xl font-bold">{est.rank}</div><div className="muted mt-1 text-xs">{est.rankRange}</div></div>
+          </div>
+          <div className="mt-4 overflow-x-auto"><table className="w-full text-sm">
+            <thead><tr className="muted border-b border-[var(--border)] text-left text-xs"><th className="py-2 pr-3">JEE Advanced cutoff, 2026</th><th className="pr-3">Percentile</th><th className="pr-3">Marks (about)</th><th>This paper</th></tr></thead>
+            <tbody>{est.cutoffs.map((c) => <tr key={c.category} className="border-b border-[var(--border)] last:border-0"><td className="py-2 pr-3 font-semibold">{c.category}</td><td className="pr-3">{Number(c.percentile).toFixed(2)}</td><td className="pr-3">{c.marks}</td><td className={c.cleared ? "text-emerald-500" : "text-rose-500"}>{c.cleared ? "Above cutoff" : `${c.short} marks short`}</td></tr>)}</tbody>
+          </table></div>
+          <p className="muted mt-3 text-xs">{ESTIMATE_NOTE}</p>
+          <details className="muted mt-1 text-xs"><summary className="cursor-pointer">Where these figures come from</summary><p className="mt-1">{ESTIMATE_BASIS}</p></details>
+        </Card>
+      )}
 
       {attempt.mode !== "PROCTORED" && attempt.events.length > 0 && <p className="muted mt-4 text-sm">You left the test page {attempt.events.length} {attempt.events.length === 1 ? "time" : "times"} during this test. This is for your information only and did not change your marks. In the exam hall you cannot leave the screen, so try the next one in one go.</p>}
 

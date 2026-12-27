@@ -10,7 +10,7 @@ import papers from "../content/pyq-papers/papers.json";
  * A fingerprint per paper is kept in AppConfig, so a deploy that changes nothing here costs one query.
  */
 type Q = {
-  n: number; s: string; /** chapter slug */ c: string; /** name of a chapter that has left the syllabus, or Aptitude */ l?: string;
+  n: number; s: string; /** chapter slug */ c: string; /** name of a chapter that has left the syllabus */ l?: string;
   t: "M" | "N"; a?: (string | number)[]; bonus?: 1; tol?: number; size: [number, number] | null; note?: string; text?: string; options?: string[];
 };
 type Exam = { key: "nta" | "key" | "own"; questions: Q[] };
@@ -20,11 +20,18 @@ const KEY = "pyqExams", FORMAT = 2;
 const LETTERS = ["A", "B", "C", "D"];
 const SOURCE = { nta: "NTA final answer key", key: "published answer key", own: "answer worked out by JEE EDGE 100, not an official key" };
 const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
-export const paperTitle = (p: Paper) => `JEE Main ${p.year}, ${day(p.date)}, Shift ${p.shift}${p.paper === "B.Arch" ? " (B.Arch)" : ""}`;
+export const paperTitle = (p: Paper) => `JEE Main ${p.year}, ${day(p.date)}, Shift ${p.shift}`;
 
 export async function seedPyqExams(db: PrismaClient, chapterId: Record<string, string>, subjectId: Record<string, string>, chapterSubject: Record<string, string>, marks: Prisma.InputJsonObject) {
   const done = ((await db.appConfig.findUnique({ where: { key: KEY } }))?.value ?? {}) as Record<string, string>;
   let changed = 0;
+  // a paper taken off the list goes, unless a student has sat it: then it is only hidden, and the result stays
+  const gone = await db.mockExam.findMany({ where: { series: "PYQ", id: { startsWith: "pyq-", notIn: papers.map((p) => `pyq-${p.id}`) } }, select: { id: true, _count: { select: { attempts: true } } } });
+  for (const m of gone) {
+    if (m._count.attempts) await db.mockExam.update({ where: { id: m.id }, data: { publishStatus: "DRAFT" } });
+    else await db.$transaction([db.mockExam.delete({ where: { id: m.id } }), db.question.deleteMany({ where: { id: { startsWith: `${m.id}-q` } } })]);
+    delete done[m.id.slice(4)];
+  }
   for (const p of papers) {
     const raw = readFileSync(join(process.cwd(), "content", "pyq-papers", "exams", `${p.id}.json`), "utf8").replace(/\r\n/g, "\n");
     const print = createHash("sha256").update(JSON.stringify([FORMAT, p.date, p.shift, p.paper, marks]) + raw).digest("hex").slice(0, 16);
@@ -62,7 +69,7 @@ export async function seedPyqExams(db: PrismaClient, chapterId: Record<string, s
     const mock = {
       title: paperTitle(p), kind: "FULL" as const, series: "PYQ", durationMin: 180, ranked: false, publishStatus: "PUBLISHED" as const,
       reviewStatus: exam.key === "own" ? ("PENDING" as const) : ("VERIFIED" as const), pattern: { sections, marks, ...cap },
-      description: `The ${exam.questions.length} questions of this shift, in the order of the paper.${p.paper === "B.Arch" ? " The two drawing questions are left out because a computer cannot mark them." : ""}`,
+      description: `The ${exam.questions.length} questions of this shift, in the order of the paper.`,
     };
 
     const known = new Set((await db.question.findMany({ where: { id: { startsWith: `${mockId}-q` } }, select: { id: true } })).map((q) => q.id));

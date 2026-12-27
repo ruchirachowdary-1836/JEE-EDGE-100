@@ -18,7 +18,7 @@ Notes, practice questions, past papers, mock tests, flashcards and a study plan,
 |---|---|
 | **Notes** | 114 topics in 54 chapters of Physics, Chemistry and Mathematics, matched to the official JEE Main 2027 syllabus |
 | **Practice** | 634 original questions in five levels, each with a full solution |
-| **Past papers** | 53 JEE Main papers from 2022, 2023 and 2026, each one a separate computer-based test with a marksheet |
+| **Past papers** | 52 JEE Main papers from 2022, 2023 and 2026, each one a separate computer-based test with a marksheet |
 | **DPPs and weekly tests** | Two DPPs every Tuesday, Thursday and Saturday, and a ranked test every Sunday at 6 pm, until May 2027. Each can be printed |
 | **Mock tests** | Full JEE Main papers, a JEE Advanced pattern, a starter mock and a builder for your own tests |
 | **Flashcards** | 968 cards that come back just before you would forget them |
@@ -75,15 +75,14 @@ The menu has five sections, plus Home: **Learn, Practise, Test, Improve** and **
 
 | Year | Papers | Session |
 |---|:---:|---|
-| 2022 | 22 | June and July |
+| 2022 | 21 | June and July |
 | 2023 | 12 | April |
 | 2026 | 19 | January and April |
 
 - The questions are by the National Testing Agency (NTA). JEE EDGE 100 only laid the sheets out again.
 - In the 2022 and 2023 papers you answer any 5 of the 10 numerical questions in each subject.
-- Most tests are marked with published answer keys. Four papers had no usable key, so we worked the answers out ourselves: 30 June 2022 Shift 1, 30 July 2022 Shifts 1 and 2, and 21 January 2026 Shift 1. The library marks them. For official keys, see [jeemain.nta.nic.in](https://jeemain.nta.nic.in/).
+- Most tests are marked with published answer keys. Three papers had no usable key, so we worked the answers out ourselves: 30 June 2022 Shift 1, 30 July 2022 Shift 2, and 21 January 2026 Shift 1. The library marks them. For official keys, see [jeemain.nta.nic.in](https://jeemain.nta.nic.in/).
 - After the test you see the right answer to every question. Worked solutions are not written yet.
-- One 2022 paper (30 July, Shift 1) is a B.Arch paper. Its two drawing questions are left out of the test.
 - In the 15 April 2023 Shift 1 paper, 37 questions were translated from Hindi and are marked.
 
 <p align="center"><img src="docs/readme/screens/pyq-library.png" alt="PYQ Library with 2023 papers to open or download" width="90%"></p>
@@ -103,6 +102,8 @@ Your answers are saved as you go, and the clock keeps running if you close the p
 **The camera is compulsory in every test.** You turn it on and agree before you start, and the questions are covered if it goes off. No video or sound is recorded, and it never changes your marks. A website cannot lock your computer.
 
 **Practise finished tests again.** A scheduled test can be taken once while it is open. It opens again 24 hours after it closes, for practice. Your first result and the ranking stay as they are.
+
+**Percentile and rank card.** After a full 300-mark paper, the result page and the marksheet show an estimated percentile, an estimated All India Rank and how you stand against the JEE Advanced cutoffs of 2026. These are estimates, not NTA scores: NTA scales every shift separately and publishes no marks-to-percentile table.
 
 **Rankings** compare first attempts among students on this site. They are not an All India Rank or an NTA percentile. **Rank Analytics** shows where you lose marks.
 
@@ -179,7 +180,7 @@ Yes. The menu becomes a bar at the bottom of the screen. There are light and dar
 <details>
 <summary><b>Is the marksheet official?</b></summary>
 
-No. It is a practice record. It is not an NTA document and does not predict your percentile or rank.
+No. It is a practice record. It is not an NTA document and the percentile and rank on it are only estimates.
 </details>
 
 ## Lite edition

@@ -26,7 +26,7 @@ The app holds a starter content library. It is real content, not placeholder tex
 | Interactive simulations (Concept Studio) | 31 | Published · Checked |
 | Named reactions · inorganic exceptions · concept flashcards | 18 · 16 · 24 | Published · Checked |
 | Periodic table data (118 elements) + configuration exceptions | Reference data | — |
-| **Previous-year question papers** | **53** | JEE Main 2022 (June, July), 2023 (April) and 2026 (January, April), as PDFs and as tests. 4 papers are marked with answers worked out here, not an official key |
+| **Previous-year question papers** | **52** | JEE Main 2022 (June, July), 2023 (April) and 2026 (January, April), as PDFs and as tests. 3 papers are marked with answers worked out here, not an official key |
 | **Previous-year questions with solutions (2022–2026)** | **None** | **Empty on purpose** |
 
 **About the starter content.** It was written while the app was being built. A review by a subject teacher is still worth doing. New, imported or edited items show *Not checked yet* until an admin marks them.
@@ -34,6 +34,8 @@ The app holds a starter content library. It is real content, not placeholder tex
 **About the PYQ papers.** `content/pyq-papers/{year}/` holds the PDFs and `papers.json` lists them (date, session, shift, pages, size). `/pyq` shows the list by year, and `/api/pyq-papers/{id}` serves a paper to signed-in users only. To add a paper, put the PDF in its year folder and add its entry to `papers.json`; the end-to-end test checks that every listed file opens. The questions are NTA's; only the sheet layout is ours. In the 15 April 2023 Shift 1 paper, 37 questions were translated from Hindi and are marked. The 28 June 2022 Shift 2 paper is missing because the supplied file was a copy of 27 June Shift 2. These PDFs are not part of the GitHub Pages site.
 
 **Papers as tests.** `prisma/pyq-exams.ts` makes one test per paper (`pyq-{paper}`, series `PYQ`) from `content/pyq-papers/exams/{paper}.json` and the question pictures in `content/pyq-papers/questions/{paper}/NN.webp`. In the JSON, `n` is the number, `s` the section, `c` the chapter, `l` the name of a chapter that has left the syllabus, `t` M or N, `a` the accepted answers, `bonus` a question with full marks for all, `key` where the answers come from. The seed skips a paper whose file has not changed. The questions are `reserved`, so they stay out of practice lists. Chapters were assigned by a program and corrected by hand, so expect a few wrong ones. `npm run test:pyq` sits all of them.
+
+**Percentile and rank card.** `src/lib/percentile.ts` holds the 2026 curve, NTA's cutoffs and the candidate count, with sources. Update that one file when a new year's figures are out. It shows only for papers of 300 marks with 100 in each of the three subjects.
 
 **About single PYQs.** The app does not invent, reconstruct or "recall" exam questions. The PYQ library, filters, year- and shift-wise papers and timed PYQ tests are all built and working. They fill up when you import papers from a **licensed or official source** through *Admin → Questions → Bulk import*. The importer refuses any PYQ that is missing its year, session, shift or source attribution.
 
@@ -118,7 +120,7 @@ You can also register a new student account from the sign-in page.
 | `npm run test:mocks` | Checks the five 2027 mocks: 20 + 5 per subject, LaTeX, topics, duplicates, spread of the key, and 305 of the 375 answers recomputed from the text students see. The other 70 are conceptual and are listed in the file |
 | `npm run test:unit` | Marking scheme, SRS intervals, mistake ladder, plan budgets/phases, Gym unlocks, mastery, rate limiter |
 | `npm run test:platform` | Against a running server: exam start races, late saves, server timing, camera consent and warnings, rankings, JEE Advanced marking, learning path, AI without a key, arena, offline answers, community and moderation, versions, no secrets in browser code |
-| `npm run test:pyq` | Against a running server: sits all 53 past papers, checks full marks, the "any 5" rule, blank papers and picture access |
+| `npm run test:pyq` | Against a running server: sits all 52 past papers, checks full marks, the "any 5" rule, blank papers and picture access |
 | `npm run test:features` | Against a running server: practice sets, daily plan, reports and notifications, formula recall, Advanced arena, pictures, premium limits, AI failures. The AI part needs the stand-in described at the top of the file |
 | `npm run test:upgrade` | Copies the test database into the previous version, upgrades it and compares every old value |
 | `npm run build:host` | Migrations, seed and build in one step, for hosts such as Hostinger ([guide](DEPLOY-HOSTINGER.md)) |

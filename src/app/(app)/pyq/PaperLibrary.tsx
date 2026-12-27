@@ -13,8 +13,8 @@ function Shift({ p, t }: { p: PyqPaper; t?: PaperTest }) {
   return (
     <li className="space-y-2 py-3">
       <div>
-        <div className="text-sm font-semibold">Shift {p.shift}{p.paper === "B.Arch" && <span className="chip ml-2 bg-violet-500/10 text-violet-600 dark:text-violet-300">B.Arch</span>}</div>
-        <div className="muted text-xs">{p.paper === "B.Arch" ? p.questions - 2 : p.questions} questions, 180 minutes, 300 marks</div>
+        <div className="text-sm font-semibold">Shift {p.shift}</div>
+        <div className="muted text-xs">{p.questions} questions, 180 minutes, 300 marks</div>
         {p.translated > 0 && <div className="muted text-xs">{p.translated} translated from Hindi</div>}
         {t?.ownKey && <div className="muted text-xs">Answers worked out by us, not an official key</div>}
       </div>

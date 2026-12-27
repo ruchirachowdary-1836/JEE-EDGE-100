@@ -1,5 +1,5 @@
 /**
- * Exam analysis behind the marksheet PDF. Fixed rules, no predictions: it reads marks, chapters and time per question
+ * Exam analysis behind the marksheet PDF. Fixed rules: it reads marks, chapters and time per question
  * and turns them into a preparation plan. Used by the static site, the student app and the admin dashboard.
  */
 export type Candidate = { name: string; className?: string; school?: string; city?: string; state?: string; email?: string; phone?: string };
@@ -11,6 +11,7 @@ export type ReportInput = {
   items: ReportItem[];
 };
 export type ChapterRow = { subject: string; chapter: string; total: number; correct: number; incorrect: number; skipped: number; marks: number; lost: number; sec: number; topics: string[]; diagnosis: string };
+/** Aptitude is only in results of a B.Arch paper that is no longer offered. */
 export const SUBJECT_ORDER = ["physics", "chemistry", "mathematics", "aptitude"];
 export const SUBJECT_NAME: Record<string, string> = { physics: "Physics", chemistry: "Chemistry", mathematics: "Mathematics", aptitude: "Aptitude" };
 

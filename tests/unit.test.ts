@@ -20,6 +20,7 @@ import { parseCsv, parseXlsx, rowsToQuestions } from "../src/lib/sheet";
 import { postProblem } from "../src/lib/community-rules";
 import { rankList } from "../src/lib/scoring";
 import { batchOf, rollText } from "../src/lib/roll";
+import { estimate as rankCard, marksFor2026, rankOf } from "../src/lib/percentile";
 import { isNewWarning } from "../src/lib/proctor";
 import { arenaScore } from "../src/lib/arena";
 import { estimate, marksLost } from "../src/lib/insights";
@@ -71,6 +72,17 @@ test("a test with a closing time is taken once, and opens again for practice 24 
   assert.ok(startBlock(m, false, at("2027-01-04T13:59:00Z")));
   assert.equal(startBlock(m, true, at("2027-01-04T14:00:00Z")), null);
   assert.equal(startBlock({ opensAt: null, closesAt: null }, true), null);
+});
+
+test("percentile card: follows the 2026 table, never falls as marks rise, and shows only for full JEE Main papers", () => {
+  const per = { physics: { max: 100 }, chemistry: { max: 100 }, mathematics: { max: 100 } }, card = (score: number) => rankCard({ score, max: 300, perSubject: per })!;
+  assert.equal(card(150).percentile, "98.01"); assert.equal(card(300).percentile, "100"); assert.equal(card(300).rank, "1");
+  assert.equal(rankOf(99), 15385);
+  let last = 0; for (let s = 10; s <= 300; s++) { const p = Number(card(s).percentile); assert.ok(p >= last); last = p; }
+  const need = marksFor2026(93.4123549); assert.ok(need > 100 && need < 115);
+  assert.equal(card(need).cutoffs[0].cleared, true); assert.equal(card(need - 1).cutoffs[0].short, 1);
+  assert.ok(card(-20).low && card(-20).percentile.startsWith("Below"));
+  assert.equal(rankCard({ score: 50, max: 60, perSubject: per }), null); assert.equal(rankCard({ score: 50, max: 300, perSubject: { physics: { max: 300 } } }), null);
 });
 
 test("marking: full 75-question paper maxes at 300", () => {

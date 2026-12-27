@@ -2,6 +2,7 @@
 import { jsPDF } from "jspdf";
 import { SIGNATURE, STAMP } from "./brand-assets";
 import { isSample, SAMPLE_NOTE } from "./sample";
+import { estimate, ESTIMATE_BASIS, ESTIMATE_NOTE } from "./percentile";
 import { advice, analyse, chapterAction, mins, weekPlan, SUBJECT_NAME, type ReportInput } from "./report";
 
 type RGB = [number, number, number];
@@ -16,7 +17,7 @@ const SITE = typeof window === "undefined" ? "" : process.env.NEXT_PUBLIC_RESULT
 export const clean = (s: string) => s.replace(/[−‐‑]/g, "-").replace(/₹/g, "Rs. ").replace(/[→⇒]/g, "to").replace(/[^\x20-\x7e\xa0-\xff–—‘’“”•…]/g, "");
 
 export function buildMarksheet(r: ReportInput): jsPDF {
-  const a = analyse(r);
+  const a = analyse(r), est = estimate(r);
   const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
   let y = 0;
   const date = new Date(r.takenAt).toLocaleString("en-IN", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -110,10 +111,14 @@ export function buildMarksheet(r: ReportInput): jsPDF {
   for (const s of a.subjects) {
     font("helvetica", "bold", 8.8, SUBJ[s.slug]); text(s.name, M, y + 3.4);
     fill(M + 30, y, CW - 56, 4.6, [235, 231, 221]); fill(M + 30, y, ((CW - 56) * Math.max(0, s.score)) / s.max, 4.6, SUBJ[s.slug]);
-    font("helvetica", "bold", 8.8); text(`${s.score} / ${s.max}`, W - M, y + 3.5, { align: "right" }); y += 8;
+    font("helvetica", "bold", 8.8); text(`${s.score} / ${s.max}`, W - M, y + 3.5, { align: "right" }); y += est ? 7 : 8;
   }
-  y += 3;
-  for (const t of advice(r, a).slice(0, 2)) { fill(M, y - 2.2, 1.5, 1.5, RUST); para(t, M + 4, CW - 4, 8.8); y += 1.4; }
+  y += est ? 1 : 3;
+  if (est) {
+    fill(M, y - 1, CW, 19, CREAM); doc.setDrawColor(...INK); doc.setLineWidth(0.4); doc.rect(M, y - 1, CW, 19);
+    ([["ESTIMATED PERCENTILE (2026 SCALE)", est.percentile], ["ESTIMATED ALL INDIA RANK", est.rank]] as const).forEach(([k, v], i) => { const x = M + CW / 4 + (i * CW) / 2; font("helvetica", "normal", 7, GREY); text(k, x, y + 4, { align: "center" }); font("times", "bold", 17, RUST); text(v, x, y + 11, { align: "center" }); });
+    font("helvetica", "normal", 7, GREY); text("Not an NTA score. See the percentile and rank card on the next page.", W / 2, y + 15.8, { align: "center" });
+  } else for (const t of advice(r, a).slice(0, 2)) { fill(M, y - 2.2, 1.5, 1.5, RUST); para(t, M + 4, CW - 4, 8.8); y += 1.4; }
 
   // signature + stamp
   const sy = 237;
@@ -123,6 +128,26 @@ export function buildMarksheet(r: ReportInput): jsPDF {
   doc.setDrawColor(...INK); doc.setLineWidth(0.3); doc.line(W - M - 52, sy + 24.5, W - M, sy + 24.5); doc.line(M, sy + 24.5, M + 48, sy + 24.5);
   font("times", "bold", 11); text("Ruchira Chowdary", W - M - 26, sy + 29.5, { align: "center" }); text(new Date(r.takenAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }), M + 24, sy + 22.5, { align: "center" });
   font("helvetica", "normal", 8, GREY); text("Founder, JEE EDGE 100", W - M - 26, sy + 33.8, { align: "center" }); text("Date of examination", M + 24, sy + 29.5, { align: "center" });
+
+  // ───────── Percentile and rank card ─────────
+  if (est) {
+    newPage("Percentile and rank card");
+    font("helvetica", "normal", 9, GREY); text("If you had scored these marks in JEE Main 2026", M, y); y += 6;
+    doc.setDrawColor(...RUST); doc.setLineWidth(0.5); doc.rect(M, y, CW, 31);
+    ([["TOTAL MARKS", `${r.score} / 300`, ""], ["ESTIMATED PERCENTILE", est.percentile, est.percentileRange], ["ESTIMATED ALL INDIA RANK", est.rank, est.rankRange]] as const).forEach(([k, v, n], i) => {
+      const w3 = CW / 3, x = M + i * w3 + w3 / 2;
+      if (i) { doc.setDrawColor(...LINE); doc.setLineWidth(0.25); doc.line(M + i * w3, y + 4, M + i * w3, y + 27); }
+      font("helvetica", "normal", 7.2, GREY); text(k, x, y + 8, { align: "center" }); font("times", "bold", 17, i ? RUST : INK); text(v, x, y + 17, { align: "center" }); if (n) { font("helvetica", "normal", 7.6, GREY); text(n, x, y + 24.5, { align: "center" }); }
+    });
+    y += 41;
+    section("JEE Advanced qualifying cutoff, 2026");
+    table([{ h: "Category", w: 40 }, { h: "Cutoff percentile (NTA)", w: 48, right: true }, { h: "Marks needed (about)", w: 44, right: true }, { h: "This paper", w: 46, right: true }],
+      est.cutoffs.map((k) => ({ cells: [k.category, k.percentile, `${k.marks}`, k.cleared ? "Above cutoff" : `${k.short} marks short`], colors: [undefined, undefined, undefined, k.cleared ? GREEN : RED] })), 7);
+    y += 4; section("Your next targets");
+    table([{ h: "Percentile", w: 40 }, { h: "Rank (about)", w: 48, right: true }, { h: "Marks needed (about)", w: 44, right: true }, { h: "Marks to add", w: 46, right: true }],
+      est.targets.map((k) => ({ cells: [k.percentile, k.rank, `${k.marks}`, k.more ? `+${k.more}` : "Reached"], colors: [undefined, undefined, undefined, k.more ? undefined : GREEN] })), 7);
+    y += 4; section("How to read this card"); para(ESTIMATE_NOTE); y += 2.5; para(ESTIMATE_BASIS, M, CW, 8.4, GREY);
+  }
 
   // ───────── Analysis ─────────
   newPage("Detailed analysis");
@@ -174,7 +199,7 @@ export function buildMarksheet(r: ReportInput): jsPDF {
   for (let p = 1; p <= pages; p++) {
     doc.setPage(p);
     font("helvetica", "normal", 6.9, GREY);
-    text("Practice marksheet issued by JEE EDGE 100. Not an NTA, JEE (Main) or JEE (Advanced) document, and not a rank or percentile prediction.", W / 2, H - 15.5, { align: "center" });
+    text(`Practice marksheet issued by JEE EDGE 100. Not an NTA, JEE (Main) or JEE (Advanced) document. ${est ? "Percentile and rank are estimates." : "Not a rank or percentile prediction."}`, W / 2, H - 15.5, { align: "center" });
     if (isSample(r.id)) { font("helvetica", "bold", 7.6, RUST); text(SAMPLE_NOTE, W / 2, H - 19, { align: "center" }); font("helvetica", "normal", 6.9); }
     doc.setTextColor(...RUST); doc.textWithLink(SITE.replace(/^https?:\/\//, ""), M, H - 11.8, { url: SITE });
     font("helvetica", "normal", 6.9, GREY); text(`${serial}  |  Page ${p} of ${pages}`, W - M, H - 11.8, { align: "right" });
