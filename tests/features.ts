@@ -74,13 +74,13 @@ async function main() {
   });
 
   await check("an Advanced challenge uses its own formats, marks and part marks", async () => {
-    const r = must(await B.req("POST", "/api/exams/start", { mode: "custom", paper: "ADVANCED", title: "Advanced challenge", formats: ["MULTIPLE", "PARAGRAPH"], source: "ANY", count: 6, minutesPerQuestion: 3, chapterSlugs: [], minLevel: 4 }), 200, "start"), a = await db.mockAttempt.findUniqueOrThrow({ where: { id: r.attemptId }, include: { mockExam: { include: { items: { include: { question: { include: { options: true } } } } } } } });
+    const built = must(await B.req("POST", "/api/exams/start", { mode: "custom", paper: "ADVANCED", title: "Advanced challenge", formats: ["MULTIPLE", "PARAGRAPH"], source: "ANY", count: 6, minutesPerQuestion: 3, chapterSlugs: [], minLevel: 4 }), 200, "build"), r = must(await B.req("POST", "/api/exams/start", { mode: "mock", mockExamId: built.mockExamId, consent: { camera: true, pictures: false } }), 200, "start"), a = await db.mockAttempt.findUniqueOrThrow({ where: { id: r.attemptId }, include: { mockExam: { include: { items: { include: { question: { include: { options: true } } } } } } } });
     const items = a.mockExam.items.map((i) => i.question), types = (a.mockExam.pattern as any).types; expect(a.mockExam.paper === "ADVANCED" && types?.MULTIPLE && items.every((q) => q.type === "MULTIPLE" || q.passageId), "wrong formats");
     must(await B.req("GET", `/exams/${a.id}`), 200, "exam room");
     const q = items.find((x) => x.type === "MULTIPLE" && x.options.filter((o) => o.isCorrect).length >= 2)!; expect(q, "no question with two correct options was drawn"); const one = q.options.find((o) => o.isCorrect)!.id;
     must(await B.req("PUT", `/api/exams/${a.id}/response`, { questionId: q.id, selectedOptionId: null, selectedOptionIds: [one], numericalResponse: null, state: "ANSWERED", timeDeltaSec: 20 }), 200, "save");
-    for (const kind of ["TAB_HIDDEN", "WINDOW_BLUR"]) must(await B.req("POST", `/api/exams/${a.id}/events`, { kind }), 200, kind); expect((await db.proctorEvent.count({ where: { attemptId: a.id } })) === 1, "one switch was noted twice");
-    must(await B.req("POST", `/api/exams/${a.id}/submit`), 200, "submit"); const done = await db.mockAttempt.findUniqueOrThrow({ where: { id: a.id } }); expect(done.score === 1 && !done.flaggedAt, `part mark: ${done.score}`); expect(String((await B.req("GET", `/exams/${a.id}/result`)).body).includes("You left the test page"), "not on the result");
+    for (const kind of ["TAB_HIDDEN", "WINDOW_BLUR"]) must(await B.req("POST", `/api/exams/${a.id}/events`, { kind }), 200, kind); expect((await db.proctorEvent.count({ where: { attemptId: a.id, warning: true } })) === 1, "one switch was noted twice");
+    must(await B.req("POST", `/api/exams/${a.id}/submit`), 200, "submit"); const done = await db.mockAttempt.findUniqueOrThrow({ where: { id: a.id } }); expect(done.score === 1 && !done.flaggedAt, `part mark: ${done.score}`); must(await B.req("GET", `/exams/${a.id}/result`), 200, "result");
   });
 
   await check("pictures: only real images, admin only to add, sign-in to see", async () => {

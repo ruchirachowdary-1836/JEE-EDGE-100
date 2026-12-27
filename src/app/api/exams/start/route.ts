@@ -7,12 +7,13 @@ import { getSettings } from "@/lib/config";
 import { settleIfExpired } from "@/lib/exam";
 import { fitsTypes, pickSet } from "@/lib/practice";
 import { fillPaper, isScheduled } from "@/lib/timetable";
+import { startBlock } from "@/lib/timetable-plan";
 import { requireFeature } from "@/lib/entitlements";
 
 const schema = z.union([
   z.object({
     mode: z.literal("mock"), mockExamId: z.string().min(1),
-    /** present only when the student agreed to a camera-checked attempt */
+    /** the student's agreement to the camera check. Every new attempt needs it */
     consent: z.object({ camera: z.literal(true), pictures: z.boolean(), browser: z.string().max(200).default("") }).optional(),
   }),
   z.object({
@@ -39,16 +40,13 @@ export const POST = handler(async (req) => {
   const user = await apiUser();
   const input = await body(req, schema);
   let mockExamId: string;
-  let proctored = false;
 
   if (input.mode === "mock") {
     const mock = await db.mockExam.findUnique({ where: { id: input.mockExamId }, include: { _count: { select: { items: true } } } });
     if (!mock || (mock.publishStatus !== "PUBLISHED" && mock.ownerId !== user.id)) throw new HttpError(404, "Mock test not found.");
-    if (mock.opensAt && mock.opensAt.getTime() > Date.now()) throw new HttpError(403, "This test has not opened yet.");
+    if (mock.opensAt && mock.opensAt.getTime() > Date.now()) throw new HttpError(403, startBlock(mock, false)!);
     if (mock._count.items === 0 && !(isScheduled(mock.id) && (await fillPaper(mock.id)))) throw new HttpError(400, "This mock test has no questions yet.");
     mockExamId = mock.id;
-    proctored = !!input.consent;
-    if (proctored && mock.proctoring === "OFF") throw new HttpError(400, "This test is not camera-checked.");
     // resume an unfinished attempt instead of starting a duplicate
     const open = await db.mockAttempt.findFirst({ where: { userId: user.id, mockExamId, status: "IN_PROGRESS" }, orderBy: { startedAt: "desc" } });
     if (open) {
@@ -56,6 +54,7 @@ export const POST = handler(async (req) => {
       const fresh = await db.mockAttempt.findUnique({ where: { id: open.id } });
       if (fresh?.status === "IN_PROGRESS") return { attemptId: open.id, resumed: true };
     }
+    if (!input.consent) throw new HttpError(400, "Every test is taken with the camera on. Open the test page, turn your camera on and agree to the camera check.");
   } else {
     const settings = await getSettings();
     const advanced = input.paper === "ADVANCED";
@@ -78,6 +77,8 @@ export const POST = handler(async (req) => {
     const byId = new Map(pool.map((q) => [q.id, q])), picked = pickSet(pool.map((q) => ({ id: q.id, topicId: null, level: null, passageId: q.passageId, last: null })), new Map(), input.count, false).map((id) => byId.get(id)!);
     const order = ["physics", "chemistry", "mathematics"];
     picked.sort((a, b) => order.indexOf(a.subject.slug) - order.indexOf(b.subject.slug));
+    // sets that were built but never started are dropped, so they do not pile up
+    await db.mockExam.deleteMany({ where: { ownerId: user.id, attempts: { none: {} } } });
     const mock = await db.mockExam.create({
       data: {
         title: input.title,
@@ -91,7 +92,7 @@ export const POST = handler(async (req) => {
         items: { create: picked.map((q, i) => ({ questionId: q.id, order: i, section: q.subject.slug })) },
       },
     });
-    mockExamId = mock.id;
+    return { mockExamId: mock.id }; // the test itself starts on the check page, once the camera is on
   }
 
   const mock = await db.mockExam.findUniqueOrThrow({ where: { id: mockExamId }, include: { items: { select: { questionId: true } } } });
@@ -101,15 +102,16 @@ export const POST = handler(async (req) => {
     const mine = await tx.mockAttempt.findMany({ where: { userId: user.id, mockExamId }, select: { id: true, status: true } });
     const live = mine.find((a) => a.status === "IN_PROGRESS");
     if (live) return { attemptId: live.id, resumed: true };
+    const block = startBlock(mock, mine.length > 0);
+    if (block) throw new HttpError(403, block);
     const open = !mock.closesAt || mock.closesAt.getTime() > Date.now();
     const now = new Date();
     const attempt = await tx.mockAttempt.create({
       data: {
         userId: user.id, mockExamId, startedAt: now,
         endsAt: new Date(now.getTime() + mock.durationMin * 60_000),
-        mode: proctored ? "PROCTORED" : "PRACTICE",
-        ...(input.mode === "mock" && input.consent ? { consentAt: now, consent: input.consent, events: { create: { kind: "STARTED" } } } : {}),
-        rankEligible: mock.ranked && open && mine.length === 0 && user.role === "STUDENT" && (mock.proctoring !== "REQUIRED" || proctored),
+        mode: "PROCTORED", consentAt: now, consent: input.consent, events: { create: { kind: "STARTED" } },
+        rankEligible: mock.ranked && open && mine.length === 0 && user.role === "STUDENT",
         responses: { create: mock.items.map((it) => ({ questionId: it.questionId })) },
       },
     });

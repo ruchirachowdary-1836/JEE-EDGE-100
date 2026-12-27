@@ -23,6 +23,7 @@
     "test:e2e": "tsx tests/e2e.ts",
     "test:platform": "tsx tests/platform.ts",
     "test:features": "tsx tests/features.ts",
+    "test:pyq": "tsx tests/pyq.ts",
     "test:upgrade": "tsx tests/upgrade.ts",
     "test:crawl": "tsx tests/crawl.ts",
     "test:answers": "tsx tests/verify-answers.ts",

@@ -38,6 +38,15 @@ export function pickRested<T extends Candidate>(pool: T[], n: number, lastUsed: 
 export type SlotState = "OPEN" | "SCHEDULED" | "HOLD" | "CLOSED";
 export const stateOf = (m: { publishStatus: string; opensAt: Date | null; closesAt: Date | null }, now = new Date()): SlotState =>
   m.closesAt && m.closesAt <= now ? "CLOSED" : m.publishStatus !== "PUBLISHED" ? "HOLD" : m.opensAt && m.opensAt > now ? "SCHEDULED" : "OPEN";
+/** A test with a closing time is taken once while it is open. It opens again this long after it closes, for practice only. */
+export const PRACTICE_AFTER_MS = 24 * 3600_000;
+export const practiceFrom = (closesAt: Date) => new Date(closesAt.getTime() + PRACTICE_AFTER_MS);
+/** Why a new attempt cannot start now, or null when it can. `tried`: the student has an attempt already. */
+export function startBlock(m: { opensAt: Date | null; closesAt: Date | null }, tried: boolean, now = new Date()): string | null {
+  if (m.opensAt && m.opensAt > now) return "This test has not opened yet.";
+  if (!m.closesAt || practiceFrom(m.closesAt) <= now || (m.closesAt > now && !tried)) return null;
+  return `${m.closesAt > now ? "You have taken this test." : "This test has closed."} It opens again for practice on ${when(practiceFrom(m.closesAt))}.`;
+}
 export const when = (d: Date) => d.toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
 /** Chapters by school year. A chapter taught in both years is in both lists. */

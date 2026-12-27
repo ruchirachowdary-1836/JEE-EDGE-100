@@ -26,12 +26,14 @@ The app holds a starter content library. It is real content, not placeholder tex
 | Interactive simulations (Concept Studio) | 31 | Published · Checked |
 | Named reactions · inorganic exceptions · concept flashcards | 18 · 16 · 24 | Published · Checked |
 | Periodic table data (118 elements) + configuration exceptions | Reference data | — |
-| **Previous-year question papers (PDF)** | **34** | JEE Main 2022 (June, July) and 2023 (April); no answer keys |
+| **Previous-year question papers** | **53** | JEE Main 2022 (June, July), 2023 (April) and 2026 (January, April), as PDFs and as tests. 4 papers are marked with answers worked out here, not an official key |
 | **Previous-year questions with solutions (2022–2026)** | **None** | **Empty on purpose** |
 
 **About the starter content.** It was written while the app was being built. A review by a subject teacher is still worth doing. New, imported or edited items show *Not checked yet* until an admin marks them.
 
 **About the PYQ papers.** `content/pyq-papers/{year}/` holds the PDFs and `papers.json` lists them (date, session, shift, pages, size). `/pyq` shows the list by year, and `/api/pyq-papers/{id}` serves a paper to signed-in users only. To add a paper, put the PDF in its year folder and add its entry to `papers.json`; the end-to-end test checks that every listed file opens. The questions are NTA's; only the sheet layout is ours. In the 15 April 2023 Shift 1 paper, 37 questions were translated from Hindi and are marked. The 28 June 2022 Shift 2 paper is missing because the supplied file was a copy of 27 June Shift 2. These PDFs are not part of the GitHub Pages site.
+
+**Papers as tests.** `prisma/pyq-exams.ts` makes one test per paper (`pyq-{paper}`, series `PYQ`) from `content/pyq-papers/exams/{paper}.json` and the question pictures in `content/pyq-papers/questions/{paper}/NN.webp`. In the JSON, `n` is the number, `s` the section, `c` the chapter, `l` the name of a chapter that has left the syllabus, `t` M or N, `a` the accepted answers, `bonus` a question with full marks for all, `key` where the answers come from. The seed skips a paper whose file has not changed. The questions are `reserved`, so they stay out of practice lists. Chapters were assigned by a program and corrected by hand, so expect a few wrong ones. `npm run test:pyq` sits all of them.
 
 **About single PYQs.** The app does not invent, reconstruct or "recall" exam questions. The PYQ library, filters, year- and shift-wise papers and timed PYQ tests are all built and working. They fill up when you import papers from a **licensed or official source** through *Admin → Questions → Bulk import*. The importer refuses any PYQ that is missing its year, session, shift or source attribution.
 
@@ -116,6 +118,7 @@ You can also register a new student account from the sign-in page.
 | `npm run test:mocks` | Checks the five 2027 mocks: 20 + 5 per subject, LaTeX, topics, duplicates, spread of the key, and 305 of the 375 answers recomputed from the text students see. The other 70 are conceptual and are listed in the file |
 | `npm run test:unit` | Marking scheme, SRS intervals, mistake ladder, plan budgets/phases, Gym unlocks, mastery, rate limiter |
 | `npm run test:platform` | Against a running server: exam start races, late saves, server timing, camera consent and warnings, rankings, JEE Advanced marking, learning path, AI without a key, arena, offline answers, community and moderation, versions, no secrets in browser code |
+| `npm run test:pyq` | Against a running server: sits all 53 past papers, checks full marks, the "any 5" rule, blank papers and picture access |
 | `npm run test:features` | Against a running server: practice sets, daily plan, reports and notifications, formula recall, Advanced arena, pictures, premium limits, AI failures. The AI part needs the stand-in described at the top of the file |
 | `npm run test:upgrade` | Copies the test database into the previous version, upgrades it and compares every old value |
 | `npm run build:host` | Migrations, seed and build in one step, for hosts such as Hostinger ([guide](DEPLOY-HOSTINGER.md)) |
@@ -155,7 +158,7 @@ You can also register a new student account from the sign-in page.
 ## 6. How the rules work
 
 - **Mastery.** Six levels from Not Started to Mastered, worked out in `src/lib/mastery.ts` from the last 20 different questions. Mastered needs a score of 85 over 10 questions, 3 of them at level 4 or 5, and a revision on a later day. Reading notes or spending time never raises it.
-- **Camera-checked tests.** Rules are in *Exam configuration*. Defaults: 3 warnings, then an admin looks; no pictures saved. If pictures are switched on, they need the student's separate consent and are deleted after 7 days. Nothing is decided automatically.
+- **Camera-checked tests.** Every new attempt needs the camera; the API refuses a start without the student's agreement. Built tests and quizzes also start on the check page. Rules are in *Exam configuration*. Defaults: 3 warnings, then an admin looks; no pictures saved. If pictures are switched on, they need the student's separate consent and are deleted after 7 days. Nothing is decided automatically.
 - **AI.** `src/lib/ai.ts` is the only place that calls Claude. Default model `claude-opus-5-6` (`AI_MODEL` changes it), 20 requests a student a day, repeated questions answered from a saved copy. Only the question text or photo is sent, never the name, email or marks.
 - **Gym unlock.** Level L+1 opens when level L is ≥ `minCompletion`% attempted at ≥ `minAccuracy`% accuracy. All attempts count, including retries. An unlocked level stays unlocked. A level with no published questions does not block progress. Locks are checked on the server.
 - **Spaced repetition.** SM-2 style. The four grades (Again, Hard, Good, Easy) adjust the ease factor. First and second intervals and the maximum interval are configurable.
@@ -239,7 +242,7 @@ Vercel also works for the Next.js app with an external PostgreSQL. Use a pooled 
 - A website cannot lock a computer. For a supervised room use Safe Exam Browser or a kiosk account.
 - Formula Arena draws on 15 formulas, so rounds repeat until more are added.
 - The rate limiter keeps its counts in memory, so run one server or move it to the database first.
-- The PYQ library has question papers for 2022 and 2023 only, without answer keys; question-by-question practice needs licensed questions imported.
+- The PYQ library has papers for 2022, 2023 and 2026 only, without worked solutions; question-by-question practice needs licensed questions imported.
 - Every topic has one five-level Gym set (5 questions). More questions per level would make the unlock rules more meaningful; `npx tsx scripts/list-coverage.ts --all` shows counts per level.
 - The JEE Advanced 2027 syllabus mapping waits for the official publication (IIT Delhi's page said "Coming soon" on 19 Nov 2026).
 - The GitHub Pages edition stores progress in the browser only (accounts and exam marks are on the server when `RESULTS_API` is set, see §9); the Progress page offers export and import.

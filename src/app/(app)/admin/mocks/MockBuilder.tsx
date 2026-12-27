@@ -15,7 +15,6 @@ export function MockBuilder({ pattern, advanced: advanced1, advanced2, chapters 
   const [opens, setOpens] = useState("");
   const [closes, setCloses] = useState("");
   const [ranked, setRanked] = useState(false);
-  const [proctoring, setProctoring] = useState("OPTIONAL");
   const iso = (v: string) => (v ? new Date(v).toISOString() : null);
   const router = useRouter();
   const [title, setTitle] = useState("Full Mock Test");
@@ -28,7 +27,7 @@ export function MockBuilder({ pattern, advanced: advanced1, advanced2, chapters 
   const [busy, setBusy] = useState(false);
   const build = async () => {
     setMsg(""); setBusy(true);
-    try { const r = await api<{ count: number }>("/api/admin/mocks", { body: { title, kind, durationMin: duration, sections: sections.filter((s) => paper === "ADVANCED" || s.mcq + s.numerical > 0), sources, onlyVerified, paper, paperNo, series, chapterSlug, opensAt: iso(opens), closesAt: iso(closes), ranked, proctoring } }); setMsg(`Created as draft with ${r.count} questions. Publish it from the list.`); router.refresh(); }
+    try { const r = await api<{ count: number }>("/api/admin/mocks", { body: { title, kind, durationMin: duration, sections: sections.filter((s) => paper === "ADVANCED" || s.mcq + s.numerical > 0), sources, onlyVerified, paper, paperNo, series, chapterSlug, opensAt: iso(opens), closesAt: iso(closes), ranked } }); setMsg(`Created as draft with ${r.count} questions. Publish it from the list.`); router.refresh(); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   return (
@@ -55,7 +54,6 @@ export function MockBuilder({ pattern, advanced: advanced1, advanced2, chapters 
       <div><label className="label">Question source</label><select className="input" value={sources} onChange={(e) => setSources(e.target.value)}><option value="ANY">PYQ + practice</option><option value="PYQ">PYQ only</option><option value="PRACTICE">Practice only</option></select></div>
       <label className="flex items-center gap-2"><input type="checkbox" className="accent-violet-500" checked={onlyVerified} onChange={(e) => setOnlyVerified(e.target.checked)} /> Only verified questions</label>
       <label className="flex items-center gap-2"><input type="checkbox" className="accent-violet-500" checked={ranked} onChange={(e) => setRanked(e.target.checked)} /> Show a ranking</label>
-      <div><label className="label" htmlFor="mb-cam">Camera check</label><select id="mb-cam" className="input" value={proctoring} onChange={(e) => setProctoring(e.target.value)}><option value="OFF">Not offered</option><option value="OPTIONAL">Student&apos;s choice</option><option value="REQUIRED">Needed to be ranked</option></select></div>
       <button className="btn-violet w-full" onClick={build} disabled={busy}>{busy && <Loader2 size={16} className="animate-spin" />} Assemble from bank</button>
       {msg && <p className="text-xs">{msg}</p>}
       <p className="muted text-xs">Marking scheme comes from Exam configuration ({pattern.marks.correct} / {pattern.marks.incorrectMcq} / {pattern.marks.incorrectNumerical}).</p>

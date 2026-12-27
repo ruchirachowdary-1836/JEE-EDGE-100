@@ -1,7 +1,7 @@
-import { allSlots, pickRested, slotOf, slotsFor } from "../src/lib/timetable-plan";
+import { allSlots, pickRested, startBlock, slotOf, slotsFor } from "../src/lib/timetable-plan";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { marksFor, isNumericalCorrect } from "../src/lib/scoring";
+import { freeBlanks, marksFor, isNumericalCorrect, pastCap } from "../src/lib/scoring";
 import { schedule, nextMistakeReview } from "../src/lib/srs";
 import { generatePlan, type PlanChapter } from "../src/lib/plan";
 import { levelStatus, unlockedLevel, isMastered, stageFor } from "../src/lib/progress";
@@ -49,6 +49,28 @@ test("marking: numerical uses tolerance and negative marking from the scheme", (
   assert.equal(marksFor(num, { selectedOptionId: null, numericalResponse: Number.NaN }, scheme).marks, 0);
   assert.equal(marksFor(num, { selectedOptionId: null, numericalResponse: 13 }, { ...scheme, incorrectNumerical: 0 }).marks, 0);
   assert.equal(isNumericalCorrect(3, 3, 0), true);
+});
+
+test("marking: dropped questions, second accepted answers and \"any 5\" sections", () => {
+  assert.equal(marksFor({ ...mcq, bonus: true }, { selectedOptionId: null, numericalResponse: null }, scheme).marks, 4);
+  assert.equal(marksFor({ ...num, bonus: true }, { selectedOptionId: null, numericalResponse: null }, scheme).marks, 0);
+  assert.equal(marksFor({ ...num, bonus: true }, { selectedOptionId: null, numericalResponse: 7 }, scheme).marks, 4);
+  assert.equal(marksFor({ ...num, altAnswers: [60] }, { selectedOptionId: null, numericalResponse: 60 }, scheme).marks, 4);
+  const ten = Array.from({ length: 10 }, (_, i) => ({ id: `n${i}`, section: "physics", numerical: true }));
+  assert.deepEqual([...pastCap(ten.map((t, i) => ({ ...t, answered: i > 2 })), 5)], ["n8", "n9"]);
+  assert.equal(pastCap(ten.map((t) => ({ ...t, answered: true }))).size, 0);
+  assert.equal(freeBlanks(ten.map((t, i) => ({ ...t, ok: i < 2 ? true : null })), 5).size, 5);
+  assert.equal(freeBlanks(ten.map((t, i) => ({ ...t, ok: i < 5 ? false : null })), 5).size, 5);
+});
+
+test("a test with a closing time is taken once, and opens again for practice 24 hours after it closes", () => {
+  const m = { opensAt: new Date("2027-01-03T10:00:00Z"), closesAt: new Date("2027-01-03T14:00:00Z") }, at = (t: string) => new Date(t);
+  assert.ok(startBlock(m, false, at("2027-01-03T09:59:00Z")));
+  assert.equal(startBlock(m, false, at("2027-01-03T11:00:00Z")), null);
+  assert.ok(startBlock(m, true, at("2027-01-03T11:00:00Z")));
+  assert.ok(startBlock(m, false, at("2027-01-04T13:59:00Z")));
+  assert.equal(startBlock(m, true, at("2027-01-04T14:00:00Z")), null);
+  assert.equal(startBlock({ opensAt: null, closesAt: null }, true), null);
 });
 
 test("marking: full 75-question paper maxes at 300", () => {

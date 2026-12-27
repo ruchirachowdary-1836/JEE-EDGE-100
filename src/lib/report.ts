@@ -11,8 +11,8 @@ export type ReportInput = {
   items: ReportItem[];
 };
 export type ChapterRow = { subject: string; chapter: string; total: number; correct: number; incorrect: number; skipped: number; marks: number; lost: number; sec: number; topics: string[]; diagnosis: string };
-export const SUBJECT_ORDER = ["physics", "chemistry", "mathematics"];
-export const SUBJECT_NAME: Record<string, string> = { physics: "Physics", chemistry: "Chemistry", mathematics: "Mathematics" };
+export const SUBJECT_ORDER = ["physics", "chemistry", "mathematics", "aptitude"];
+export const SUBJECT_NAME: Record<string, string> = { physics: "Physics", chemistry: "Chemistry", mathematics: "Mathematics", aptitude: "Aptitude" };
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);

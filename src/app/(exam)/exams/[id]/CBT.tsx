@@ -10,7 +10,7 @@ import { Proctor } from "@/components/exam/Proctor";
 import { Saver } from "@/components/exam/saver";
 import { canFullscreen, closeCamera, enterFullscreen, leaveFullscreen } from "@/components/exam/camera";
 import { api } from "@/lib/client";
-import { cn, SUBJECT_META } from "@/lib/utils";
+import { cn, sectionName } from "@/lib/utils";
 
 import type { QType, TypeMarks } from "@/lib/scoring";
 
@@ -29,9 +29,9 @@ const STATE_STYLE: Record<State, string> = {
 };
 const STATE_LABEL: Record<State, string> = { NOT_VISITED: "Not visited", NOT_ANSWERED: "Not answered", ANSWERED: "Answered", MARKED: "Marked for review", ANSWERED_MARKED: "Answered & marked (evaluated)" };
 
-export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, types, proctor, questions: initial }: {
+export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, types, numericalCap, proctor, questions: initial }: {
   attemptId: string; title: string; candidate: string; endsAt: string; serverNow: string;
-  marks: { correct: number; incorrectMcq: number; incorrectNumerical: number }; types?: TypeMarks; questions: Q[];
+  marks: { correct: number; incorrectMcq: number; incorrectNumerical: number }; types?: TypeMarks; numericalCap?: number; questions: Q[];
   proctor: { faceCheck: boolean; snapshotSec: number; warnings: number; reopened: boolean } | null;
 }) {
   const router = useRouter();
@@ -145,6 +145,9 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
     void saver.current?.add({ questionId: q.id, selectedOptionId: opt, selectedOptionIds: many, numericalResponse: num, state, timeDeltaSec: Math.max(0, Math.min(14_000, delta)) });
   };
 
+  // the next question's picture is fetched early, so it is there when the student arrives
+  useEffect(() => { const m = /\((\/api\/pyq-image\/[a-z0-9-]+\/\d\d)#/.exec(qs[idx + 1]?.statement ?? ""); if (m) new Image().src = m[1]; }, [idx, qs]);
+
   const goto = (next: number, list = qs) => {
     const n = Math.max(0, Math.min(list.length - 1, next));
     setIdx(n);
@@ -170,11 +173,15 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
   const saveNext = (mark: boolean) => {
     const d = draftValue();
     if (cur.type === "NUMERICAL" && draft.num.trim() !== "" && Number.isNaN(Number(draft.num))) { setError("Numerical answers must be numbers."); return; }
+    if (numericalCap && cur.type === "NUMERICAL" && d.has && numericals(cur.section, cur.id) >= numericalCap) { setError(`Only ${numericalCap} numerical answers count in ${sectionName(cur.section)}, and you have given ${numericalCap}. Clear one of them first to answer this question.`); return; }
     const state: State = d.has ? (mark ? "ANSWERED_MARKED" : "ANSWERED") : mark ? "MARKED" : "NOT_ANSWERED";
     persist(cur, state, d.opt, d.num, d.many);
     const updated = qs.map((x) => (x.id === cur.id ? { ...x, state, selectedOptionId: d.opt, selectedOptionIds: d.many, numericalResponse: d.num } : x));
     goto(idx + 1 < qs.length ? idx + 1 : idx, updated);
   };
+
+  /** numerical answers saved in a section, apart from one question */
+  const numericals = (section: string, except?: string) => qs.filter((q) => q.section === section && q.type === "NUMERICAL" && q.numericalResponse !== null && q.id !== except).length;
 
   const clear = () => {
     setDraft({ opt: null, many: [], num: "" });
@@ -234,7 +241,7 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
           const first = qs.findIndex((q) => q.section === s);
           return (
             <button key={s} onClick={() => leave(first)} className={cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold", cur.section === s ? "bg-electric-500 text-white" : "muted hover:bg-[var(--surface-2)]")}>
-              {SUBJECT_META[s]?.name ?? s} ({qs.filter((q) => q.section === s).length})
+              {sectionName(s)} ({qs.filter((q) => q.section === s).length})
             </button>
           );
         })}
@@ -244,13 +251,22 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
         <main className="card exam-seal flex flex-col">
           <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3 text-sm">
             <span className="font-bold">Question {idx + 1} of {qs.length}</span>
-            <span className="muted">{TYPE_TEXT[cur.type]}</span>
+            <span className="muted">{TYPE_TEXT[cur.type]}{numericalCap && cur.type === "NUMERICAL" ? `. Answer any ${numericalCap} in this section (${numericals(cur.section)} answered)` : ""}</span>
           </div>
           <div className="flex-1 overflow-y-auto p-5">
             <Passage passage={cur.passage} />
             <Rich text={cur.statement} className="text-[15px]" />
             {cur.type === "MATCH" && <MatchTable lists={cur.matchLists} />}
-            {cur.type !== "NUMERICAL" ? (
+            {cur.type === "MCQ" && cur.options.every((o) => !o.text) ? (
+              // the options are printed in the question's picture, so only their letters are needed here
+              <fieldset className="mt-5"><legend className="mb-2 text-sm font-semibold">Your answer</legend><div className="grid max-w-md grid-cols-4 gap-2">
+                {cur.options.map((o) => { const on = draft.opt === o.id; return (
+                  <label key={o.id} className={cn("flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-3 transition", on ? "border-electric-500 bg-electric-500/10" : "border-[var(--border)] hover:border-electric-400")}>
+                    <input type="radio" name={`q-${cur.id}`} className="accent-electric-500" checked={on} onChange={() => setDraft({ ...draft, opt: o.id })} aria-label={`Option ${o.label}`} /><span className="font-bold">{o.label}</span>
+                  </label>
+                ); })}
+              </div></fieldset>
+            ) : cur.type !== "NUMERICAL" ? (
               <div className="mt-5 grid gap-2">
                 {cur.options.map((o) => { const many = cur.type === "MULTIPLE", on = many ? draft.many.includes(o.id) : draft.opt === o.id; return (
                   <label key={o.id} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 text-sm transition", on ? "border-electric-500 bg-electric-500/10" : "border-[var(--border)] hover:border-electric-400")}>
@@ -292,7 +308,7 @@ export function CBT({ attemptId, title, candidate, endsAt, serverNow, marks, typ
           </div>
           {sections.map((s) => (
             <div key={s} className="mb-3">
-              <div className="muted mb-1 text-[10px] font-bold uppercase tracking-wide">{SUBJECT_META[s]?.name ?? s}</div>
+              <div className="muted mb-1 text-[10px] font-bold uppercase tracking-wide">{sectionName(s)}</div>
               <div className="grid grid-cols-6 gap-1.5">
                 {qs.map((q, i) => q.section === s && (
                   <button key={q.id} onClick={() => leave(i)} className={cn("grid h-8 place-items-center rounded-md text-xs font-bold transition", STATE_STYLE[i === idx && q.state === "NOT_VISITED" ? "NOT_ANSWERED" : q.state], i === idx && "outline outline-2 outline-offset-1 outline-electric-500")} aria-label={`Question ${i + 1}: ${STATE_LABEL[q.state]}`}>

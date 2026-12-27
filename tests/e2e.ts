@@ -169,7 +169,7 @@ async function main() {
   let attemptId = "";
   const mockQs: { id: string; type: string; numericalAnswer: number | null; options: { id: string; isCorrect: boolean }[] }[] = [];
   await check("start the 75-question, 180-minute full mock", async () => {
-    const r = await A.req("POST", "/api/exams/start", { mode: "mock", mockExamId: "seed-full-mock-1" });
+    const r = await A.req("POST", "/api/exams/start", { mode: "mock", mockExamId: "seed-full-mock-1", consent: { camera: true, pictures: false } });
     expect(r.status === 200, `${r.status} ${JSON.stringify(r.body)}`);
     attemptId = r.body.attemptId;
     const at = await db.mockAttempt.findUniqueOrThrow({ where: { id: attemptId }, include: { mockExam: { include: { items: { orderBy: { order: "asc" }, include: { question: { include: { options: true } } } } } } } });
@@ -179,7 +179,7 @@ async function main() {
     const per = Object.entries(at.mockExam.items.reduce<Record<string, number>>((s, i) => ((s[i.section] = (s[i.section] ?? 0) + 1), s), {}));
     expect(per.every(([, n]) => n === 25), JSON.stringify(per));
     mockQs.push(...at.mockExam.items.map((i) => i.question));
-    const again = await A.req("POST", "/api/exams/start", { mode: "mock", mockExamId: "seed-full-mock-1" });
+    const again = await A.req("POST", "/api/exams/start", { mode: "mock", mockExamId: "seed-full-mock-1", consent: { camera: true, pictures: false } });
     expect(again.body.attemptId === attemptId && again.body.resumed, "second start did not resume");
     return per.map(([s, n]) => `${s} ${n}`).join(", ");
   });

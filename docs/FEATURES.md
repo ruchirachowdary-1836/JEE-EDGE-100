@@ -14,9 +14,10 @@ What is built, where it is, and how it was tested. "Suites" are `test:unit`, `te
 | **Reports and notifications** | Students report a question; an admin closes it; the student is told | `test:features` |
 | **Free and premium** | Off by default: everyone has everything. No payment is taken | `test:features` |
 | **Question Gym, Search, Quiz Generator** | 634 questions in five levels; filters; a quiz from the chapters you choose | Suites |
-| **PYQ Library** | 34 papers as PDFs. Chapter trends appear only for tagged past questions an admin imports | Suites |
+| **PYQ Library** | 53 papers as PDFs and as tests, one test for each shift, with analysis and marksheet | `test:pyq`, browser |
 | **Exam Simulator** | JEE Main and JEE Advanced patterns set separately; server clock; answers saved as you go, offline too; restore after a reload; one submission only; automatic closing at time | Suites, browser |
-| **Camera-checked mode** | Consent, camera test, full screen, face count on the student's own device, event log, warnings, admin review. Never ends a test or changes marks | Suites, browser with a simulated camera |
+| **Camera check** | Compulsory in every test: consent, camera test, full screen where the device has it, face count on the student's own device, event log, warnings, admin review. The questions are covered while the camera is off. Never ends a test or changes marks | Suites, browser with a simulated camera |
+| **Practice after a test** | A test with a closing time is taken once while open and opens again 24 hours after it closes, outside the ranking | `test:unit`, `test:platform` |
 | **Rankings** | First attempts among students here. Not an All India Rank or an NTA percentile | Suites |
 | **Rank Analytics** | Marks lost, speed, accuracy, weak chapters and habits, from saved answers | Suites |
 | **Improve** | Mistake Notebook with error types, Revision Centre, Flashcards, Smart Notes | Suites |

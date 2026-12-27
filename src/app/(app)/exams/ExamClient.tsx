@@ -28,10 +28,10 @@ export function TestBuilder({ chapters, initialChapter, initialSource, initialYe
     if (count < 3 || count > 90) return setErr("Choose between 3 and 90 questions.");
     setBusy(true);
     try {
-      const r = await api<{ attemptId: string }>("/api/exams/start", {
+      const r = await api<{ mockExamId: string }>("/api/exams/start", {
         body: { mode: "custom", title: title.trim(), chapterSlugs: picked, subject: subject || undefined, source, year: initialYear, count, minutesPerQuestion: mpq },
       });
-      router.push(`/exams/${r.attemptId}`);
+      router.push(`/exam-check/${r.mockExamId}`);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
 

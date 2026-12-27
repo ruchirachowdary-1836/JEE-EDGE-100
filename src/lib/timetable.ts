@@ -20,7 +20,7 @@ async function makeSlots() {
   if (have >= slots.length) return;
   const { examPattern } = await getSettings();
   await db.mockExam.createMany({ skipDuplicates: true, data: slots.map((s) => ({
-    id: s.id, title: s.title, description: s.about, kind: "CUSTOM" as const, series: s.series, durationMin: s.minutes, opensAt: s.opens, closesAt: s.closes, ranked: s.ranked, proctoring: "OPTIONAL",
+    id: s.id, title: s.title, description: s.about, kind: "CUSTOM" as const, series: s.series, durationMin: s.minutes, opensAt: s.opens, closesAt: s.closes, ranked: s.ranked, proctoring: "REQUIRED",
     publishStatus: "PUBLISHED" as const, reviewStatus: "PENDING" as const, pattern: { sections: SUBJECTS.map((subject) => ({ subject, ...s.each })), marks: examPattern.marks },
   })) });
 }

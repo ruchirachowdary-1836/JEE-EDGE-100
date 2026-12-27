@@ -23,9 +23,9 @@ async function main() {
 
   const seeded = await db.mockExam.findUniqueOrThrow({ where: { id: "seed-starter-mock-1" }, include: { items: { orderBy: { order: "asc" }, include: { question: { include: { options: true } } } } } });
   // a ranked test of our own, so no real test or ranking is touched
-  const ranked = await db.mockExam.create({ data: { title: `P-TEST ${tag}`, kind: "CUSTOM", series: "WEEKLY", durationMin: 60, ranked: true, proctoring: "OPTIONAL", publishStatus: "PUBLISHED", pattern: seeded.pattern as object, items: { create: seeded.items.map((i) => ({ questionId: i.questionId, order: i.order, section: i.section })) } } });
+  const ranked = await db.mockExam.create({ data: { title: `P-TEST ${tag}`, kind: "CUSTOM", series: "WEEKLY", durationMin: 60, ranked: true, publishStatus: "PUBLISHED", pattern: seeded.pattern as object, items: { create: seeded.items.map((i) => ({ questionId: i.questionId, order: i.order, section: i.section })) } } });
   const qs: Q[] = seeded.items.map((i) => i.question);
-  const start = (c: Client, extra: object = {}, id = ranked.id) => c.req("POST", "/api/exams/start", { mode: "mock", mockExamId: id, ...extra });
+  const start = (c: Client, extra: object = {}, id = ranked.id) => c.req("POST", "/api/exams/start", { mode: "mock", mockExamId: id, consent: { camera: true, pictures: false }, ...extra });
   const save = (c: Client, at: string, q: Q, right: boolean, more: object = {}) => c.req("PUT", `/api/exams/${at}/response`, { questionId: q.id, ...blank, ...reply(q, right), state: "ANSWERED", timeDeltaSec: 30, ...more });
 
   await check("every new page opens for a student, and sends a visitor to sign in", async () => {
@@ -57,11 +57,16 @@ async function main() {
 
   // ───── exam room
   let atA = "";
+  await check("no test starts without the camera", async () => {
+    must(await start(A, { consent: undefined }), 400, "start without the camera"); expect((await db.mockAttempt.count({ where: { userId: ids.a, mockExamId: ranked.id } })) === 0, "an attempt was made");
+  });
   await check("two starts at the same moment make one attempt", async () => {
     const r = await Promise.all([start(A), start(A), start(A)]);
     r.forEach((x) => must(x, 200, "start")); atA = r[0].body.attemptId;
     expect(new Set(r.map((x) => x.body.attemptId)).size === 1 && (await db.mockAttempt.count({ where: { userId: ids.a, mockExamId: ranked.id } })) === 1, "more than one attempt");
-    expect((await db.mockAttempt.findUniqueOrThrow({ where: { id: atA } })).mode === "PRACTICE", "no consent, yet not a practice attempt");
+    expect((await db.mockAttempt.findUniqueOrThrow({ where: { id: atA } })).mode === "PROCTORED", "the camera check is missing");
+    // the next checks also cover attempts from before the camera was compulsory
+    await db.mockAttempt.update({ where: { id: atA }, data: { mode: "PRACTICE" } }); await db.proctorEvent.deleteMany({ where: { attemptId: atA } });
   });
   await check("the exam page holds no answers or solutions", async () => {
     const html = String((await A.req("GET", `/exams/${atA}`)).body);
@@ -120,6 +125,15 @@ async function main() {
     must(await admin.req("POST", "/api/admin/proctor", { attemptId: atB, result: "UPHELD", note: "Test reason" }), 200, "uphold"); expect(!(await page()).includes("Test B."), "still ranked");
     must(await admin.req("POST", "/api/admin/proctor", { attemptId: atB, result: "CLEARED" }), 200, "clear"); html = await page(); expect(html.includes("Test B."), "not restored");
     expect((await db.mockAttempt.findUniqueOrThrow({ where: { id: atB } })).score === 24, "marks changed"); expect((await admin.req("GET", `/admin/proctoring/${atB}`)).status === 200, "review page");
+  });
+  await check("a scheduled test: one attempt while open, shut for 24 hours after closing, then open for practice outside the ranking", async () => {
+    const H = 3600_000, at = (h: number) => new Date(Date.now() + h * H), move = (o: number, c: number) => db.mockExam.update({ where: { id: ranked.id }, data: { opensAt: at(o), closesAt: at(c) } });
+    await move(-5, 1); must(await start(A), 403, "second attempt while open");
+    await move(-9, -1); must(await start(A), 403, "retake an hour after closing"); must(await start(C), 403, "first attempt an hour after closing");
+    expect(String((await A.req("GET", `/exam-check/${ranked.id}`)).body).includes("opens again for practice"), "the page does not say when it opens");
+    await move(-40, -25); const id = must(await start(A), 200, "practice after 24 hours").attemptId; must(await A.req("POST", `/api/exams/${id}/submit`), 200, "submit");
+    expect(!(await db.mockAttempt.findUniqueOrThrow({ where: { id } })).rankEligible, "practice is ranked");
+    await db.mockExam.update({ where: { id: ranked.id }, data: { opensAt: null, closesAt: null } });
   });
   await check("questions kept for full papers stay closed everywhere until that paper is taken", async () => {
     const r = await db.question.findFirstOrThrow({ where: { reserved: true }, include: { options: true } });

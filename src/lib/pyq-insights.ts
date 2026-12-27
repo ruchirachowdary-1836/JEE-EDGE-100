@@ -3,7 +3,7 @@ import { db } from "./db";
 
 /** Counts over the past questions in the bank. Null while there are none; nothing here is estimated. */
 export async function pyqInsights(userId: string) {
-  const qs = await db.question.findMany({ where: { source: "PYQ", publishStatus: "PUBLISHED" }, select: { id: true, pyqYear: true, difficulty: true, type: true, exam: true, conceptTested: true, topic: { select: { slug: true, name: true } }, subject: { select: { slug: true } } } });
+  const qs = await db.question.findMany({ where: { source: "PYQ", publishStatus: "PUBLISHED", reserved: false }, select: { id: true, pyqYear: true, difficulty: true, type: true, exam: true, conceptTested: true, topic: { select: { slug: true, name: true } }, subject: { select: { slug: true } } } });
   if (!qs.length) return null;
   const mine = await db.attempt.findMany({ where: { userId, questionId: { in: qs.map((q) => q.id) } }, orderBy: { createdAt: "desc" }, distinct: ["questionId"], select: { questionId: true, isCorrect: true } });
   const last = new Map(mine.map((a) => [a.questionId, a.isCorrect]));

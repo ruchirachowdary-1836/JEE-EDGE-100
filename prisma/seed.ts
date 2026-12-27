@@ -21,6 +21,7 @@ import { pickSeeded } from "../src/lib/pick";
 import type { QuestionSeed } from "../content/types";
 import { syncOptions } from "../src/lib/options";
 import { checkedStatus, finishSigning, library } from "./library";
+import { seedPyqExams } from "./pyq-exams";
 
 const db = new PrismaClient();
 
@@ -305,6 +306,9 @@ async function main() {
     await db.mockExamQuestion.deleteMany({ where: { mockExamId: advId } });
     await db.mockExamQuestion.createMany({ data: items.map((it, order) => ({ mockExamId: advId, order, ...it })) });
   }
+
+  console.log("Seeding past papers as tests…");
+  await seedPyqExams(db, chapterId, subjectId, chapterSubject, marks);
 
   console.log("Seeding accounts…");
   // Default demo passwords are published in the README, so they are only allowed outside production.

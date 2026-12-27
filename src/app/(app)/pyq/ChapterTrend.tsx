@@ -4,7 +4,7 @@ import { Card } from "@/components/ui";
 
 /** How often each chapter came up, counted only from past questions that are in the bank and sorted by chapter. Hidden until there are some. */
 export async function ChapterTrend() {
-  const rows = await db.question.groupBy({ by: ["chapterId", "pyqYear"], where: { source: "PYQ", publishStatus: "PUBLISHED", pyqYear: { not: null } }, _count: true });
+  const rows = await db.question.groupBy({ by: ["chapterId", "pyqYear"], where: { source: "PYQ", publishStatus: "PUBLISHED", reserved: false, pyqYear: { not: null } }, _count: true });
   if (!rows.length) return null;
   const chapters = await db.chapter.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.chapterId))] } }, select: { id: true, slug: true, name: true } });
   const years = [...new Set(rows.map((r) => r.pyqYear!))].sort((a, b) => b - a).slice(0, 8), total = rows.reduce((a, r) => a + r._count, 0);

@@ -5,14 +5,14 @@ import { Camera, CameraOff, Maximize, ShieldAlert } from "lucide-react";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import type { ClientKind } from "@/lib/proctor";
-import { closeCamera, countFaces, enterFullscreen, liveStream, openCamera, picture } from "./camera";
+import { canFullscreen, closeCamera, countFaces, enterFullscreen, liveStream, openCamera, picture } from "./camera";
 
 type Notice = { warnings: number; limit: number; flags: boolean };
 
 /** Camera, tab and full-screen checks for one agreed attempt. Everything it notices is listed on the page before the test starts. */
 export function Proctor({ attemptId, faceCheck, snapshotSec, warnings: initial, reopened }: { attemptId: string; faceCheck: boolean; snapshotSec: number; warnings: number; reopened: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
-  const [cam, setCam] = useState<"on" | "off">("off");
+  const [cam, setCam] = useState<"on" | "off" | "wait">("wait");
   const [camError, setCamError] = useState("");
   const [full, setFull] = useState(true);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -54,7 +54,7 @@ export function Proctor({ attemptId, faceCheck, snapshotSec, warnings: initial, 
     let was = !!liveStream();
     if (reopened) log("RELOADED");
     void startCamera().then((ok) => { was = ok; if (!ok) log("CAMERA_LOST"); });
-    setFull(!!document.fullscreenElement);
+    setFull(!!document.fullscreenElement || !canFullscreen());
     const vis = () => { if (document.hidden) log("TAB_HIDDEN"); };
     const blur = () => { if (!document.hidden) log("WINDOW_BLUR"); };
     const fs = () => { const on = !!document.fullscreenElement; setFull(on); if (!on) log("FULLSCREEN_EXIT"); };
@@ -117,14 +117,24 @@ export function Proctor({ attemptId, faceCheck, snapshotSec, warnings: initial, 
         <video ref={video} muted playsInline className="aspect-[4/3] w-full -scale-x-100 rounded-lg bg-black object-cover" aria-label="Your camera" />
         <div className="mt-2 flex items-center gap-2 text-xs" aria-live="polite">
           <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", cam === "on" ? "bg-rose-500" : "bg-slate-400")} />
-          <span className="font-semibold">{cam === "on" ? "Camera is on" : "Camera is off"}</span>
+          <span className="font-semibold">{cam === "on" ? "Camera is on" : cam === "wait" ? "Starting the camera" : "Camera is off"}</span>
           {cam === "on" && faces !== null && faces !== 1 && <span className="muted">{faces === 0 ? "No face in view" : `${faces} faces in view`}</span>}
           <span className="muted ml-auto">{count} {count === 1 ? "warning" : "warnings"}</span>
         </div>
         <p className="muted mt-1 text-[11px]">{snapshotSec ? "A small picture is saved now and then, as you agreed." : "No pictures or video are saved."}</p>
-        {cam === "off" && <button className="btn-ghost mt-2 w-full !py-1.5 text-xs" onClick={startCamera}><Camera size={14} /> Turn the camera back on</button>}
-        {camError && <p className="mt-1 text-xs text-rose-500"><CameraOff size={12} className="inline" /> {camError}</p>}
       </div>
+      {cam === "off" && (
+        // the camera is compulsory: the questions stay covered until it is back
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950 p-4" role="alertdialog" aria-labelledby="camera-title">
+          <div className="card card-pad w-full max-w-md text-center">
+            <CameraOff size={36} className="mx-auto mb-2 text-rose-500" />
+            <h2 id="camera-title" className="h2">Turn your camera on to continue</h2>
+            <p className="muted mt-2 text-sm">Your saved answers are safe, but the timer is still running. If the camera cannot be fixed, your saved answers are submitted when the time ends.</p>
+            {camError && <p className="mt-2 text-sm text-rose-500" role="alert">{camError}</p>}
+            <button className="btn-primary mt-4 w-full" autoFocus onClick={startCamera}><Camera size={16} /> Turn the camera on</button>
+          </div>
+        </div>
+      )}
       {(!full || notice) && (
         <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/85 p-4" role="alertdialog" aria-labelledby="proctor-title">
           <div className="card card-pad w-full max-w-md text-center">
@@ -133,7 +143,7 @@ export function Proctor({ attemptId, faceCheck, snapshotSec, warnings: initial, 
             <p className="muted mt-2 text-sm">
               {notice ? <>This was recorded with the time. {notice.flags && (notice.warnings >= notice.limit ? "This attempt is now marked for an administrator to look at. Your marks are not changed, and you can keep going." : `After ${notice.limit} warnings the attempt is marked for an administrator to look at.`)}</> : "Your answers are saved and the timer is still running."}
             </p>
-            <button className="btn-primary mt-4 w-full" autoFocus onClick={async () => { if (!document.fullscreenElement) { try { await enterFullscreen(); } catch { /* the browser refused; the student can press again */ } } setNotice(null); setFull(!!document.fullscreenElement); }}>
+            <button className="btn-primary mt-4 w-full" autoFocus onClick={async () => { if (canFullscreen() && !document.fullscreenElement) { try { await enterFullscreen(); } catch { /* the browser refused; the student can press again */ } } setNotice(null); setFull(!!document.fullscreenElement || !canFullscreen()); }}>
               <Maximize size={16} /> Return to the exam
             </button>
           </div>

@@ -3,21 +3,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Camera, Check, Loader2, Maximize, PlayCircle, X } from "lucide-react";
+import { ArrowLeft, Camera, Check, Loader2, PlayCircle, X } from "lucide-react";
 import { api } from "@/lib/client";
 import type { ProctorRules } from "@/lib/config";
 import type { PaperMarks, QType } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
-import { canFullscreen, closeCamera, countFaces, enterFullscreen, leaveFullscreen, openCamera } from "@/components/exam/camera";
+import { canFullscreen, closeCamera, countFaces, enterFullscreen, leaveFullscreen, liveStream, openCamera } from "@/components/exam/camera";
 
 const TYPES: Record<QType, string> = { MCQ: "One correct option", MULTIPLE: "One or more correct options", MATCH: "Match the lists", NUMERICAL: "Type a number" };
-const RANK = { yes: "This attempt counts in the ranking.", again: "You have taken this test before, so this attempt does not count in the ranking.", closed: "The ranking is closed. You can still take the test for practice.", admin: "Administrator attempts are left out of the ranking.", no: "" };
+const RANK = { yes: "This attempt counts in the ranking.", again: "You have taken this test before, so this attempt does not count in the ranking.", closed: "This is a practice attempt. The ranking is closed and your first result does not change.", admin: "Administrator attempts are left out of the ranking.", no: "" };
 
-export function CheckIn({ mockId, title, minutes, counts, pattern, proctoring, rules, ranked }: {
-  mockId: string; title: string; minutes: number; counts: Record<string, number>; pattern: PaperMarks; proctoring: "OFF" | "OPTIONAL" | "REQUIRED"; rules: ProctorRules; ranked: keyof typeof RANK;
+export function CheckIn({ mockId, title, minutes, counts, pattern, rules, ranked }: {
+  mockId: string; title: string; minutes: number; counts: Record<string, number>; pattern: PaperMarks; rules: ProctorRules; ranked: keyof typeof RANK;
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"practice" | "checked">(proctoring === "REQUIRED" ? "checked" : "practice");
   const [cam, setCam] = useState<"idle" | "asking" | "on" | "failed">("idle");
   const [camError, setCamError] = useState("");
   const [faces, setFaces] = useState<number | null | "off">(null);
@@ -31,7 +30,6 @@ export function CheckIn({ mockId, title, minutes, counts, pattern, proctoring, r
   const going = useRef(false);
 
   useEffect(() => { setFsOk(canFullscreen()); return () => { if (!going.current) closeCamera(); }; }, []);
-  useEffect(() => { if (mode === "practice") { closeCamera(); setCam("idle"); setFaces(null); } }, [mode]);
 
   const testCamera = async () => {
     setCam("asking"); setCamError("");
@@ -46,15 +44,15 @@ export function CheckIn({ mockId, title, minutes, counts, pattern, proctoring, r
     } catch (e) { setCam("failed"); setCamError((e as Error).message); }
   };
 
-  const checked = mode === "checked";
-  const can = ready && (!checked || (cam === "on" && consent && fsOk));
+  const can = ready && cam === "on" && consent;
   const start = async () => {
     setBusy(true); setErr("");
     try {
       // full screen must be asked for right after the click
-      if (fsOk) { try { await enterFullscreen(); } catch { if (checked) throw new Error("The browser did not open the full screen. A camera-checked test needs it. Try again, or choose practice."); } }
-      if (checked && !document.fullscreenElement) throw new Error("The full screen closed before the test began. Try again.");
-      const r = await api<{ attemptId: string }>("/api/exams/start", { body: { mode: "mock", mockExamId: mockId, ...(checked ? { consent: { camera: true, pictures: pictures && rules.snapshotSec > 0, browser: navigator.userAgent.slice(0, 200) } } : {}) } });
+      if (fsOk) { try { await enterFullscreen(); } catch { throw new Error("The browser did not open the full screen, which the test needs. Try again."); } }
+      if (fsOk && !document.fullscreenElement) throw new Error("The full screen closed before the test began. Try again.");
+      if (!liveStream()) { setCam("failed"); setCamError("The camera stopped. Turn it on again."); throw new Error("Your camera must be on to start the test."); }
+      const r = await api<{ attemptId: string }>("/api/exams/start", { body: { mode: "mock", mockExamId: mockId, consent: { camera: true, pictures: pictures && rules.snapshotSec > 0, browser: navigator.userAgent.slice(0, 200) } } });
       going.current = true;
       router.replace(`/exams/${r.attemptId}`);
     } catch (e) { leaveFullscreen(); setErr((e as Error).message); setBusy(false); }
@@ -85,33 +83,21 @@ export function CheckIn({ mockId, title, minutes, counts, pattern, proctoring, r
               <tr key={t} className="border-b border-[var(--border)] last:border-0"><td className="py-1.5">{TYPES[t]}</td><td>{counts[t]}</td><td>+{pattern.types?.[t].correct ?? pattern.marks.correct}</td><td>{pattern.types?.[t].wrong ?? (t === "NUMERICAL" ? pattern.marks.incorrectNumerical : pattern.marks.incorrectMcq)}</td></tr>
             ))}</tbody>
           </table>
+          {pattern.numericalCap && <p className="mt-2 text-sm">Each section has more numerical questions than you need. Answer any {pattern.numericalCap} of them. The maximum is 300 marks.</p>}
           {pattern.types?.MULTIPLE.partial && counts.MULTIPLE > 0 && <p className="muted mt-2 text-xs">With more than one correct option, each right option you tick earns +1 if you tick no wrong one.</p>}
         </section>
 
         <section className="card card-pad">
-          <h2 className="h2 mb-3">How do you want to take it?</h2>
-          <div className="space-y-2">
-            {([["practice", "Practice", "No camera. Works on phones too."], ["checked", "Camera-checked", "Full screen, with your camera on, like a supervised exam."]] as const).map(([k, t, d]) => {
-              const off = k === "checked" && proctoring === "OFF";
-              return (
-                <label key={k} className={cn("flex items-start gap-3 rounded-xl border p-3 text-sm transition", off ? "opacity-50" : "cursor-pointer", mode === k ? "border-electric-500 bg-electric-500/10" : "border-[var(--border)]")}>
-                  <input type="radio" name="mode" className="mt-1 accent-electric-500" checked={mode === k} disabled={off} onChange={() => setMode(k)} />
-                  <span><strong className="block">{t}</strong><span className="muted">{d}{off && " Not offered for this test."}</span></span>
-                </label>
-              );
-            })}
-            {proctoring === "REQUIRED" && <p className="muted text-xs">Only camera-checked attempts count in this ranking. Practice is always open.</p>}
-          </div>
-
-          {checked && (
-            <div className="mt-4 space-y-4 border-t border-[var(--border)] pt-4">
+          <h2 className="h2 mb-1">Turn on your camera</h2>
+          <p className="muted text-sm">Every test is taken with the camera on. It must stay on until you submit.</p>
+            <div className="mt-4 space-y-4">
               <ul className="space-y-1.5">
-                {row(fsOk, fsOk ? "This browser can go full screen" : "This browser cannot go full screen. Use Chrome, Edge or Firefox on a computer.")}
+                {row(fsOk || null, fsOk ? "This browser can go full screen" : "This device has no full screen. You can still take the test.")}
                 {row(cam === "on" ? true : cam === "failed" ? false : null, cam === "on" ? "Camera is working" : cam === "failed" ? camError : "Camera not checked yet")}
                 {rules.faceCheck && cam === "on" && row(faces === null ? null : faces === 1 || faces === "off", faces === null ? "Looking for your face" : faces === "off" ? "Face check is not available on this device. You can still go on." : faces === 1 ? "One face in view" : faces === 0 ? "No face seen. Sit facing the camera with light in front of you." : "More than one face in view")}
               </ul>
               <video ref={video} muted playsInline className={cn("aspect-[4/3] w-full -scale-x-100 rounded-xl bg-black object-cover", cam !== "on" && "hidden")} aria-label="Camera preview" />
-              <button className="btn-ghost w-full" onClick={testCamera} disabled={cam === "asking"}>{cam === "asking" ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />} {cam === "on" ? "Check again" : "Check my camera"}</button>
+              <button className="btn-ghost w-full" onClick={testCamera} disabled={cam === "asking"}>{cam === "asking" ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />} {cam === "on" ? "Check again" : "Turn on my camera"}</button>
               <div className="rounded-xl bg-[var(--surface-2)] p-3 text-sm">
                 <strong>What is watched, and what is kept</strong>
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-xs">
@@ -125,10 +111,10 @@ export function CheckIn({ mockId, title, minutes, counts, pattern, proctoring, r
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 accent-electric-500" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> I agree to this camera check. If I am under 18, my parent or guardian agrees too.</label>
               {rules.snapshotSec > 0 && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 accent-electric-500" checked={pictures} onChange={(e) => setPictures(e.target.checked)} /> I also agree to small pictures being saved. This is optional.</label>}
             </div>
-          )}
 
           <label className="mt-4 flex items-start gap-2 border-t border-[var(--border)] pt-4 text-sm"><input type="checkbox" className="mt-1 accent-electric-500" checked={ready} onChange={(e) => setReady(e.target.checked)} /> I have read the instructions and I am ready.</label>
-          <button className="btn-primary mt-4 w-full" disabled={!can || busy} onClick={start}>{busy ? <Loader2 size={16} className="animate-spin" /> : checked ? <Maximize size={16} /> : <PlayCircle size={16} />} Start the test</button>
+          {ready && !can && <p className="muted mt-3 text-sm">{cam !== "on" ? "Turn on your camera to start." : "Agree to the camera check to start."}</p>}
+          <button className="btn-primary mt-4 w-full" disabled={!can || busy} onClick={start}>{busy ? <Loader2 size={16} className="animate-spin" /> : <PlayCircle size={16} />} Start the test</button>
           {err && <p className="mt-2 text-sm text-rose-500" role="alert">{err}</p>}
           <p className="muted mt-3 text-xs">A website cannot lock your computer or stop you from using a second device. A supervised room needs a managed exam browser on its own machines.</p>
         </section>

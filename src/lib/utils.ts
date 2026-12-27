@@ -8,6 +8,9 @@ export const SUBJECT_META: Record<string, { name: string; color: string; text: s
   mathematics: { name: "Mathematics", color: "#8a6fe0", text: "text-purple-600 dark:text-purple-400", bg: "bg-purple-500", ring: "ring-purple-400/40" },
 };
 
+/** Name of a paper's section. B.Arch papers have one that is not a subject here. */
+export const sectionName = (s: string) => SUBJECT_META[s]?.name ?? s.charAt(0).toUpperCase() + s.slice(1);
+
 /** Today's date (YYYY-MM-DD) in India Standard Time, used for streaks and daily targets. */
 export function istDay(d = new Date()) {
   return new Date(d.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);

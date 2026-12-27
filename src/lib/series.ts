@@ -49,7 +49,7 @@ export async function ensureSeries() {
     }));
     if (items.some((i) => !i)) continue; // the bank is too small for this one
     try {
-      await db.mockExam.create({ data: { id: p.id, title: p.title, description: p.about, kind: "CUSTOM", series: p.series, durationMin: p.minutes, opensAt: p.opens, closesAt: p.closes, ranked: true, proctoring: "OPTIONAL", publishStatus: "PUBLISHED", reviewStatus: "VERIFIED", pattern: { sections: p.sections, marks: examPattern.marks }, items: { create: items.map((i, order) => ({ ...i!, order })) } } });
+      await db.mockExam.create({ data: { id: p.id, title: p.title, description: p.about, kind: "CUSTOM", series: p.series, durationMin: p.minutes, opensAt: p.opens, closesAt: p.closes, ranked: true, proctoring: "REQUIRED", publishStatus: "PUBLISHED", reviewStatus: "VERIFIED", pattern: { sections: p.sections, marks: examPattern.marks }, items: { create: items.map((i, order) => ({ ...i!, order })) } } });
     } catch (e) { if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e; } // another visitor made it first
   }
 }

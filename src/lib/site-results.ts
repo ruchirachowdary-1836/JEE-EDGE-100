@@ -4,7 +4,8 @@ import { db } from "./db";
 import { HttpError } from "./auth";
 import { studentByToken } from "./site-accounts";
 import type { ReportInput } from "./report";
-import type { ExamSummary } from "./exam";
+import { chapterLabel, type ExamSummary, type MockPattern } from "./exam";
+import { freeBlanks } from "./scoring";
 import { ALL_QUESTIONS_WITH_MOCKS } from "@site/lib/data";
 import { paperBySlug } from "@site/lib/mocks";
 import { scoreTest, toMeta, toReport } from "@site/lib/score";
@@ -101,10 +102,11 @@ export async function appReport(attemptId: string, userId?: string): Promise<Rep
   const s = a?.summary as unknown as ExamSummary | null;
   if (!a || !s || (userId && a.user.id !== userId)) return null;
   const resp = new Map(a.responses.map((r) => [r.questionId, r]));
+  const free = freeBlanks(a.mockExam.items.map((it) => ({ id: it.questionId, section: it.section, numerical: it.question.type === "NUMERICAL", ok: resp.get(it.questionId)?.isCorrect ?? null })), (a.mockExam.pattern as unknown as MockPattern).numericalCap);
   return {
     id: a.id, title: a.mockExam.title, takenAt: (a.submittedAt ?? a.startedAt).getTime(), durationSec: a.mockExam.durationMin * 60, usedSec: Math.min(a.mockExam.durationMin * 60, Math.round(((a.submittedAt ?? a.endsAt).getTime() - a.startedAt.getTime()) / 1000)),
     candidate: { name: a.user.name, className: a.user.className, school: a.user.school, city: a.user.city, state: a.user.state, email: a.user.email, phone: a.user.phone }, score: s.score, max: s.max, correct: s.correct, incorrect: s.incorrect, unattempted: s.unattempted, perSubject: s.perSubject,
-    items: a.mockExam.items.map((it, i) => { const r = resp.get(it.questionId); return { n: i + 1, subject: it.section, chapter: it.question.chapter.name, topic: it.question.topic?.name ?? it.question.chapter.name, numerical: it.question.type === "NUMERICAL", difficulty: it.question.difficulty, ok: r?.isCorrect ?? null, sec: r?.timeSpentSec ?? 0 }; }),
+    items: a.mockExam.items.flatMap((it, i) => { if (free.has(it.questionId)) return []; const r = resp.get(it.questionId), chapter = chapterLabel(it.question); return { n: i + 1, subject: it.section, chapter, topic: it.question.topic?.name ?? chapter, numerical: it.question.type === "NUMERICAL", difficulty: it.questionId.startsWith("pyq-") ? "" : it.question.difficulty, ok: r?.isCorrect ?? null, sec: r?.timeSpentSec ?? 0 }; }),
   };
 }
 

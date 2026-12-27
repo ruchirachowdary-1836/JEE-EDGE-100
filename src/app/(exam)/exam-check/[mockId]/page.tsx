@@ -1,9 +1,11 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/config";
 import { settleIfExpired, type MockPattern } from "@/lib/exam";
 import { ensureTimetable, fillPaper, isScheduled } from "@/lib/timetable";
+import { startBlock } from "@/lib/timetable-plan";
 import { CheckIn } from "./CheckIn";
 
 export const metadata = { title: "Before you start" };
@@ -20,12 +22,18 @@ export default async function ExamCheck({ params }: { params: { mockId: string }
   }
   if (mock.opensAt && mock.opensAt > new Date()) redirect("/exams");
   const before = await db.mockAttempt.count({ where: { userId: user.id, mockExamId: mock.id } });
+  const block = startBlock(mock, before > 0);
+  if (block) return (
+    <div className="mx-auto max-w-xl px-4 py-16"><div className="card card-pad text-center">
+      <h1 className="h2">{mock.title}</h1><p className="muted mt-2">{block}</p><Link href="/exams" className="btn-primary mt-5">Back to tests</Link>
+    </div></div>
+  );
   const counts: Record<string, number> = {};
   for (const i of mock.items) counts[i.question.type] = (counts[i.question.type] ?? 0) + 1;
   const open = !mock.closesAt || mock.closesAt > new Date();
   return (
     <CheckIn mockId={mock.id} title={mock.title} minutes={mock.durationMin} counts={counts} pattern={mock.pattern as unknown as MockPattern}
-      proctoring={mock.proctoring as "OFF" | "OPTIONAL" | "REQUIRED"} rules={settings.proctor}
+      rules={settings.proctor}
       ranked={mock.ranked ? (user.role !== "STUDENT" ? "admin" : !open ? "closed" : before ? "again" : "yes") : "no"} />
   );
 }

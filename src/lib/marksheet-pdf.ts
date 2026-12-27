@@ -7,7 +7,7 @@ import { advice, analyse, chapterAction, mins, weekPlan, SUBJECT_NAME, type Repo
 type RGB = [number, number, number];
 const INK: RGB = [24, 32, 74], RUST: RGB = [140, 47, 27], GREY: RGB = [95, 99, 115], LINE: RGB = [208, 202, 188], CREAM: RGB = [250, 246, 236];
 const GREEN: RGB = [22, 120, 82], RED: RGB = [176, 42, 48], AMBER: RGB = [196, 137, 34];
-const SUBJ: Record<string, RGB> = { physics: [32, 112, 168], chemistry: [30, 128, 92], mathematics: [168, 58, 116] };
+const SUBJ: Record<string, RGB> = { physics: [32, 112, 168], chemistry: [30, 128, 92], mathematics: [168, 58, 116], aptitude: [138, 102, 32] };
 const W = 210, H = 297, M = 16, CW = W - 2 * M, BOTTOM = H - 22;
 /** The app's address. The public edition is told it when it is built; the app itself is wherever the student is. */
 const SITE = typeof window === "undefined" ? "" : process.env.NEXT_PUBLIC_RESULTS_API?.replace(/\/+$/, "") || window.location.origin;

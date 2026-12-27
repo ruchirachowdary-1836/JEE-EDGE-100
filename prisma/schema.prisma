@@ -479,6 +479,10 @@ model Question {
   statement          String
   numericalAnswer    Float?
   numericalTolerance Float              @default(0.01)
+  /// other numerical answers the final key also accepts
+  altAnswers         Float[]            @default([])
+  /// withdrawn by the examiner or without a correct option: full marks for everyone
+  bonus              Boolean            @default(false)
   /// for MATCH questions: { left: string[], right: string[] }
   matchLists         Json?
   solution           String
@@ -584,8 +588,8 @@ model MockExam {
   closesAt      DateTime?
   /// first finished attempts of a ranked test appear in its ranking after it closes
   ranked        Boolean            @default(false)
-  /// OFF, OPTIONAL or REQUIRED
-  proctoring    String             @default("OPTIONAL")
+  /// always REQUIRED: every test is taken with the camera on (the API refuses a start without it)
+  proctoring    String             @default("REQUIRED")
   items         MockExamQuestion[]
   attempts      MockAttempt[]
 }

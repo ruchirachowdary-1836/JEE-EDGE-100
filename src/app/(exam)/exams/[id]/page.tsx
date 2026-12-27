@@ -41,6 +41,7 @@ export default async function ExamRoom({ params }: { params: { id: string } }) {
       serverNow={new Date().toISOString()}
       marks={pattern.marks}
       types={pattern.types}
+      numericalCap={pattern.numericalCap}
       proctor={attempt.mode === "PROCTORED" ? { faceCheck: proctor.faceCheck, snapshotSec: (attempt.consent as { pictures?: boolean } | null)?.pictures ? proctor.snapshotSec : 0, warnings: attempt._count.events, reopened } : null}
       questions={attempt.mockExam.items.map((it) => {
         const r = resp.get(it.questionId);

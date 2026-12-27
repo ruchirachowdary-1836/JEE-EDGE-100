@@ -18,7 +18,6 @@ const schema = z.object({
   opensAt: z.string().datetime({ offset: true }).nullable().default(null),
   closesAt: z.string().datetime({ offset: true }).nullable().default(null),
   ranked: z.boolean().default(false),
-  proctoring: z.enum(["OFF", "OPTIONAL", "REQUIRED"]).default("OPTIONAL"),
   durationMin: z.number().int().min(5).max(360),
   /** per-subject counts for JEE Main; a JEE Advanced paper takes its counts from the settings.
    * defaults to the configured exam pattern for FULL mocks */
@@ -53,7 +52,7 @@ export const POST = handler(async (req) => {
   const mock = await db.mockExam.create({
     data: {
       title: input.title, description: input.description, kind: input.kind, durationMin: input.durationMin,
-      paper: input.paper, paperNo: input.paper === "ADVANCED" ? input.paperNo : 0, series: input.series, opensAt: input.opensAt, closesAt: input.closesAt, ranked: input.ranked, proctoring: input.proctoring,
+      paper: input.paper, paperNo: input.paper === "ADVANCED" ? input.paperNo : 0, series: input.series, opensAt: input.opensAt, closesAt: input.closesAt, ranked: input.ranked,
       pattern: { sections: input.sections, marks: settings.examPattern.marks, ...(input.paper === "ADVANCED" ? { types: adv.types } : {}) }, publishStatus: "DRAFT",
       items: { create: items.map((it, i) => ({ ...it, order: i })) },
     },

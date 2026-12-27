@@ -78,14 +78,15 @@ export const POST = handler(async (req) => {
     if (q.type === "MATCH") marks = matchMarks(opt.id, q.options.find((o) => o.isCorrect)!.id).marks;
   } else {
     if (input.numericalResponse === null || input.numericalResponse === undefined) throw new HttpError(400, "Enter a numerical answer before submitting.");
-    isCorrect = q.numericalAnswer !== null && isNumericalCorrect(input.numericalResponse, q.numericalAnswer, q.numericalTolerance);
+    const given = input.numericalResponse;
+    isCorrect = [q.numericalAnswer, ...q.altAnswers].some((a) => a !== null && isNumericalCorrect(given, a, q.numericalTolerance));
     selectedText = String(input.numericalResponse);
   }
 
   const correct = q.options.find((o) => o.isCorrect);
   const correctAnswerText = q.type === "MULTIPLE"
     ? q.options.filter((o) => o.isCorrect).map((o) => `(${o.label})`).join(", ")
-    : q.type === "NUMERICAL" ? String(q.numericalAnswer) : correct ? `(${correct.label}) ${correct.text}` : "";
+    : q.type === "NUMERICAL" ? [q.numericalAnswer, ...q.altAnswers].join(" or ") : q.options.filter((o) => o.isCorrect).map((o) => `(${o.label}) ${o.text}`.trim()).join(" or ");
 
   // XP comes from the first try and the first correct answer; see lib/xp.ts
   const before = await db.attempt.groupBy({ by: ["isCorrect"], where: { userId: user.id, questionId: q.id } });

@@ -22,8 +22,8 @@ export function QuizForm({ topics, weak }: { topics: T[]; weak: string[] }) {
   const start = async () => {
     setBusy(true); setErr("");
     try {
-      const r = await api<{ attemptId: string }>("/api/exams/start", { body: { mode: "custom", title: title.slice(0, 120), chapterSlugs: f.chapter && !f.weak ? [f.chapter] : [], subject: (!f.weak && f.subject) || undefined, topicSlug: (!f.weak && f.topic) || undefined, topicSlugs: f.weak ? weak : undefined, difficulty: f.difficulty || undefined, type: f.type || undefined, count: f.count, minutesPerQuestion: Math.min(6, Math.max(0.5, f.minutes / Math.max(1, n))) } });
-      router.push(`/exams/${r.attemptId}`);
+      const r = await api<{ mockExamId: string }>("/api/exams/start", { body: { mode: "custom", title: title.slice(0, 120), chapterSlugs: f.chapter && !f.weak ? [f.chapter] : [], subject: (!f.weak && f.subject) || undefined, topicSlug: (!f.weak && f.topic) || undefined, topicSlugs: f.weak ? weak : undefined, difficulty: f.difficulty || undefined, type: f.type || undefined, count: f.count, minutesPerQuestion: Math.min(6, Math.max(0.5, f.minutes / Math.max(1, n))) } });
+      router.push(`/exam-check/${r.mockExamId}`);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
   const sel = (id: keyof typeof f, label: string, any: string, opts: [string, string][], also: Partial<typeof f> = {}) => (

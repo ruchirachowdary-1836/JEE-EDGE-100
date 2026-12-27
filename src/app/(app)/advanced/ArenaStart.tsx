@@ -15,7 +15,7 @@ export function ArenaStart({ have }: { have: Record<string, number> }) {
     setErr("");
     if (!formats.length) return setErr("Choose at least one format.");
     setBusy(true);
-    try { const r = await api<{ attemptId: string }>("/api/exams/start", { body: { mode: "custom", paper: "ADVANCED", title: "Advanced challenge", formats, subject: subject || undefined, source: "ANY", count, minutesPerQuestion: mpq, chapterSlugs: [], minLevel: hard ? 4 : undefined } }); router.push(`/exams/${r.attemptId}`); }
+    try { const r = await api<{ mockExamId: string }>("/api/exams/start", { body: { mode: "custom", paper: "ADVANCED", title: "Advanced challenge", formats, subject: subject || undefined, source: "ANY", count, minutesPerQuestion: mpq, chapterSlugs: [], minLevel: hard ? 4 : undefined } }); router.push(`/exam-check/${r.mockExamId}`); }
     catch (e) { setErr((e as Error).message); setBusy(false); }
   };
   return (

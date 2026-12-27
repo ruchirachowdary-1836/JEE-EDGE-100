@@ -40,8 +40,8 @@ const JOURNEY = [
 /** Counted from the published library, at most an hour old. */
 const library = unstable_cache(async () => {
   const [subjects, questions, formulas, concepts, reactions, notes, lessons] = await Promise.all([
-    db.subject.findMany({ orderBy: { order: "asc" }, select: { slug: true, name: true, _count: { select: { questions: { where: { publishStatus: "PUBLISHED" } } } }, chapters: { where: { publishStatus: "PUBLISHED" }, select: { _count: { select: { topics: { where: { publishStatus: "PUBLISHED" } } } } } } } }),
-    db.question.count({ where: { publishStatus: "PUBLISHED" } }),
+    db.subject.findMany({ orderBy: { order: "asc" }, select: { slug: true, name: true, _count: { select: { questions: { where: { publishStatus: "PUBLISHED", NOT: { source: "PYQ", reserved: true } } } } }, chapters: { where: { publishStatus: "PUBLISHED" }, select: { _count: { select: { topics: { where: { publishStatus: "PUBLISHED" } } } } } } } }),
+    db.question.count({ where: { publishStatus: "PUBLISHED", NOT: { source: "PYQ", reserved: true } } }),
     db.formula.count({ where: { publishStatus: "PUBLISHED" } }), db.conceptCard.count({ where: { publishStatus: "PUBLISHED" } }), db.namedReaction.count({ where: { publishStatus: "PUBLISHED" } }),
     db.note.findMany({ where: { publishStatus: "PUBLISHED" }, select: { sections: true, topic: { select: { slug: true } } } }),
     db.animation.count({ where: { publishStatus: "PUBLISHED" } }),

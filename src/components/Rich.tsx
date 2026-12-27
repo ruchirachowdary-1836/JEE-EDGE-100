@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
  *   "- item"     → bullet list         "1. item" → numbered list
  *   "> text"     → callout             "$$ … $$" → display equation
  *   "![what it shows](/api/media/id)" alone in a block → picture uploaded by an administrator
+ *   "![…](/api/pyq-image/paper/nn#520x340)" alone in a block → question picture of a past paper, with the size to show it at
  *   inline: $math$, **bold**, *italic*, `code`
  * Works in server and client components (KaTeX renders to a string).
  */
@@ -69,6 +70,9 @@ export function Rich({ text, className }: { text: string | null | undefined; cla
         const pic = /^!\[([^\]\n]*)\]\((\/api\/media\/[a-z0-9]+)\)$/i.exec(b);
         // eslint-disable-next-line @next/next/no-img-element
         if (pic) return <img key={bi} src={pic[2]} alt={pic[1]} loading="lazy" className="max-h-96 max-w-full rounded-xl bg-white p-2" />;
+        const paper = /^!\[([^\]\n]*)\]\((\/api\/pyq-image\/[a-z0-9-]+\/\d\d)#(\d+)x(\d+)\)$/.exec(b);
+        // eslint-disable-next-line @next/next/no-img-element
+        if (paper) return <img key={bi} src={paper[2]} alt={paper[1]} width={+paper[3]} height={+paper[4]} decoding="async" className="h-auto max-w-full rounded-xl bg-white p-2" />;
         const lines = b.split("\n");
         if (lines.every((l) => /^\s*-\s+/.test(l))) {
           return (

@@ -24,7 +24,7 @@ export default async function ChapterPage({ params }: { params: { slug: string }
   if (!chapter) notFound();
   const [stats, pyqCount, practiceCount, perTopic] = await Promise.all([
     topicStats(user.id, chapter.topics.map((t) => t.id)),
-    db.question.count({ where: { chapterId: chapter.id, source: "PYQ", publishStatus: "PUBLISHED" } }),
+    db.question.count({ where: { chapterId: chapter.id, source: "PYQ", publishStatus: "PUBLISHED", reserved: false } }),
     db.question.count({ where: { chapterId: chapter.id, source: "PRACTICE", publishStatus: "PUBLISHED", reserved: false } }),
     db.question.groupBy({ by: ["topicId"], where: { chapterId: chapter.id, source: "PRACTICE", publishStatus: "PUBLISHED", reserved: false }, _count: true }),
   ]);

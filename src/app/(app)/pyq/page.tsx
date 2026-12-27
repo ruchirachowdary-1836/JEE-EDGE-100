@@ -8,8 +8,8 @@ import { PyqList } from "./PyqList";
 import { ChapterTrend } from "./ChapterTrend";
 import { Insights } from "./Insights";
 import { PyqFilters } from "./PyqFilters";
-import { PaperLibrary } from "./PaperLibrary";
-import { PYQ_PAPERS } from "@/lib/pyqPapers";
+import { PaperLibrary, type PaperTest } from "./PaperLibrary";
+import { paperMockId, PYQ_PAPERS } from "@/lib/pyqPapers";
 
 export const metadata = { title: "PYQ Library" };
 
@@ -20,7 +20,7 @@ export default async function PyqPage({ searchParams }: { searchParams: Record<s
   const { year, subject, chapter, difficulty, status, session, shift } = searchParams;
   const page = Math.max(1, Number(searchParams.page) || 1);
 
-  const where: Prisma.QuestionWhereInput = { source: "PYQ", publishStatus: "PUBLISHED" };
+  const where: Prisma.QuestionWhereInput = { source: "PYQ", publishStatus: "PUBLISHED", reserved: false };
   if (year) where.pyqYear = Number(year);
   if (subject) where.subject = { slug: subject };
   if (chapter) where.chapter = { slug: chapter };
@@ -38,12 +38,21 @@ export default async function PyqPage({ searchParams }: { searchParams: Record<s
   const [total, questions, totalAll, byYear, chapters, bookmarks, papers] = await Promise.all([
     db.question.count({ where }),
     db.question.findMany({ where, select: QUESTION_PUBLIC_SELECT, orderBy: [{ pyqYear: "desc" }, { pyqDate: "desc" }, { id: "asc" }], skip: (page - 1) * PAGE, take: PAGE }),
-    db.question.count({ where: { source: "PYQ", publishStatus: "PUBLISHED" } }),
-    db.question.groupBy({ by: ["pyqYear"], where: { source: "PYQ", publishStatus: "PUBLISHED" }, _count: true }),
+    db.question.count({ where: { source: "PYQ", publishStatus: "PUBLISHED", reserved: false } }),
+    db.question.groupBy({ by: ["pyqYear"], where: { source: "PYQ", publishStatus: "PUBLISHED", reserved: false }, _count: true }),
     db.chapter.findMany({ orderBy: [{ subject: { order: "asc" } }, { order: "asc" }], select: { slug: true, name: true, subject: { select: { slug: true } } } }),
     db.bookmark.findMany({ where: { userId: user.id, itemType: "QUESTION" }, select: { itemId: true } }),
-    db.question.groupBy({ by: ["pyqYear", "pyqSession", "pyqShift"], where: { source: "PYQ", publishStatus: "PUBLISHED" }, _count: true, orderBy: [{ pyqYear: "desc" }] }),
+    db.question.groupBy({ by: ["pyqYear", "pyqSession", "pyqShift"], where: { source: "PYQ", publishStatus: "PUBLISHED", reserved: false }, _count: true, orderBy: [{ pyqYear: "desc" }] }),
   ]);
+  // one test per shift: what this student has done with each
+  const [tests, tries] = await Promise.all([
+    db.mockExam.findMany({ where: { series: "PYQ", publishStatus: "PUBLISHED" }, select: { id: true, reviewStatus: true } }),
+    db.mockAttempt.findMany({ where: { userId: user.id, mockExam: { series: "PYQ" } }, orderBy: { startedAt: "desc" }, select: { id: true, mockExamId: true, status: true, score: true, endsAt: true, summary: true } }),
+  ]);
+  const state: Record<string, PaperTest> = Object.fromEntries(tests.map((t) => {
+    const mine = tries.filter((a) => a.mockExamId === t.id), last = mine.find((a) => a.status === "SUBMITTED"), live = mine.find((a) => a.status === "IN_PROGRESS");
+    return [t.id, { ownKey: t.reviewStatus !== "VERIFIED", live: live?.id ?? null, last: last ? { id: last.id, score: last.score ?? 0, max: (last.summary as { max?: number } | null)?.max ?? 300 } : null }];
+  }));
   // only years that have something to open
   const years = [...new Set([...PYQ_PAPERS.map((p) => p.year), ...byYear.flatMap((y) => y.pyqYear ?? [])])].sort((a, b) => b - a);
   const last = await db.attempt.findMany({ where: { userId: user.id, questionId: { in: questions.map((q) => q.id) } }, orderBy: { createdAt: "asc" }, select: { questionId: true, isCorrect: true } });
@@ -53,10 +62,10 @@ export default async function PyqPage({ searchParams }: { searchParams: Record<s
   return (
     <div>
       <PageHeader title="PYQ Library"
-        subtitle="Past question papers to open or download, and past questions to practise."
+        subtitle="Every past paper as a computer-based test, with a marksheet at the end."
         actions={totalAll > 0 ? <Link href={`/exams?pyq=1${year ? `&year=${year}` : ""}${subject ? `&subject=${subject}` : ""}${chapter ? `&chapter=${chapter}` : ""}`} className="btn-primary">Start a timed PYQ test</Link> : undefined} />
 
-      <PaperLibrary year={Number(year) || years[0]} years={years} />
+      <PaperLibrary year={Number(year) || years[0]} years={years} tests={Object.fromEntries(PYQ_PAPERS.map((p) => [p.id, state[paperMockId(p.id)]]))} />
 
       <ChapterTrend />
 

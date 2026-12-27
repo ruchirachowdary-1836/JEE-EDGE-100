@@ -180,7 +180,7 @@ export function QuestionCard({ q, index, context, path, setId, bookmarked, lastR
             <div className="mb-1 text-xs font-bold uppercase tracking-wide">Step-by-step solution</div>
             <SolutionSteps text={reveal.solution} className="text-sm" />
           </div>
-          <section aria-label="Question DNA">
+          <section aria-label="Question DNA" hidden={!reveal.formulaUsed && !reveal.whyFormula && !reveal.prerequisites?.length}>
             <h3 className="mb-2 flex items-center gap-1.5 font-display font-semibold"><Dna size={16} className="text-violet-500" /> Question DNA</h3>
             <dl className="grid gap-px overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--border)] text-sm md:grid-cols-2 [&>*:last-child:nth-child(odd)]:md:col-span-2">
               {([["Concept", Lightbulb, reveal.conceptTested], ["Formulas", Sigma, reveal.formulaUsed], ["Key insight", KeyRound, reveal.whyFormula], ["Common trap", AlertTriangle, reveal.commonMistakes], ["Another method", Shuffle, reveal.altMethod ?? ""]] as const).filter(([, , body]) => body.replace(/[—–\-\s.]/g, "").length > 1).map(([title, Icon, body]) => (

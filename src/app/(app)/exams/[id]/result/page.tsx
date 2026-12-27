@@ -2,10 +2,10 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { answersOpen, answerText, fileResults, settleIfExpired, type ExamSummary } from "@/lib/exam";
+import { answersOpen, answerText, chapterLabel, fileResults, settleIfExpired, type ExamSummary } from "@/lib/exam";
 import { Card, PageHeader, Stat } from "@/components/ui";
 import { BarSeries } from "@/components/charts";
-import { SUBJECT_META, fmtDuration, fmtDate, MISTAKE_LABELS } from "@/lib/utils";
+import { SUBJECT_META, sectionName, fmtDuration, fmtDate, MISTAKE_LABELS } from "@/lib/utils";
 import { DownloadMarksheet } from "@/components/DownloadMarksheet";
 import { appReport } from "@/lib/site-results";
 import { fullStatement } from "@/lib/statement";
@@ -58,7 +58,7 @@ export default async function ResultPage({ params }: { params: { id: string } })
           <div className="space-y-3">
             {subjects.map(([slug, v]) => (
               <div key={slug} className="rounded-xl border border-[var(--border)] p-3">
-                <div className="flex items-center justify-between font-semibold"><span style={{ color: SUBJECT_META[slug]?.color }}>{SUBJECT_META[slug]?.name ?? slug}</span><span>{v.score} / {v.max}</span></div>
+                <div className="flex items-center justify-between font-semibold"><span style={{ color: SUBJECT_META[slug]?.color }}>{sectionName(slug)}</span><span>{v.score} / {v.max}</span></div>
                 <div className="muted mt-1 text-xs">✓ {v.correct} · ✗ {v.incorrect} · — {v.unattempted} · {fmtDuration(v.timeSec)}</div>
               </div>
             ))}
@@ -66,7 +66,7 @@ export default async function ResultPage({ params }: { params: { id: string } })
         </Card>
         <Card className="lg:col-span-2">
           <h2 className="h2 mb-2">Marks by subject</h2>
-          <BarSeries data={subjects.map(([slug, v]) => ({ subject: SUBJECT_META[slug]?.name ?? slug, Correct: v.correct, Incorrect: v.incorrect, Unattempted: v.unattempted }))} xKey="subject"
+          <BarSeries data={subjects.map(([slug, v]) => ({ subject: sectionName(slug), Correct: v.correct, Incorrect: v.incorrect, Unattempted: v.unattempted }))} xKey="subject"
             bars={[{ key: "Correct", color: "#10b981" }, { key: "Incorrect", color: "#f43f5e" }, { key: "Unattempted", color: "#94a3b8" }]} />
         </Card>
       </div>
@@ -78,7 +78,7 @@ export default async function ResultPage({ params }: { params: { id: string } })
             <table className="w-full text-sm">
               <thead><tr className="muted border-b border-[var(--border)] text-left text-xs uppercase"><th className="py-2">Chapter</th><th>✓</th><th>✗</th><th>—</th><th className="text-right">Marks</th></tr></thead>
               <tbody>{s.perChapter.map((c) => (
-                <tr key={c.slug} className="border-b border-[var(--border)] last:border-0"><td className="py-2"><Link className="hover:underline" href={`/chapter/${c.slug}`}>{c.chapter}</Link></td><td className="text-emerald-500">{c.correct}</td><td className="text-rose-500">{c.incorrect}</td><td>{c.unattempted}</td><td className="text-right font-semibold">{c.score}</td></tr>
+                <tr key={`${c.subject}-${c.chapter}`} className="border-b border-[var(--border)] last:border-0"><td className="py-2">{c.slug ? <Link className="hover:underline" href={`/chapter/${c.slug}`}>{c.chapter}</Link> : c.chapter}</td><td className="text-emerald-500">{c.correct}</td><td className="text-rose-500">{c.incorrect}</td><td>{c.unattempted}</td><td className="text-right font-semibold">{c.score}</td></tr>
               ))}</tbody>
             </table>
           </div>
@@ -102,11 +102,11 @@ export default async function ResultPage({ params }: { params: { id: string } })
         const q = it.question;
         const t = answerText(q, r);
         return {
-          n: i + 1, questionId: q.id, section: it.section, chapter: q.chapter.name, type: q.type, statement: fullStatement(q),
+          n: i + 1, questionId: q.id, section: it.section, chapter: chapterLabel(q), type: q.type, statement: fullStatement(q),
           options: q.options.map((o) => ({ label: o.label, text: o.text, isCorrect: o.isCorrect, explanation: o.explanation, chosen: q.type === "MULTIPLE" ? !!r?.selectedOptionIds.includes(o.id) : o.id === r?.selectedOptionId })),
           matchLists: q.matchLists,
-          yourAnswer: q.type === "NUMERICAL" ? t.yours : t.yours?.match(/\([A-Z]\)/g)?.slice(0, q.type === "MULTIPLE" ? 9 : 1).join(", ") ?? null,
-          correctAnswer: q.type === "NUMERICAL" ? t.right : q.options.filter((o) => o.isCorrect).map((o) => `(${o.label})`).join(", "),
+          yourAnswer: q.type === "NUMERICAL" ? t.yours : t.yours?.match(/\([A-Z1-4]\)/g)?.slice(0, q.type === "MULTIPLE" ? 9 : 1).join(", ") ?? null,
+          correctAnswer: q.bonus || q.type === "NUMERICAL" ? t.right : q.options.filter((o) => o.isCorrect).map((o) => `(${o.label})`).join(q.type === "MCQ" ? " or " : ", "),
           isCorrect: r?.isCorrect ?? null, marks: r?.marks ?? 0, timeSec: r?.timeSpentSec ?? 0, category: r?.mistakeCategory ?? null,
           solution: q.solution, concept: q.conceptTested, formula: q.formulaUsed, mistakes: q.commonMistakes,
         };
