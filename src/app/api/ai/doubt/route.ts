@@ -5,7 +5,6 @@ import { apiUser, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
 import { ask, aiState, HOUSE_STYLE } from "@/lib/ai";
 import { answerText } from "@/lib/exam";
-import { readPicture } from "@/lib/picture";
 import { blockDuringMock } from "@/lib/questions";
 import { search } from "@/lib/search";
 import { hitShared } from "@/lib/rate-limit-shared";
@@ -15,7 +14,6 @@ const schema = z.object({
   mode: z.enum(["EXPLAIN", "GUIDE"]),
   level: z.enum(["BEGINNER", "MAIN", "ADVANCED"]).default("MAIN"),
   turns: z.array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().trim().min(1).max(12_000) })).min(1).max(15, "This conversation is long. Start a new one."),
-  image: z.string().max(4_200_000).optional(),
   questionId: z.string().max(80).optional(),
 });
 
@@ -47,8 +45,7 @@ export const POST = handler(async (req) => {
   if (!state.on) return { text: null, related, ai: state };
 
   const refs = found.notes.slice(0, 2).map((n) => `<reference title="${n.title}">\n${n.text.slice(0, 3000)}\n</reference>`).join("\n");
-  const image = input.image ? readPicture(input.image) : undefined;
-  const turns = input.turns.map((t, i) => (i === 0 ? { ...t, text: `${refs}\n\n${bank}${t.text}`.trim(), image } : t));
+  const turns = input.turns.map((t, i) => (i === 0 ? { ...t, text: `${refs}\n\n${bank}${t.text}`.trim() } : t));
   // the reference text belongs to the first turn, so later turns do not repeat it
   const r = await ask({ userId: user.id, kind: `doubt:${input.mode}:${input.level}`, system: `${input.mode === "GUIDE" ? GUIDE : EXPLAIN}\n\n${LEVEL_PROMPT[input.level]}\n\n${HOUSE_STYLE}\nUse the reference notes when they apply and ignore them when they do not.\n${SURE_PROMPT}`, turns, effort: input.mode === "GUIDE" ? "low" : "medium" });
   const answer = readSureness(r.text);

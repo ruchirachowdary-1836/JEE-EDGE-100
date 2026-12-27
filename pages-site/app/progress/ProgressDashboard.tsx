@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Download, Upload, Trash2, AlertTriangle } from "lucide-react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Download, Trash2, AlertTriangle } from "lucide-react";
 import { Card, ProgressBar, Stat } from "@/components/ui";
 import { BarSeries, LineSeries, ColoredBars } from "@/components/charts";
 import { cn, SUBJECT_META, fmtDuration } from "@/lib/utils";
-import { load, subscribe, cardStatus, exportProgress, importProgress, resetProgress, storageAvailable, type Progress } from "@site/lib/progress";
+import { load, subscribe, cardStatus, exportProgress, resetProgress, storageAvailable, type Progress } from "@site/lib/progress";
 
 type Q = { id: string; topic: string; topicName: string; chapterSlug: string; subject: string; level: number };
 type Ch = { slug: string; name: string; subject: string; topics: { slug: string; name: string }[] };
@@ -19,7 +19,6 @@ export function ProgressDashboard({ questions, chapters, cardKeys }: { questions
   const [mounted, setMounted] = useState(false);
   const [persistent, setPersistent] = useState(true);
   const [msg, setMsg] = useState("");
-  const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => { setMounted(true); setPersistent(storageAvailable()); }, []);
 
   const data = useMemo(() => (mounted && store ? compute(store, questions, chapters, cardKeys) : null), [mounted, store, questions, chapters, cardKeys]);
@@ -34,9 +33,6 @@ export function ProgressDashboard({ questions, chapters, cardKeys }: { questions
     a.download = `jee-edge-progress-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
-  };
-  const doImport = async (f: File) => {
-    try { importProgress(await f.text()); setMsg("Progress imported."); } catch (e) { setMsg((e as Error).message); }
   };
 
   return (
@@ -146,13 +142,11 @@ export function ProgressDashboard({ questions, chapters, cardKeys }: { questions
       </Card>
 
       <Card>
-        <h2 className="h2 mb-1">Back up or move your progress</h2>
-        <p className="muted mb-3 text-sm">This edition saves progress only in this browser. Export it to a file to keep a backup or to continue on another device.</p>
+        <h2 className="h2 mb-1">Keep a copy of your progress</h2>
+        <p className="muted mb-3 text-sm">This edition saves progress only in this browser. Export it to keep a copy for your records.</p>
         <div className="flex flex-wrap gap-2">
           <button className="btn-ghost" onClick={doExport}><Download size={15} /> Export progress</button>
-          <button className="btn-ghost" onClick={() => fileRef.current?.click()}><Upload size={15} /> Import progress</button>
-          <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
-          <button className="btn-ghost !text-rose-500" onClick={() => { if (window.confirm("Delete all saved progress in this browser? This cannot be undone unless you exported it.")) { resetProgress(); setMsg("Progress cleared."); } }}><Trash2 size={15} /> Clear all progress</button>
+          <button className="btn-ghost !text-rose-500" onClick={() => { if (window.confirm("Delete all saved progress in this browser? This cannot be undone.")) { resetProgress(); setMsg("Progress cleared."); } }}><Trash2 size={15} /> Clear all progress</button>
         </div>
         {msg && <p className="mt-2 text-sm">{msg}</p>}
       </Card>

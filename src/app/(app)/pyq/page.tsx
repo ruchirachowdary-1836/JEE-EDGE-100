@@ -72,7 +72,7 @@ export default async function PyqPage({ searchParams }: { searchParams: Record<s
       <Insights userId={user.id} />
 
       {totalAll === 0 ? (
-        <Empty title="Question-by-question practice" action={user.role === "ADMIN" ? <Link href="/admin/questions/import" className="btn-primary">Import PYQs</Link> : undefined}>
+        <Empty title="Question-by-question practice">
           Previous-year questions with worked solutions will appear here once they are added. Until then, practise in the <Link className="link" href="/gym">Question Gym</Link> or take the <Link className="link" href="/exams">full mock test</Link>.
         </Empty>
       ) : (

@@ -4,12 +4,11 @@ import { apiUser, HttpError } from "@/lib/auth";
 import { body, handler } from "@/lib/api";
 import { ask, HOUSE_STYLE } from "@/lib/ai";
 import { cut, DOC_KINDS, type DocKind } from "@/lib/smart-notes";
-import { readPicture } from "@/lib/picture";
 
 const kinds = Object.keys(DOC_KINDS) as [DocKind, ...DocKind[]];
 const schema = z.object({
   title: z.string().trim().min(2, "Give your notes a title").max(120), kind: z.enum(kinds), useAi: z.boolean(),
-  text: z.string().trim().max(40_000, "Use up to 40,000 characters at a time.").default(""), topic: z.string().max(120).optional(), image: z.string().max(4_200_000).optional(),
+  text: z.string().trim().max(40_000, "Use up to 40,000 characters at a time.").default(""), topic: z.string().max(120).optional(),
   /** text to keep as it is, such as a doubt answer */
   keep: z.boolean().default(false),
 });
@@ -32,11 +31,10 @@ export const POST = handler(async (req) => {
     if (!note) throw new HttpError(404, "That topic has no published notes.");
     text = (note.sections as { title: string; body: string }[]).map((s) => `## ${s.title}\n${s.body}`).join("\n\n").slice(0, 40_000);
   }
-  if (!input.image && text.length < 40) throw new HttpError(400, "Add at least a few lines of text, or pick a topic.");
-  if (input.image && !input.useAi) throw new HttpError(400, "Reading a photo needs AI help.");
+  if (text.length < 40) throw new HttpError(400, "Add at least a few lines of text, or pick a topic.");
   let made: string;
   if (input.keep) made = text;
-  else if (input.useAi) made = (await ask({ userId: user.id, kind: `notes:${input.kind}`, effort: "low", system: `You turn study material into ${HOW[input.kind]}. Use only what the material says. If a statement in it is wrong, leave it out and say so in a last line starting "Check: ". Do not add facts of your own.\n\n${HOUSE_STYLE}`, turns: [{ role: "user", image: input.image ? readPicture(input.image) : undefined, text: `<notes>\n${text || "See the photo."}\n</notes>` }] })).text;
+  else if (input.useAi) made = (await ask({ userId: user.id, kind: `notes:${input.kind}`, effort: "low", system: `You turn study material into ${HOW[input.kind]}. Use only what the material says. If a statement in it is wrong, leave it out and say so in a last line starting "Check: ". Do not add facts of your own.\n\n${HOUSE_STYLE}`, turns: [{ role: "user", text: `<notes>\n${text}\n</notes>` }] })).text;
   else made = cut(text, input.kind);
   if (made.trim().length < 10) throw new HttpError(422, `No ${DOC_KINDS[input.kind].toLowerCase()} could be made from this text. ${input.kind === "FORMULAS" ? "It has no lines that look like formulas." : "Try text with headings, definitions or formulas."}`);
   const doc = await db.studyDoc.create({ data: { userId: user.id, title: input.title, kind: input.kind, body: made, madeBy: input.useAi ? "AI" : "RULES" } });

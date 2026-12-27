@@ -161,7 +161,7 @@ You can also register a new student account from the sign-in page.
 
 - **Mastery.** Six levels from Not Started to Mastered, worked out in `src/lib/mastery.ts` from the last 20 different questions. Mastered needs a score of 85 over 10 questions, 3 of them at level 4 or 5, and a revision on a later day. Reading notes or spending time never raises it.
 - **Camera-checked tests.** Every new attempt needs the camera; the API refuses a start without the student's agreement. Built tests and quizzes also start on the check page. Rules are in *Exam configuration*. Defaults: 3 warnings, then an admin looks; no pictures saved. If pictures are switched on, they need the student's separate consent and are deleted after 7 days. Nothing is decided automatically.
-- **AI.** `src/lib/ai.ts` is the only place that calls Claude. Default model `claude-opus-5-6` (`AI_MODEL` changes it), 20 requests a student a day, repeated questions answered from a saved copy. Only the question text or photo is sent, never the name, email or marks.
+- **AI.** `src/lib/ai.ts` is the only place that calls Claude. Default model `claude-opus-5-6` (`AI_MODEL` changes it), 20 requests a student a day, repeated questions answered from a saved copy. Only the question text is sent, never the name, email or marks.
 - **Gym unlock.** Level L+1 opens when level L is ≥ `minCompletion`% attempted at ≥ `minAccuracy`% accuracy. All attempts count, including retries. An unlocked level stays unlocked. A level with no published questions does not block progress. Locks are checked on the server.
 - **Spaced repetition.** SM-2 style. The four grades (Again, Hard, Good, Easy) adjust the ease factor. First and second intervals and the maximum interval are configurable.
 - **Mock scoring.** Uses the configured marking scheme. "Answered & marked for review" is evaluated; "marked" without an answer is not. Submission is atomic, so an auto-submit racing a manual submit cannot score twice.
@@ -170,6 +170,7 @@ You can also register a new student account from the sign-in page.
 ## 7. Content architecture: adding content without code changes
 
 - **Through the CMS:** add or edit chapters, topics, notes, formulas, questions, animated lessons and mocks. New or edited items are saved as **Draft / Pending review**. Publish them when ready, and mark them **Verified** once an expert has checked them.
+- **No student uploads:** students cannot add files anywhere. File pickers belong only under `src/app/(app)/admin`; a unit test checks this.
 - **Bulk import:** paste or upload JSON at *Admin → Questions → Bulk import*. The page shows the exact format. Every row is validated before anything is written.
 - **Seed files:** the starter library lives in `content/*.ts` (version-controlled and reviewable in pull requests). `npm run db:seed` upserts it.
 - **Text format** for notes, solutions and formula fields: a blank line separates paragraphs; lines starting with `- ` make bullets, `1. ` a numbered list and `> ` a callout. Inline maths uses `$…$`, display maths `$$…$$`, bold `**…**` and code `` `…` ``.

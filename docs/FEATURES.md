@@ -22,7 +22,7 @@ What is built, where it is, and how it was tested. "Suites" are `test:unit`, `te
 | **Rankings** | First attempts among students here. Not an All India Rank or an NTA percentile | Suites |
 | **Rank Analytics** | Marks lost, speed, accuracy, weak chapters and habits, from saved answers | Suites |
 | **Improve** | Mistake Notebook with error types, Revision Centre, Flashcards, Smart Notes | Suites |
-| **Doubt Solver, step-by-step help** | Without an AI key: finds notes and similar questions, and shows checked solutions one step at a time. With a key: written answers at Main or Advanced level, photo questions, and a warning when the AI is unsure | Suites, with a stand-in for the AI |
+| **Doubt Solver, step-by-step help** | Without an AI key: finds notes and similar questions, and shows checked solutions one step at a time. With a key: written answers at Main or Advanced level, and a warning when the AI is unsure | Suites, with a stand-in for the AI |
 | **Focus** | Study Planner, Focus Room, Formula Arena, weekly challenges. Points come from right answers, not screen time | Suites |
 | **Community** | Boards, study groups by code, reports, moderation. Contact details are refused. Closed during a test | Suites |
 | **Offline Study** | Save chapters, study with no internet, answers sent once when back online | Suites, browser with the network off |

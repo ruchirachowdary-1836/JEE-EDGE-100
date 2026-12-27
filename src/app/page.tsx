@@ -27,7 +27,7 @@ const JOURNEY = [
   ] },
   { when: "Every week", items: [
     { icon: Target, title: "Adaptive practice", text: "Simpler questions where you struggle, harder ones where you are ready." },
-    { icon: Sparkles, title: "Doubt solver", text: "Type a doubt or send a photo. Get hints or a full answer." },
+    { icon: Sparkles, title: "Doubt solver", text: "Type a doubt. Get hints or a full answer." },
     { icon: Layers, title: "Flashcards", text: "Cards that come back just before you would forget them." },
   ] },
   { when: "Before exam day", items: [

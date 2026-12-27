@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { allSlots, pickRested, startBlock, slotOf, slotsFor } from "../src/lib/timetable-plan";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -389,4 +390,10 @@ test("papers take the questions that have rested longest", () => {
   const pool = Array.from({ length: 6 }, (_, i) => ({ id: `q${i}`, chapterId: `c${i % 3}` })), last = new Map([["q0", 9], ["q1", 8], ["q2", 7]]);
   assert.deepEqual(pickRested(pool, 3, last, (l) => [...l]).map((q) => q.id), ["q3", "q4", "q5"]);
   const four = pickRested(pool, 4, last, (l) => [...l]).map((q) => q.id); assert.equal(four[3], "q2", "then the one used longest ago"); assert.equal(pickRested(pool, 9, last, (l) => [...l]).length, 6);
+});
+
+test("students have no file pickers: only admin screens may take a file", () => {
+  const bad: string[] = [], look = (dir: string) => { for (const f of readdirSync(dir, { withFileTypes: true })) { const p = `${dir}/${f.name}`; if (f.isDirectory()) { if (!["node_modules", ".next", "out"].includes(f.name) && p !== "src/app/(app)/admin") look(p); } else if (/\.tsx?$/.test(f.name) && /type="file"|type: "file"|showOpenFilePicker|FileReader/.test(readFileSync(p, "utf8"))) bad.push(p); } };
+  look("src"); look("pages-site");
+  assert.deepEqual(bad, []);
 });

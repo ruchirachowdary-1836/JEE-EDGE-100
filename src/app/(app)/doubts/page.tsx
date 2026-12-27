@@ -17,7 +17,7 @@ export default async function Doubts({ searchParams }: { searchParams: { q?: str
   const open = q && (await mayOpen(user.id, q.id)) ? q : null;
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title="Doubt Solver" subtitle={open ? "Work through this question one step at a time." : "Ask about a problem, an idea or a photo of your page."} />
+      <PageHeader title="Doubt Solver" subtitle={open ? "Work through this question one step at a time." : "Ask about a problem or an idea."} />
       <DoubtSolver key={open?.id ?? "free"} ai={ai} question={open && { ...open, statement: fullStatement(open) }} />
     </div>
   );

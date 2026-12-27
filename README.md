@@ -57,7 +57,7 @@ The menu has five sections, plus Home: **Learn, Practise, Test, Improve** and **
 | **Concept Studio** | Interactive lessons such as projectile motion, waves, atomic orbitals and ray diagrams. |
 | **Formula Lab** | When a formula works, when it does not, and how it is derived. There is also one combined formula sheet. |
 | **Physics, Chemistry and Mathematics Labs** | Experiments you can change, a function plotter, the periodic table, molecule shapes and a reaction map. |
-| **Doubt Solver** | Finds the notes and questions that match your doubt. When AI is switched on for the site, it also explains and reads a photo of a question. |
+| **Doubt Solver** | Finds the notes and questions that match your doubt. When AI is switched on for the site, it also explains. |
 | **Offline Study** | Saves chapters on your device. Answers you give offline reach your account later. |
 | **Study Materials** | Files and links added by the JEE EDGE team. |
 

@@ -2,7 +2,7 @@
 /**
  * Persistent student progress for the static (GitHub Pages) edition.
  * There is no server here, so everything lives in this browser's localStorage under one versioned key.
- * Students can export it to a file and import it on another device (Progress page).
+ * Students can export a copy to a file (Progress page).
  */
 import { schedule, DEFAULT_SRS_RULES, type CardState, type Grade } from "@/lib/srs";
 
@@ -156,13 +156,8 @@ export function saveTest(t: TestRec) {
   save({ ...p, tests: [...p.tests, t] });
 }
 
-// ---------- Backup ----------
+// ---------- Copy and reset ----------
 export function exportProgress() { return JSON.stringify(load(), null, 1); }
-export function importProgress(json: string) {
-  const parsed = JSON.parse(json);
-  if (!parsed || parsed.v !== 2 || typeof parsed.attempts !== "object") throw new Error("This file is not a JEE EDGE progress export.");
-  save({ ...empty(), ...parsed });
-}
 export function resetProgress() { save(empty()); }
 
 // ---------- Derived statistics ----------

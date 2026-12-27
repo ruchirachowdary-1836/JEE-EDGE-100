@@ -173,6 +173,7 @@ async function main() {
     must(await C.req("POST", "/api/study-docs", { title: "x y", kind: "REVISION", useAi: true, text: "Newton's laws of motion apply in inertial frames only." }), 503, "AI notes"); expect(!(await db.aiUsage.count({ where: { userId: ids.c, requests: { gt: 0 } } })), "a request was counted");
   });
   await check("smart notes: made without AI, editable, private", async () => {
+    must(await C.req("POST", "/api/study-docs", { title: "x y", kind: "REVISION", useAi: true, image: "AAAA" }), 400, "a photo is not taken as notes");
     const id = must(await C.req("POST", "/api/study-docs", { title: "Friction cards", kind: "CARDS", useAi: false, topic: "friction" }), 200, "make").id;
     expect((await C.req("GET", `/smart-notes/${id}`)).status === 200 && (await A.req("GET", `/smart-notes/${id}`)).status === 404, "page access");
     must(await C.req("PATCH", `/api/study-docs/${id}`, { title: "Mine", body: "Q: a\nA: b" }), 200, "edit"); must(await A.req("PATCH", `/api/study-docs/${id}`, { title: "Hacked", body: "x" }), 404, "another student's edit"); must(await A.req("DELETE", `/api/study-docs/${id}`), 404, "another student's delete");
